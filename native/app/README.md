@@ -33,3 +33,5 @@ Open a project on startup:
 The supported workflow is documented in the repo guide:
 
 - [GUIDE.md](../../GUIDE.md)
+
+[Buy me a coffee](https://buymeacoffee.com/dhooksterm)
