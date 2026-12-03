@@ -78,3 +78,5 @@ Smoke-tested locally against:
 - `Helm`
 
 Mutagen uses the host through direct in-process exports. The Python bridge helpers and Python shell are no longer part of the supported repo workflow.
+
+[Buy me a coffee](https://buymeacoffee.com/dhooksterm)
