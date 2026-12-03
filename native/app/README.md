@@ -35,3 +35,5 @@ The supported workflow is documented in the repo guide:
 - [GUIDE.md](../../GUIDE.md)
 
 [Buy me a coffee](https://buymeacoffee.com/dhooksterm)
+
+Donate with crypto — Solana (SOL): `G7UcLGoFL8fMuJk1D2eHBCtX8sLYedLZygg4kmK9Kwuw`
