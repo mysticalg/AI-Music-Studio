@@ -150,3 +150,5 @@ AI request and response diagnostics are written to the native log folder, includ
 - Temporary debug screenshots and scratch directories are ignored through [.gitignore](.gitignore).
 
 For day-to-day workflow details, use the repo guide: [GUIDE.md](GUIDE.md).
+
+[Buy me a coffee](https://buymeacoffee.com/dhooksterm)
