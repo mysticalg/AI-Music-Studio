@@ -372,7 +372,7 @@
     }
     $('#listen-title').textContent = covers ? 'Instrumental covers' : 'Phase Lines';
     $('.runtime').textContent = formatTime(Math.round(tracks.reduce((sum, item) => sum + item.seconds, 0)));
-    $('.session-note').textContent = covers ? 'Performed in Mutagen · .aims uses bundled sounds · File → Open Project'
+    $('.session-note').textContent = covers ? 'New drum machine mixes · Cover projects need Mutagen 0.4.4'
       : kit ? 'Included in v0.4.3 · File → Demo Songs' : 'Guest synths on MP3 · Bundled sounds in .aims';
     $('.projects').href = kit ? 'audio/phase-lines-projects.zip?v=043' : 'projects/phase-lines.zip';
     $('.projects').download = kit ? 'Phase Lines - Studio Kit.zip' : 'Phase Lines - Portable Projects.zip';
