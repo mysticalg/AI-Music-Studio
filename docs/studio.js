@@ -1,4 +1,4 @@
-/* globals instruments, recordings, studioInserts */
+/* globals instruments, recordings, demoRecordings, studioInserts */
 (() => {
   'use strict';
 
@@ -15,6 +15,9 @@
   const preset = $('#preset');
   const sleeve = $('.sleeve');
   const tracks = [];
+  const library = [];
+  const editions = all('.editions a');
+  let edition;
   // Highlight the likely desktop installer while keeping all three links usable
   // on any device. This check neither navigates nor sends the platform anywhere.
   const system = navigator.platform || '';
@@ -74,7 +77,7 @@
       icon(track.start, playing ? 'pause' : 'play');
       track.start.setAttribute('aria-label', (playing ? 'Pause ' : 'Play ') + track.title + ' ' + track.genre);
     }
-    album.textContent = continuous ? (active ? 'Pause album' : 'Resume album') : 'Play album';
+    album.textContent = continuous ? (active ? 'Pause all' : 'Resume all') : 'Play all';
     const sounding = active && source === patch;
     icon(audition, sounding ? 'stop' : 'play');
     if (!sounding) audition.style.removeProperty('--played');
@@ -265,7 +268,8 @@
     selected = track;
     sleeve.dataset.art = track.row.dataset.song;
     $('.cover-title', sleeve).textContent = track.title;
-    $('.edition span', sleeve).textContent = 'MTG — ' + String(tracks.indexOf(track) + 1).padStart(2, '0');
+    const series = edition === '#covers' ? 'COV' : edition === '#studio-kit' ? 'KIT' : 'MTG';
+    $('.edition span', sleeve).textContent = series + ' — ' + String(tracks.indexOf(track) + 1).padStart(2, '0');
     for (const item of tracks) {
       item.row.classList.toggle('current', item === track);
       showPosition(item);
@@ -273,16 +277,17 @@
   }
 
   for (const row of all('.track')) {
-    const {wave, seconds} = recordings[row.dataset.song];
     const start = $('.start', row);
     const range = $('input', row);
+    const cover = row.hasAttribute('data-cover');
     const track = {
-      row, start, range, seconds, url: start.href,
-      samples: Uint8Array.from(atob(wave), c => c.charCodeAt(0)),
+      row, start, range, cover, mix: start.href, save: $('.save', row),
       canvas: $('canvas', row), time: $('time', row),
-      title: $('strong', row).textContent, genre: $('small', row).textContent, position: 0
+      title: $('strong', row).textContent,
+      genre: (cover ? '— instrumental cover of ' : '') + $('small', row).textContent,
+      position: 0
     };
-    tracks.push(track);
+    library.push(track);
     start.setAttribute('role', 'button');
     start.addEventListener('click', event => {
       if (event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -297,7 +302,6 @@
         if (!event.repeat) start.click();
       }
     });
-    range.max = seconds;
     range.addEventListener('input', () => {
       const time = Number(range.value);
       select(track);
@@ -324,7 +328,71 @@
       showPosition(track);
     });
   }
-  select(tracks[0]);
+
+  // The new sessions and the released projects have different performances.
+  // Change the recording, waveform, download and timing together without playing.
+  function chooseEdition(hash) {
+    if (hash === edition) return;
+    const covers = hash === '#covers';
+    const kit = hash === '#studio-kit';
+    const catalog = kit ? recordings : demoRecordings;
+    continuous = false;
+    if (source) stop();
+    selected = null;
+    edition = hash;
+    for (const link of editions) link.setAttribute('aria-current', String(hash === link.hash));
+    tracks.length = 0;
+    for (const track of library) {
+      const {row, start, save, range} = track;
+      row.hidden = track.cover !== covers;
+      row.classList.remove('current');
+      if (row.hidden) continue;
+      const slug = row.dataset.song;
+      const {wave, seconds} = catalog[slug];
+      track.samples = Uint8Array.from(atob(wave), c => c.charCodeAt(0));
+      track.seconds = seconds;
+      track.position = 0;
+      track.hover = null;
+      range.max = seconds;
+      start.href = kit ? 'audio/' + slug + '.mp3?v=043' : track.mix;
+      track.url = start.href;
+      if (save) {
+        save.href = track.url;
+        save.download = track.title + (kit ? ' (Studio Kit)' : ' (New mix)') + '.mp3';
+        save.title = 'Download ' + save.download;
+        save.setAttribute('aria-label', save.title);
+      }
+      tracks.push(track);
+    }
+    $('#listen-title').textContent = covers ? 'Instrumental covers' : 'Phase Lines';
+    $('.runtime').textContent = formatTime(Math.round(tracks.reduce((sum, item) => sum + item.seconds, 0)));
+    $('.session-note').textContent = covers ? 'Performed in Mutagen · Original artists shown above'
+      : kit ? 'v0.4.3 · File → Demo Songs' : 'Featuring Surge XT, TAL-NoiseMaker and more';
+    $('.projects').hidden = covers;
+    showAll.hidden = covers;
+    showAll.textContent = 'Show all 10 ↓';
+    showAll.setAttribute('aria-expanded', 'false');
+    $('#songs').classList.remove('expanded');
+    $('#songs').scrollTop = 0;
+    select(tracks[0]);
+    showTransport();
+    tracks.forEach(resizeWave);
+  }
+
+  for (const link of editions) link.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    if (location.hash !== link.hash) history.pushState(null, '', link.hash);
+    chooseEdition(link.hash);
+  });
+  function restoreEdition() {
+    const hash = location.hash;
+    if (!editions.some(link => link.hash === hash)) return;
+    chooseEdition(hash);
+    $('#listen').scrollIntoView({block: 'start'});
+  }
+  window.addEventListener('hashchange', restoreEdition);
+  chooseEdition(editions.find(link => link.hash === location.hash)?.hash || '#listen');
 
   // Each patch has its own five-second excerpt and matching editor capture.
   const shot = $('#instruments .shot');
@@ -515,6 +583,7 @@
   document.documentElement.classList.add('ready');
   const layout = () => tracks.forEach(resizeWave);
   layout();
+  if (edition !== '#listen') restoreEdition();
   if (window.ResizeObserver) new ResizeObserver(layout).observe($('.playlist'));
   else window.addEventListener('resize', layout);
 })();

@@ -654,10 +654,16 @@ footer nav { color: var(--muted); font-size: 13px; }
 
 /* Phase Lines */
 .playlist { min-width: 0; }
-.album-line { display: flex; align-items: center; gap: 16px; font: 500 13px var(--mono); color: var(--muted); margin-top: 8px; }
-.album-line button, .album-line a { font: 600 14px/1.4 var(--sans, sans-serif); color: var(--accent); }
-.album-line button { margin-left: auto; min-height: 32px; padding: 0; }
-.album-line button:hover, .album-line a:hover { text-decoration: underline; }
+.album-line { display: flex; align-items: center; gap: 16px; color: var(--muted); margin-top: 12px; }
+.editions { display: flex; gap: clamp(14px, 1.9vw, 28px); margin-right: auto; }
+.album-line button, .album-line a { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.editions a { display: flex; align-items: center; min-height: 36px; gap: 6px; border-bottom: 2px solid transparent; }
+.editions a[aria-current="true"] { color: var(--ink); border-color: var(--accent); }
+.editions a span, .runtime { font: 500 12px var(--mono); color: var(--dim); }
+.editions a[aria-current="true"] span, .play-all, .projects { color: var(--accent); }
+.play-all { min-height: 36px; }
+.album-line button:hover, .projects:hover, .show-all:hover { text-decoration: underline; }
+.playlist .session-note { text-align: center; }
 .playlist ol { max-height: 311px; overflow-y: auto; scrollbar-color: var(--dim) transparent; scrollbar-width: thin; padding-right: 8px; }
 .track .tempo .song-key { display: block; margin-top: 3px; font-size: 11px; }
 .playlist .track { padding-inline: 4px; }
@@ -674,6 +680,11 @@ footer nav { color: var(--muted); font-size: 13px; }
 .sleeve[data-art="arcade-romance"], .track[data-song="arcade-romance"] .start::before { background-image: url(assets/film/arcade-romance.webp); background-size: cover; }
 .sleeve[data-art="sunward"], .track[data-song="sunward"] .start::before { background-image: url(assets/film/sunward.webp); background-size: cover; }
 .sleeve[data-art="salt-lanterns"], .track[data-song="salt-lanterns"] .start::before { background-image: url(assets/film/salt-lanterns.webp); background-size: cover; }
+.sleeve[data-art="good-life"], .track[data-song="good-life"] .start::before { background-image: url(assets/film/good-life.webp); background-size: cover; }
+.sleeve[data-art="discovery"], .track[data-song="discovery"] .start::before { background-image: url(assets/film/discovery.webp); background-size: cover; }
+.sleeve[data-art="good-life"] .cover-title { font: italic 16cqw/1 Georgia, serif; letter-spacing: -.045em; }
+.sleeve[data-art="discovery"] .cover-title { font-size: 12.2cqw; letter-spacing: -.055em; text-transform: uppercase; }
+.playlist [data-cover] time { grid-column: 4 / -1; padding-right: 6px; }
 
 @media (max-width: 890px) and (min-width: 721px) { .playlist ol { max-height: 291px; } }
 @media (max-width: 720px) and (min-width: 511px) { .playlist ol { max-height: 331px; } }
@@ -682,7 +693,22 @@ footer nav { color: var(--muted); font-size: 13px; }
 .playlist .footnote { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
 
 .playlist .save { margin-right: -3px; }
-@media (max-width: 370px) {
-  .album-line { flex-wrap: wrap; row-gap: 0; }
-  .album-line button, .album-line a { font-size: 11px; }
+@media (max-width: 940px) {
+  .runtime { display: none; }
+  .session-note { order: 1; width: 100%; }
+  .playlist .session-note { text-align: left; }
+}
+@media (max-width: 890px) {
+  .playlist [data-cover] time { grid-column: 3 / -1; }
+}
+@media (max-width: 510px) {
+  .editions { gap: 14px; }
+  .editions a { gap: 4px; }
+  .editions a span { font-size: 10px; }
+  #listen-title { font-size: clamp(18px, 5.7vw, 24px); }
+}
+@media (max-width: 375px) {
+  .editions { gap: 12px; }
+  .editions a span { display: none; }
+  .album-line button, .album-line a { font-size: 12px; }
 }

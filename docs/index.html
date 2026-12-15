@@ -6,14 +6,14 @@
     <meta name="theme-color" content="#10100f">
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
     <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=043">
+    <link rel="stylesheet" href="styles.css?v=sessions1">
     <title>Mutagen AI Music Studio — Instruments, sequencing &amp; mixing</title>
-    <meta name="description" content="Play ten original tracks, audition 111 presets and download Mutagen 0.4.3, a native music studio with 18 instruments, 13 stereo effects, MIDI sequencing, AI composition and VST3 support.">
+    <meta name="description" content="Hear ten new Phase Lines mixes and two instrumental covers made in Mutagen. Try 111 sounds and download the studio with 18 instruments, 13 effects and ten editable songs.">
     <link rel="canonical" href="https://mysticalg.github.io/AI-Music-Studio/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Mutagen AI Music Studio">
     <meta property="og:title" content="Mutagen AI Music Studio 0.4.3">
-    <meta property="og:description" content="Hear ten full songs, audition 111 presets and switch between dry and processed parts with 13 stereo effects.">
+    <meta property="og:description" content="Hear ten new mixes, plus instrumental covers of Good Life and Discovery. Try 111 sounds and open the Studio Kit projects in Mutagen.">
     <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/">
     <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
     <meta property="og:image:type" content="image/jpeg">
@@ -22,7 +22,7 @@
     <meta property="og:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Mutagen AI Music Studio 0.4.3">
-    <meta name="twitter:description" content="Ten tracks, 18 instruments and 13 stereo effects. Press play to hear Mutagen.">
+    <meta name="twitter:description" content="Ten new mixes, two instrumental covers and 111 sounds to audition. Press play to hear Mutagen.">
     <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
     <meta name="twitter:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <script type="application/ld+json">
@@ -42,8 +42,9 @@
       }
     </script>
     <script src="sounds.js?v=043" defer></script>
+    <script src="demos.js?v=sessions1" defer></script>
     <script src="inserts.js?v=043" defer></script>
-    <script src="studio.js?v=043" defer></script>
+    <script src="studio.js?v=sessions1" defer></script>
     <script src="gallery.js" defer></script>
   </head>
   <body>
@@ -131,10 +132,19 @@
               <input aria-label="Volume" type="range" min="0" max="100" value="80">
             </div>
           </div>
-          <div class="album-line"><span>10 tracks · 39:20</span><button class="play-all js-only">Play album</button><a href="audio/phase-lines-projects.zip?v=043" download>Get projects ↓</a></div>
+          <div class="album-line js-only">
+            <nav class="editions" aria-label="Recordings">
+              <a href="#listen" aria-current="true">New mixes <span>10</span></a>
+              <a href="#covers">Covers <span>2</span></a>
+              <a href="#studio-kit">Studio Kit <span>10</span></a>
+            </nav>
+            <span class="runtime">39:20</span>
+            <button class="play-all">Play all</button>
+          </div>
+          <noscript>Ten new mixes and two instrumental covers. Follow a song link to listen.</noscript>
           <ol id="songs">
               <li class="track current" data-song="afterimage">
-                <a class="start" href="audio/afterimage.mp3?v=043" aria-label="Play Afterimage Progressive synthwave">
+                <a class="start" href="audio/demos/afterimage.mp3" aria-label="Play Afterimage Progressive synthwave">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Afterimage</strong> <small>Progressive synthwave</small></span>
                 </a>
@@ -144,10 +154,10 @@
                 </label>
                 <span class="tempo">108 <small>BPM</small><small class="song-key">F# minor</small></span>
                 <time>6:00</time>
-                <a class="save" href="audio/afterimage.mp3?v=043" download="Afterimage.mp3" aria-label="Download Afterimage MP3" title="Download Afterimage MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/afterimage.mp3" download="Afterimage.mp3" aria-label="Download Afterimage MP3" title="Download Afterimage MP3"><svg class="icon"><use href="#download"/></svg></a>
               </li>
               <li class="track" data-song="slipstream">
-                <a class="start" href="audio/slipstream.mp3?v=043" aria-label="Play Slipstream Drum &amp; bass">
+                <a class="start" href="audio/demos/slipstream.mp3" aria-label="Play Slipstream Drum &amp; bass">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Slipstream</strong> <small>Drum &amp; bass</small></span>
                 </a>
@@ -157,10 +167,10 @@
                 </label>
                 <span class="tempo">180 <small>BPM</small><small class="song-key">F minor</small></span>
                 <time>3:33</time>
-                <a class="save" href="audio/slipstream.mp3?v=043" download="Slipstream.mp3" aria-label="Download Slipstream MP3" title="Download Slipstream MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/slipstream.mp3" download="Slipstream.mp3" aria-label="Download Slipstream MP3" title="Download Slipstream MP3"><svg class="icon"><use href="#download"/></svg></a>
               </li>
               <li class="track" data-song="tidal-glass">
-                <a class="start" href="audio/tidal-glass.mp3?v=043" aria-label="Play Tidal Glass Melodic house">
+                <a class="start" href="audio/demos/tidal-glass.mp3" aria-label="Play Tidal Glass Melodic house">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Tidal Glass</strong> <small>Melodic house</small></span>
                 </a>
@@ -170,10 +180,10 @@
                 </label>
                 <span class="tempo">124 <small>BPM</small><small class="song-key">A minor</small></span>
                 <time>3:52</time>
-                <a class="save" href="audio/tidal-glass.mp3?v=043" download="Tidal Glass.mp3" aria-label="Download Tidal Glass MP3" title="Download Tidal Glass MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/tidal-glass.mp3" download="Tidal Glass.mp3" aria-label="Download Tidal Glass MP3" title="Download Tidal Glass MP3"><svg class="icon"><use href="#download"/></svg></a>
               </li>
               <li class="track" data-song="night-bus">
-                <a class="start" href="audio/night-bus.mp3?v=043" aria-label="Play Night Bus Downtempo">
+                <a class="start" href="audio/demos/night-bus.mp3" aria-label="Play Night Bus Downtempo">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Night Bus</strong> <small>Downtempo</small></span>
                 </a>
@@ -183,10 +193,10 @@
                 </label>
                 <span class="tempo">84 <small>BPM</small><small class="song-key">D minor</small></span>
                 <time>3:37</time>
-                <a class="save" href="audio/night-bus.mp3?v=043" download="Night Bus.mp3" aria-label="Download Night Bus MP3" title="Download Night Bus MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/night-bus.mp3" download="Night Bus.mp3" aria-label="Download Night Bus MP3" title="Download Night Bus MP3"><svg class="icon"><use href="#download"/></svg></a>
               </li>
               <li class="track" data-song="borrowed-light">
-                <a class="start" href="audio/borrowed-light.mp3?v=043" aria-label="Play Borrowed Light UK garage">
+                <a class="start" href="audio/demos/borrowed-light.mp3" aria-label="Play Borrowed Light UK garage">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Borrowed Light</strong> <small>UK garage</small></span>
                 </a>
@@ -196,10 +206,10 @@
                 </label>
                 <span class="tempo">132 <small>BPM</small><small class="song-key">C# minor</small></span>
                 <time>3:31</time>
-                <a class="save" href="audio/borrowed-light.mp3?v=043" download="Borrowed Light.mp3" aria-label="Download Borrowed Light MP3" title="Download Borrowed Light MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/borrowed-light.mp3" download="Borrowed Light.mp3" aria-label="Download Borrowed Light MP3" title="Download Borrowed Light MP3"><svg class="icon"><use href="#download"/></svg></a>
               </li>
               <li class="track" data-song="magnetic-north">
-                <a class="start" href="audio/magnetic-north.mp3?v=043" aria-label="Play Magnetic North Acid techno">
+                <a class="start" href="audio/demos/magnetic-north.mp3" aria-label="Play Magnetic North Acid techno">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Magnetic North</strong> <small>Acid techno</small></span>
                 </a>
@@ -209,10 +219,10 @@
                 </label>
                 <span class="tempo">138 <small>BPM</small><small class="song-key">E Phrygian</small></span>
                 <time>3:50</time>
-                <a class="save" href="audio/magnetic-north.mp3?v=043" download="Magnetic North.mp3" aria-label="Download Magnetic North MP3" title="Download Magnetic North MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/magnetic-north.mp3" download="Magnetic North.mp3" aria-label="Download Magnetic North MP3" title="Download Magnetic North MP3"><svg class="icon"><use href="#download"/></svg></a>
               </li>
               <li class="track" data-song="relay-theory">
-                <a class="start" href="audio/relay-theory.mp3?v=043" aria-label="Play Relay Theory Electro breaks">
+                <a class="start" href="audio/demos/relay-theory.mp3" aria-label="Play Relay Theory Electro breaks">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Relay Theory</strong> <small>Electro breaks</small></span>
                 </a>
@@ -222,10 +232,10 @@
                 </label>
                 <span class="tempo">115 <small>BPM</small><small class="song-key">G minor</small></span>
                 <time>3:37</time>
-                <a class="save" href="audio/relay-theory.mp3?v=043" download="Relay Theory.mp3" aria-label="Download Relay Theory MP3" title="Download Relay Theory MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/relay-theory.mp3" download="Relay Theory.mp3" aria-label="Download Relay Theory MP3" title="Download Relay Theory MP3"><svg class="icon"><use href="#download"/></svg></a>
               </li>
               <li class="track" data-song="arcade-romance">
-                <a class="start" href="audio/arcade-romance.mp3?v=043" aria-label="Play Arcade Romance Nu-disco">
+                <a class="start" href="audio/demos/arcade-romance.mp3" aria-label="Play Arcade Romance Nu-disco">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Arcade Romance</strong> <small>Nu-disco</small></span>
                 </a>
@@ -235,10 +245,10 @@
                 </label>
                 <span class="tempo">118 <small>BPM</small><small class="song-key">B Dorian</small></span>
                 <time>3:40</time>
-                <a class="save" href="audio/arcade-romance.mp3?v=043" download="Arcade Romance.mp3" aria-label="Download Arcade Romance MP3" title="Download Arcade Romance MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/arcade-romance.mp3" download="Arcade Romance.mp3" aria-label="Download Arcade Romance MP3" title="Download Arcade Romance MP3"><svg class="icon"><use href="#download"/></svg></a>
               </li>
               <li class="track" data-song="sunward">
-                <a class="start" href="audio/sunward.mp3?v=043" aria-label="Play Sunward Uplifting trance">
+                <a class="start" href="audio/demos/sunward.mp3" aria-label="Play Sunward Uplifting trance">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Sunward</strong> <small>Uplifting trance</small></span>
                 </a>
@@ -248,10 +258,10 @@
                 </label>
                 <span class="tempo">142 <small>BPM</small><small class="song-key">Bb minor</small></span>
                 <time>3:57</time>
-                <a class="save" href="audio/sunward.mp3?v=043" download="Sunward.mp3" aria-label="Download Sunward MP3" title="Download Sunward MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/sunward.mp3" download="Sunward.mp3" aria-label="Download Sunward MP3" title="Download Sunward MP3"><svg class="icon"><use href="#download"/></svg></a>
               </li>
               <li class="track" data-song="salt-lanterns">
-                <a class="start" href="audio/salt-lanterns.mp3?v=043" aria-label="Play Salt Lanterns Ambient dub">
+                <a class="start" href="audio/demos/salt-lanterns.mp3" aria-label="Play Salt Lanterns Ambient dub">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Salt Lanterns</strong> <small>Ambient dub</small></span>
                 </a>
@@ -261,10 +271,38 @@
                 </label>
                 <span class="tempo">66–76 <small>BPM</small><small class="song-key">F# major</small></span>
                 <time>3:43</time>
-                <a class="save" href="audio/salt-lanterns.mp3?v=043" download="Salt Lanterns.mp3" aria-label="Download Salt Lanterns MP3" title="Download Salt Lanterns MP3"><svg class="icon"><use href="#download"/></svg></a>
+                <a class="save" href="audio/demos/salt-lanterns.mp3" download="Salt Lanterns.mp3" aria-label="Download Salt Lanterns MP3" title="Download Salt Lanterns MP3"><svg class="icon"><use href="#download"/></svg></a>
+              </li>
+              <li class="track" data-song="good-life" data-cover>
+                <a class="start" href="audio/demos/good-life.mp3" aria-label="Play Good Life, an instrumental cover of Inner City">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Good Life</strong> <small>Inner City</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Good Life" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">121 <small>BPM</small><small class="song-key">House</small></span>
+                <time>4:06</time>
+              </li>
+              <li class="track" data-song="discovery" data-cover>
+                <a class="start" href="audio/demos/discovery.mp3" aria-label="Play Discovery, an instrumental cover of Harold Faltermeyer">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Discovery</strong> <small>Harold Faltermeyer</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Discovery" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">121.5 <small>BPM</small><small class="song-key">Synth funk</small></span>
+                <time>2:48</time>
               </li>
           </ol>
-          <p class="footnote"><button class="show-all js-only" aria-expanded="false" aria-controls="songs">Show all 10 ↓</button><span>Open in Mutagen via <strong>File → Demo Songs</strong></span></p>
+          <div class="footnote">
+            <button class="show-all js-only" aria-expanded="false" aria-controls="songs">Show all 10 ↓</button>
+            <span class="session-note js-only" aria-live="polite"></span>
+            <a class="projects" href="audio/phase-lines-projects.zip?v=043" download>Studio Kit projects ↓</a>
+          </div>
         </div>
       </section>
       <audio id="player" preload="none"></audio>
