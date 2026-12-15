@@ -702,6 +702,10 @@ footer nav { color: var(--muted); font-size: 13px; }
 .sleeve[data-art="arcade-romance"], .track[data-song="arcade-romance"] .start::before { background-image: url(assets/film/arcade-romance.webp); background-size: cover; }
 .sleeve[data-art="sunward"], .track[data-song="sunward"] .start::before { background-image: url(assets/film/sunward.webp); background-size: cover; }
 .sleeve[data-art="salt-lanterns"], .track[data-song="salt-lanterns"] .start::before { background-image: url(assets/film/salt-lanterns.webp); background-size: cover; }
+.sleeve[data-art="knight-rider"], .track[data-song="knight-rider"] .start::before { background-image: url(assets/film/knight-rider.webp); background-size: cover; }
+.sleeve[data-art="thriller"], .track[data-song="thriller"] .start::before { background-image: url(assets/film/thriller.webp); background-size: cover; }
+.sleeve[data-art="knight-rider"] .cover-title { font-size: 10.3cqw; text-transform: uppercase; transform: skewX(-10deg); }
+.sleeve[data-art="thriller"] .cover-title { font: italic 17cqw/1 Georgia, serif; letter-spacing: -.05em; }
 .sleeve[data-art="good-life"], .track[data-song="good-life"] .start::before { background-image: url(assets/film/good-life.webp); background-size: cover; }
 .sleeve[data-art="discovery"], .track[data-song="discovery"] .start::before { background-image: url(assets/film/discovery.webp); background-size: cover; }
 .sleeve[data-art="good-life"] .cover-title { font: italic 16cqw/1 Georgia, serif; letter-spacing: -.045em; }
