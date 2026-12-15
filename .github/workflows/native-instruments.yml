@@ -3,6 +3,11 @@ name: Native VST3 instruments
 on:
   workflow_call:
   workflow_dispatch:
+    inputs:
+      effects_only:
+        description: "Rebuild the stereo insert groups only"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -13,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15]
-        group: [1, 2, 3, 4, 5]
+        group: ${{ fromJSON(inputs.effects_only && '[4,5]' || '[1,2,3,4,5]') }}
     runs-on: ${{ matrix.os }}
     env:
       MACOSX_DEPLOYMENT_TARGET: "12.0"

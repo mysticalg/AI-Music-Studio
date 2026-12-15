@@ -32,6 +32,15 @@ case "$(uname -s)" in
     tar -xzf ./*.tar.gz -C "$extracted"
     diff -qr "$extracted/Mutagen" /opt/mutagen
     desktop-file-validate /usr/share/applications/com.mutagen.native.desktop
+    # JUCE registries must be local to each VST3. A process-wide registry
+    # can retain a pointer to an unloaded plug-in when changing projects.
+    for module in /opt/mutagen/vsti/*.vst3/Contents/x86_64-linux/*.so; do
+      symbols=$(readelf -W --dyn-syms --demangle "$module")
+      if grep -Eq 'UNIQUE[[:space:]]+DEFAULT|juce::dsp::FFT::Engine::getEngines' <<< "$symbols"; then
+        echo "Shared plug-in registry in $module" >&2
+        exit 1
+      fi
+    done
     test -x /opt/mutagen/Mutagen
     cd "$extracted"
     xvfb-run -a /opt/mutagen/Mutagen --verify-content | tee "$out/render.txt"

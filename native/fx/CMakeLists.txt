@@ -10,6 +10,13 @@ add_subdirectory("${JUCE_DIR}" JUCE)
 set(STUDIO_PANEL "${CMAKE_CURRENT_SOURCE_DIR}/../../plugins/AdvancedVSTi/Source")
 juce_add_binary_data(StudioSurface SOURCES "${STUDIO_PANEL}/Hardware.png")
 add_library(StudioEffectCore STATIC StudioEffect.cpp)
+# Each VST3 must own the JUCE singletons compiled into the static core.
+# In particular, a process-wide FFT registry would keep pointers into other
+# insert modules after they are unloaded during a song change.
+set_target_properties(StudioEffectCore StudioSurface PROPERTIES
+    C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
+target_compile_options(StudioEffectCore PRIVATE
+    "$<$<AND:$<PLATFORM_ID:Linux>,$<COMPILE_LANG_AND_ID:CXX,GNU>>:-fno-gnu-unique>")
 target_link_libraries(StudioEffectCore PRIVATE StudioSurface juce::juce_audio_processors juce::juce_dsp
                      PUBLIC juce::juce_recommended_config_flags)
 target_compile_definitions(StudioEffectCore PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0
@@ -25,6 +32,10 @@ function(add_ai_music_fx_vst3 target_name product_name plugin_code flavor_code b
     target_sources(${target_name} PRIVATE PluginEntry.cpp)
     target_compile_definitions(${target_name} PRIVATE STUDIO_EFFECT_ID=${flavor_code})
     target_link_libraries(${target_name} PRIVATE StudioEffectCore)
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(${target_name}_VST3 PRIVATE
+            "LINKER:--exclude-libs,libStudioEffectCore.a:libStudioSurface.a")
+    endif()
     add_dependencies(StudioEffects ${target_name}_VST3)
 endfunction()
 
