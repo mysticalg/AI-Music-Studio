@@ -350,10 +350,12 @@
       const slug = row.dataset.song;
       const project = $('.project-file', row);
       // Covers have a single, versioned project link in the markup.
-      if (!track.cover) project.href = 'projects/' + (kit ? 'studio-kit/' : '') + slug + '.aims';
-      project.download = track.title + (kit ? ' (Studio Kit)' : '') + '.aims';
-      project.title = 'Download ' + track.title + ' as a Mutagen project with bundled sounds (.aims)';
-      project.setAttribute('aria-label', project.title);
+      if (!track.cover) {
+        project.href = 'projects/' + (kit ? 'studio-kit/' : '') + slug + '.aims';
+        project.download = track.title + (kit ? ' (Studio Kit)' : '') + '.aims';
+        project.title = 'Download ' + track.title + ' as a Mutagen project with bundled sounds (.aims)';
+        project.setAttribute('aria-label', project.title);
+      }
       const {wave, seconds} = catalog[slug];
       track.samples = Uint8Array.from(atob(wave), c => c.charCodeAt(0));
       track.seconds = seconds;
@@ -372,7 +374,7 @@
     }
     $('#listen-title').textContent = covers ? 'Instrumental covers' : 'Phase Lines';
     $('.runtime').textContent = formatTime(Math.round(tracks.reduce((sum, item) => sum + item.seconds, 0)));
-    $('.session-note').textContent = covers ? 'New drum machine mixes · Cover projects need Mutagen 0.4.4'
+    $('.session-note').textContent = covers ? 'Discovery plays the Linn Mix. Its .aims uses the portable kits in Mutagen 0.4.4.'
       : kit ? 'Included in v0.4.3 · File → Demo Songs' : 'Guest synths on MP3 · Bundled sounds in .aims';
     $('.projects').href = kit ? 'audio/phase-lines-projects.zip?v=043' : 'projects/phase-lines.zip';
     $('.projects').download = kit ? 'Phase Lines - Studio Kit.zip' : 'Phase Lines - Portable Projects.zip';
