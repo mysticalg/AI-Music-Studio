@@ -4,6 +4,7 @@
 #include <juce_graphics/juce_graphics.h>
 #include <utility>
 #include "../../PerformanceMap.h"
+#include "../../vst3host/Source/StudioMasterSettings.h"
 #include <vector>
 
 namespace aims
@@ -225,6 +226,8 @@ struct ProjectState
     std::vector<MidiPattern> midiPatterns;
     std::vector<MidiSection> midiSections;
 
+    StudioMasterSettings getMasterSettings() const noexcept;
+    void applyMasterSettings(const StudioMasterSettings&) noexcept;
     void recalculateTimeFields();
     int getTotalNoteCount() const;
 };

@@ -220,6 +220,7 @@ extern "C"
                                                                 int errorBufferBytes);
 
     int aims_vst_host_set_project_mix_v2(void*, const float*, int, float);
+    int aims_vst_host_set_master_settings(void*, const aims::StudioMasterSettings*, int);
     int aims_vst_host_render_bridge_block(void*, float*, float*, int);
     int aims_vst_host_capture_instrument(void*, int, void*, void (*)(void*, const void*, size_t));
     int aims_vst_host_save_audio_engine_track_plugin_state(void* handle,
@@ -576,11 +577,8 @@ juce::var buildAudioEngineStatePayload(const aims::ProjectState& project, double
     payload->setProperty("shared_fx_buses", juce::var(sharedFxBuses));
     payload->setProperty("master_volume", juce::jlimit(0.0, 2.0, project.masterVolume));
     auto* dynamics = new juce::DynamicObject();
-    int key = -1;
-    for (int i = 0; i < static_cast<int>(project.tracks.size()); ++i)
-        if (project.tracks[static_cast<size_t>(i)].mixKey) { key = i; break; }
     dynamics->setProperty("timing", project.timing.save());
-    dynamics->setProperty("key", key);
+    dynamics->setProperty("key", project.getMasterSettings().key);
     dynamics->setProperty("depth", project.duckDb);
     dynamics->setProperty("release", project.duckReleaseMs);
     dynamics->setProperty("threshold", project.compressorDb);
@@ -867,6 +865,14 @@ juce::Result NativeVstHostSession::setAudioEngineTrackNotes(int trackIndex, cons
 
     const auto error = juce::String::fromUTF8(errorBuffer.get()).trim();
     return juce::Result::fail(error.isNotEmpty() ? error : "Native audio engine track note update failed.");
+}
+
+juce::Result NativeVstHostSession::setMasterSettings(const ProjectState& project)
+{
+    const auto settings = project.getMasterSettings();
+    if (handle && aims_vst_host_set_master_settings(handle, &settings, static_cast<int>(project.tracks.size())))
+        return juce::Result::ok();
+    return juce::Result::fail("Master settings require the matching audio graph.");
 }
 
 juce::Result NativeVstHostSession::setProjectMix(const ProjectState& project, int isolatedTrack)

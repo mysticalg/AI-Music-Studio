@@ -6422,7 +6422,9 @@ public:
                                "Change MIDI Program");
         };
 
-        configureSlider(volumeSlider, 0.0, 1.0, 0.01, "");
+        configureSlider(volumeSlider, 0.0, 2.0, 0.001, "");
+        volumeSlider.setSkewFactor(0.4);
+        volumeSlider.setDoubleClickReturnValue(true, 1.0);
         volumeSlider.onValueChange = [this]
         {
             if (syncingControls)
@@ -6430,7 +6432,7 @@ public:
 
             applyTrackMutation([value = volumeSlider.getValue()] (TrackState& track)
                                {
-                                   track.volume = juce::jlimit(0.0, 1.0, value);
+                                   track.volume = juce::jlimit(0.0, 2.0, value);
                                },
                                "Change Track Volume");
         };
@@ -10560,14 +10562,16 @@ StudioShellComponent::StudioShellComponent()
                                    "Change MIDI Program");
     };
 
-    configureInspectorSlider(volumeSlider, 0.0, 1.0, 0.01, "");
+    configureInspectorSlider(volumeSlider, 0.0, 2.0, 0.001, "");
+    volumeSlider.setSkewFactor(0.4);
+    volumeSlider.setDoubleClickReturnValue(true, 1.0);
     volumeSlider.onValueChange = [this]
     {
         if (syncingInspectorControls)
             return;
         applySelectedTrackMutation([value = volumeSlider.getValue()] (TrackState& track)
                                    {
-                                       track.volume = juce::jlimit(0.0, 1.0, value);
+                                       track.volume = juce::jlimit(0.0, 2.0, value);
                                    },
                                    "Change Track Volume");
     };
@@ -20278,6 +20282,41 @@ void StudioShellComponent::applyProjectStateEdit(const ProjectState& updatedProj
 {
     if (actionName.endsWith("Master Volume"))
         return editGain(-1, false, updatedProject.masterVolume, actionName);
+    if (actionName == "Edit Master FX" || actionName == "Toggle Master FX Bypass")
+    {
+        // An insert being added or removed still needs a graph edit. Changing
+        // a master control must not snapshot notes, restore voices or move the
+        // transport on undo.
+        const auto before = documentState.project.getMasterSettings();
+        const auto after = updatedProject.getMasterSettings();
+        if (before == after) return;
+        struct MasterEdit final : juce::UndoableAction
+        {
+            std::function<bool(const StudioMasterSettings&)> set;
+            StudioMasterSettings from, to;
+            bool perform() override { return set(to); }
+            bool undo() override { return set(from); }
+        };
+        auto edit = std::make_unique<MasterEdit>();
+        edit->from = before;
+        edit->to = after;
+        edit->set = [this](const StudioMasterSettings& settings)
+        {
+            auto& song = documentState.project;
+            if (settings.key >= static_cast<int>(song.tracks.size())) return false;
+            const auto keyChanged = song.getMasterSettings().key != settings.key;
+            song.applyMasterSettings(settings);
+            if (!nativeVstHost.isReady() || nativeVstHost.setMasterSettings(song).failed())
+                audioEngineStateDirty = true;
+            markDirty();
+            if (mixerComponent) mixerComponent->refreshMasterSettings(keyChanged);
+            if (floatingMixerComponent) floatingMixerComponent->refreshMasterSettings(keyChanged);
+            return true;
+        };
+        undoManager.beginNewTransaction(actionName);
+        undoManager.perform(edit.release());
+        return;
+    }
     if (actionName == "Move Pattern Clip" && updatedProject.midiSections.size() == documentState.project.midiSections.size())
     {
         // Store only changed positions. In particular, undo must not rewind transport

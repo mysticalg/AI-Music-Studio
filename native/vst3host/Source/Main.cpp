@@ -1480,6 +1480,32 @@ public:
         return true;
     }
 
+    bool setMasterSettingsDirect(const aims::StudioMasterSettings& settings, int count)
+    {
+        if (count < 0 || count != audioEngineTrackCount.load(std::memory_order_acquire)
+            || settings.key < -1 || settings.key >= count)
+            return false;
+        const juce::SpinLock::ScopedLockType lock(masterSettingsLock);
+        incomingMaster = settings;
+        masterSettingsPending.store(true, std::memory_order_release);
+        return true;
+    }
+
+    void consumeMasterSettings() noexcept
+    {
+        if (!masterSettingsPending.load(std::memory_order_acquire)) return;
+        aims::StudioMasterSettings settings;
+        {
+            const juce::SpinLock::ScopedTryLockType lock(masterSettingsLock);
+            if (!lock.isLocked()) return;
+            settings = incomingMaster;
+            masterSettingsPending.store(false, std::memory_order_release);
+        }
+        audioEngine.masterFxBypassed = settings.bypass;
+        audioEngine.dynamics.apply(settings, audioEngine.running || audioEngine.tailStopping
+                                             || audioEngineHasLivePreviewActivity());
+    }
+
     void consumeProjectMix()
     {
         if (!mixPending.load(std::memory_order_acquire)) return;
@@ -4220,6 +4246,7 @@ private:
             if (graphTransportEnabled.load())
                 processPersistentPluginGraphTransport(buffer, numSamples, renderedSampleFrames.load());
             consumeProjectMix();
+            consumeMasterSettings();
             const bool active = audioEngine.running || audioEngine.tailStopping || audioEngineHasLivePreviewActivity();
             if (active) processAudioEngine(buffer, numSamples);
             refreshRealtimeTransportSnapshot(numSamples,active);
@@ -6709,6 +6736,7 @@ private:
         audioEngine.masterVolume = 1.0f;
         audioEngine.masterFxBypassed = false;
         audioEngineTrackCount.store(0, std::memory_order_release);
+        masterSettingsPending.store(false, std::memory_order_release);
         audioEngine.positionFrame = 0;
         audioEngine.metronomeEnabled = false;
         audioEngine.metronomeClickBuffer.setSize(0, 0);
@@ -8102,6 +8130,7 @@ private:
             if (!keepTransportRunning) lastMaster = audioEngine.masterVolume;
             audioEngine.masterFxBypassed = masterFxBypassed;
             audioEngine.dynamics.configure(dynamics, keepTransportRunning, masterFxBypassed);
+            masterSettingsPending.store(false, std::memory_order_release);
             updateAudioEngineEffectBypassStates(audioEngine.masterFxChain, masterFxChainVar);
             mixPending.store(false, std::memory_order_release);
             for (size_t i = 0; i < staging.tracks.size(); ++i)
@@ -9514,6 +9543,9 @@ private:
     std::vector<float> incomingMix, renderMix;
     float pendingMaster = -1.0f, lastMaster = 1.0f;
     std::atomic<bool> mixPending { false };
+    juce::SpinLock masterSettingsLock;
+    aims::StudioMasterSettings incomingMaster;
+    std::atomic<bool> masterSettingsPending { false };
     std::atomic<int> audioEngineTrackCount { 0 };
     std::atomic<int64_t> renderedSampleFrames { 0 };
     std::atomic<int64_t> scheduledMidiSequence { 0 };
@@ -10207,6 +10239,11 @@ namespace
             return component && component->setProjectMixDirect(rows, count, master);
         }
 
+        bool setMasterSettings(const aims::StudioMasterSettings& settings, int count)
+        {
+            return component && component->setMasterSettingsDirect(settings, count);
+        }
+
         juce::Result setAudioEngineTrackMixState(int trackIndex,
                                                  float volume,
                                                  float outputGainDb,
@@ -10669,6 +10706,12 @@ AIMS_VST_HOST_API int aims_vst_host_set_project_mix(void* handle, const float* r
 AIMS_VST_HOST_API int aims_vst_host_set_project_mix_v2(void* handle, const float* rows, int count, float master)
 {
     try { return handle && static_cast<LibraryHostInstance*>(handle)->setProjectMix(rows, count, master); }
+    catch (...) { return 0; }
+}
+
+AIMS_VST_HOST_API int aims_vst_host_set_master_settings(void* handle, const aims::StudioMasterSettings* settings, int count)
+{
+    try { return handle && settings && static_cast<LibraryHostInstance*>(handle)->setMasterSettings(*settings, count); }
     catch (...) { return 0; }
 }
 

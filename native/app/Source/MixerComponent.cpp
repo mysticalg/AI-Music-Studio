@@ -128,7 +128,18 @@ juce::String gainDbLabel(double gain)
         return "-inf dB";
 
     const auto gainDb = 20.0 * std::log10(gain);
-    return juce::String(gainDb, 1) + " dB";
+    return (gainDb > 0.049 ? "+" : "") + juce::String(gainDb, 1) + " dB";
+}
+
+void configureGainFader(juce::Slider& slider)
+{
+    // The project stores 0..2 linear gain. Give unity a repeatable position
+    // about three quarters of the way up, with finer control at low levels.
+    slider.setSliderStyle(juce::Slider::LinearVertical);
+    slider.setRange(0.0, 200.0, 0.01);
+    slider.setSkewFactor(0.4);
+    slider.setDoubleClickReturnValue(true, 100.0);
+    slider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
 }
 
 juce::String peakDbfsLabel(float level)
@@ -228,11 +239,19 @@ void MixerComponent::refreshSwitches(int index)
 
 void MixerComponent::ChannelStrip::refreshSwitches(const TrackState& track)
 {
+    currentTrack.mixKey = track.mixKey;
     currentTrack.mute = track.mute;
     currentTrack.solo = track.solo;
     muteButton.setToggleState(track.mute, juce::dontSendNotification);
     soloButton.setToggleState(track.solo, juce::dontSendNotification);
     repaint();
+}
+
+void MixerComponent::refreshMasterSettings(bool keyChanged)
+{
+    if (keyChanged)
+        for (int i = 0; i < strips.size(); ++i) refreshSwitches(i);
+    if (masterStrip != nullptr) masterStrip->applyProject(projectGetter());
 }
 
 void MixerComponent::refreshGain(int index)
@@ -419,9 +438,7 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
     addAndMakeVisible(meterScale);
     addAndMakeVisible(meter);
 
-    volumeSlider.setSliderStyle(juce::Slider::LinearVertical);
-    volumeSlider.setRange(0.0, 100.0, 1.0);
-    volumeSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    configureGainFader(volumeSlider);
     volumeSlider.onValueChange = [this]
     {
         if (syncing)
@@ -1242,9 +1259,7 @@ MixerComponent::MasterStrip::MasterStrip(ProjectGetter projectGetterIn,
     addAndMakeVisible(leftMeter);
     addAndMakeVisible(rightMeter);
 
-    volumeSlider.setSliderStyle(juce::Slider::LinearVertical);
-    volumeSlider.setRange(0.0, 100.0, 1.0);
-    volumeSlider.setTextBoxStyle(juce::Slider::NoTextBox, false, 0, 0);
+    configureGainFader(volumeSlider);
     volumeSlider.onValueChange = [this]
     {
         if (syncing)

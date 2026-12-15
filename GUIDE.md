@@ -23,6 +23,8 @@ Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slip
 
    Under **Master output**, enable **Remove DC** if a synth or sample pushes the waveform away from zero. Each channel gets a gentle 7.5 Hz high-pass filter. Try **Stereo width → Mono** to check the balance on one speaker, then return to **100% Original** or the song’s saved width. Values below 100% narrow the stereo signal. Higher settings add left-right difference above a gradual 120 Hz roll-off. Width cannot turn a mono source into stereo. Changes fade across 15 ms while playing.
 
+   You can change the master controls while a song plays and use **Undo** without moving the playhead. Channel and master faders now reach **+6 dB**. Double-click a volume fader to reset it to **0 dB**. Watch the peak meters when boosting a channel.
+
    Choose **Output ceiling (sample peak)** to catch transient peaks after the master fader, DC cut and width. The ten songs use −1.5 dBFS. Both channels share one gain envelope with instant attack and a 40 ms release. The ceiling adds no lookahead delay. Leave extra headroom for intersample peaks and lossy encoding. All three controls are saved with the project, apply to WAV export and follow Master bypass. Earlier sessions open at 100% width with DC removal off and retain any saved ceiling.
 
 The [online player](https://mysticalg.github.io/AI-Music-Studio/#listen) plays the bundled arrangements. **Play album** advances through them in order. Each row has a waveform for seeking and a download button for that MP3.

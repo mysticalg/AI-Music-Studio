@@ -47,6 +47,7 @@ public:
     void refreshFromModel();
     void refreshSwitches(int index);
     void refreshGain(int index);
+    void refreshMasterSettings(bool keyChanged);
     void refreshMeters();
     void paint(juce::Graphics& g) override;
     void resized() override;

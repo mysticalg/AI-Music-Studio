@@ -28,6 +28,7 @@ Want to hear the new effects first? [Flip between dry keys and stereo echoes](ht
 - **Draw the groove.** Use Swing beside the tempo control, then open Timing to draw ramps, curves and triangles for either lane.
 - **Give the kick room.** Pick a sidechain source, set the duck amount and release, and bring the stereo compressor in from the master FX menu.
 - **Try the new stereo controls.** Open *Sunward*, press F3 and change **Master FX → Stereo width** from Mono to 200%. Hear the harmonies spread out around the kick. The extra width rolls off below 120 Hz to keep the low end focused.
+- **Mix while the song plays.** Adjust the master controls and undo a change without losing your place. The mixer and inspector faders now reach +6 dB. Double-click a fader to return to unity.
 - **Keep the headroom.** All ten new mixes use a 7.5 Hz DC cut to remove bias from the synths, followed by a linked −1.5 dBFS sample peak ceiling. Both work on playback and WAV export. Older sessions keep their original settings.
 - **Layer a new sound.** Shape three oscillators in Virus Synth and audition 36 extra one-shots in the 59-sample Studio Kit.
 - **Edit during playback.** Right-click to remove duplicate notes after quantizing. The engine shares timing calculations across automated tracks and reuses the note boundary for each block.

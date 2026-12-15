@@ -2039,6 +2039,28 @@ static void removeUnusedPatterns(ProjectState& project)
                                project.midiPatterns.end());
 }
 
+StudioMasterSettings ProjectState::getMasterSettings() const noexcept
+{
+    StudioMasterSettings settings { duckDb, duckReleaseMs, compressorDb, outputCeilingDb,
+                                    stereoWidth, -1, removeDc, masterFxBypassed };
+    for (size_t i = 0; i < tracks.size(); ++i)
+        if (tracks[i].mixKey) { settings.key = static_cast<int>(i); break; }
+    return settings;
+}
+
+void ProjectState::applyMasterSettings(const StudioMasterSettings& settings) noexcept
+{
+    duckDb = settings.duckDb;
+    duckReleaseMs = settings.releaseMs;
+    compressorDb = settings.compressorDb;
+    outputCeilingDb = settings.ceilingDb;
+    stereoWidth = settings.width;
+    removeDc = settings.removeDc;
+    masterFxBypassed = settings.bypass;
+    for (size_t i = 0; i < tracks.size(); ++i)
+        tracks[i].mixKey = static_cast<int>(i) == settings.key;
+}
+
 void ProjectState::recalculateTimeFields()
 {
     bpm = clampValue(bpm, 20, 300);

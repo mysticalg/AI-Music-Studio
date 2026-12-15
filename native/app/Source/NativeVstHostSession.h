@@ -69,6 +69,7 @@ public:
     juce::Result setAudioEngineTrackParameters(int trackIndex, const TrackState& track);
     juce::Result setAudioEngineTrackNotes(int trackIndex, const ProjectState& project, const TrackState& track);
     juce::Result setProjectMix(const ProjectState& project, int isolatedTrack = -1);
+    juce::Result setMasterSettings(const ProjectState& project);
     juce::Result noteOnAudioEngineTrack(int trackIndex, int note, int channel, float velocity = 1.0f);
     juce::Result noteOffAudioEngineTrack(int trackIndex, int note, int channel, float velocity = 0.0f);
     juce::Result allNotesOffAudioEngineTrack(int trackIndex, int channel = 0);

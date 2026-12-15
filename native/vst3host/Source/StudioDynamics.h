@@ -1,4 +1,5 @@
 #pragma once
+#include "StudioMasterSettings.h"
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <cmath>
 
@@ -6,11 +7,10 @@
 // extra channel buffers. A neutral session takes the bit-transparent fast path.
 struct StudioStereoOutput
 {
-    void configure(const juce::DynamicObject* spec)
+    void configure(const aims::StudioMasterSettings& spec) noexcept
     {
-        widthTarget = spec != nullptr && spec->hasProperty("stereo_width")
-            ? juce::jlimit(0.f, 2.f, float(spec->getProperty("stereo_width"))) : 1.f;
-        cutTarget = spec != nullptr && bool(spec->getProperty("remove_dc")) ? 1.f : 0.f;
+        widthTarget = juce::jlimit(0.f, 2.f, float(spec.width));
+        cutTarget = spec.removeDc ? 1.f : 0.f;
     }
 
     void prepare(double sampleRate) noexcept
@@ -100,24 +100,39 @@ struct StudioDynamics
 
     void configure(const juce::var& spec, bool preserve, bool bypassed = false)
     {
-        const auto* obj = spec.getDynamicObject();
-        const int next = obj ? int(obj->getProperty("key")) : -1;
-        const float db = obj ? float(obj->getProperty("depth")) : 0;
-        const float comp = obj ? float(obj->getProperty("threshold")) : 0;
-        const float limit = obj ? float(obj->getProperty("output_ceiling")) : 0;
+        aims::StudioMasterSettings settings;
+        if (const auto* obj = spec.getDynamicObject())
+        {
+            if (obj->hasProperty("key")) settings.key = int(obj->getProperty("key"));
+            if (obj->hasProperty("release")) settings.releaseMs = double(obj->getProperty("release"));
+            settings.duckDb = double(obj->getProperty("depth"));
+            settings.compressorDb = double(obj->getProperty("threshold"));
+            settings.ceilingDb = double(obj->getProperty("output_ceiling"));
+            if (obj->hasProperty("stereo_width")) settings.width = double(obj->getProperty("stereo_width"));
+            settings.removeDc = bool(obj->getProperty("remove_dc"));
+        }
+        settings.bypass = bypassed;
+        apply(settings, preserve);
+    }
+
+    void apply(const aims::StudioMasterSettings& settings, bool preserve) noexcept
+    {
+        const auto limit = static_cast<float>(settings.ceilingDb);
         const auto nextCeiling = limit < 0 ? juce::Decibels::decibelsToGain(juce::jmax(-12.f,limit)) : 0.f;
         if (ceiling == 0 || nextCeiling == 0)
             peakGain = 1.f;
         ceiling = nextCeiling;
-        const auto ms = obj ? float(obj->getProperty("release")) : 120.0f;
-        output.configure(obj);
-        if (!preserve) reset(bypassed);
-        else if (key != next) resetGain();
-        key = next;
-        depth = 1 - juce::Decibels::decibelsToGain(-juce::jlimit(0.f,12.f,db));
-        releaseMs = juce::jlimit(30.f,400.f,ms);
+        output.configure(settings);
+        if (!preserve) reset(settings.bypass);
+        else if (key != settings.key) { duck = 0; hold = 0; }
+        key = settings.key;
+        depth = 1 - juce::Decibels::decibelsToGain(-juce::jlimit(0.f,12.f,float(settings.duckDb)));
+        const auto ms = juce::jlimit(30.f,400.f,float(settings.releaseMs));
+        if (releaseMs != ms) rate = 0;
+        releaseMs = ms;
+        const auto comp = static_cast<float>(settings.compressorDb);
+        if (threshold == 0.f || comp >= 0.f) { rms = 0; busGain = 1; }
         threshold = comp < 0 ? juce::Decibels::decibelsToGain(juce::jmax(-42.f,comp)) : 0;
-        rate = 0;
     }
 
     void prepare(double sr)

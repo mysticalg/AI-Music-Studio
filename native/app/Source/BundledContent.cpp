@@ -296,6 +296,56 @@ bool checkStereoOutput()
     return true;
 }
 
+bool checkMasterUpdates(ProjectState song)
+{
+    constexpr int frames = 128;
+    NativeVstHostSession host(true);
+    song.loopEnabled = false;
+    song.metronomeEnabled = false;
+    if (host.ensureCreated(48000, frames).failed() || host.setAudioEngineState(song).failed()
+        || host.startAudioEngine(108 * kTicksPerBar).failed()) return false;
+    NativeVstHostSession::TransportSnapshot position;
+    float left[frames], right[frames];
+    auto render = [&](int blocks, bool mono)
+    {
+        double power = 0.0, side = 0.0;
+        for (int n = 0; n < blocks; ++n)
+        {
+            if (host.renderBridgeBlock(left, right, frames).failed()) return false;
+            if (n < 6) continue; // Allow the 15 ms width transition to finish.
+            for (int i = 0; i < frames; ++i)
+            {
+                power += left[i] * left[i] + right[i] * right[i];
+                side += std::abs(left[i] - right[i]);
+            }
+        }
+        return power > .01 && std::isfinite(power) && (mono ? side == 0.0 : side > .001);
+    };
+    if (!render(128, false) || host.queryTransportSnapshot(position, false).failed()) return false;
+    const auto start = position.audioEnginePositionFrame;
+    const auto saved = song.getMasterSettings();
+    auto mono = saved;
+    mono.width = 0;
+    mono.key = -1;
+    mono.releaseMs = 200;
+    song.applyMasterSettings(mono);
+    if (song.getMasterSettings() != mono
+        || host.setMasterSettings(song).failed() || !render(128, true)) return false;
+    song.masterFxBypassed = true;
+    if (host.setMasterSettings(song).failed() || !render(128, false)) return false;
+    song.applyMasterSettings(mono);
+    if (host.setMasterSettings(song).failed()) return false;
+    song.applyMasterSettings(saved);
+    if (song.getMasterSettings() != saved || host.setMasterSettings(song).failed()
+        || !render(128, false) || host.queryTransportSnapshot(position, false).failed()
+        || !position.audioEngineRunning || position.audioEnginePositionFrame - start != 3 * 128 * frames)
+        return false;
+    song.tracks.pop_back();
+    if (host.setMasterSettings(song).wasOk() || host.stopAudioEngine(false).failed()) return false;
+    std::cout << "Live master: mono, bypass, last change, restore, graph mismatch and timeline passed" << std::endl;
+    return true;
+}
+
 bool checkSong(const juce::File& file)
 {
     ProjectFileData document;
@@ -306,6 +356,8 @@ bool checkSong(const juce::File& file)
         return false;
     }
     const auto& project = document.project;
+    if (file.getFileNameWithoutExtension() == "Sunward" && !checkMasterUpdates(project))
+        return false;
     if (project.outputCeilingDb >= 0 || project.masterFxBypassed || !project.removeDc
         || project.stereoWidth <= 1.0) return false;
     const juce::TemporaryFile saved(".aims");
