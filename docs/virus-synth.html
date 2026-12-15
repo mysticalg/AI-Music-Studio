@@ -1,74 +1,165 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Virus Synth Manual | Mutagen AI Music Studio VST3 Instrument Guide</title>
-    <meta
-      name="description"
-      content="Step-by-step Virus Synth manual for Mutagen AI Music Studio, covering screenshots, preset browsing, LCD and OSD workflow, oscillators, filters, FX, modulation, and shift controls."
-    />
-    <link rel="canonical" href="https://mysticalg.github.io/AI-Music-Studio/virus-synth.html" />
-    <meta name="robots" content="index, follow" />
-    <meta property="og:type" content="article" />
-    <meta property="og:site_name" content="Mutagen AI Music Studio" />
-    <meta property="og:title" content="Virus Synth Manual | Mutagen AI Music Studio VST3 Instrument Guide" />
-    <meta
-      property="og:description"
-      content="Learn how to load, browse, and edit the bundled Virus Synth VST3 instrument in Mutagen AI Music Studio."
-    />
-    <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/virus-synth.html" />
-    <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/virus/virus-synth-overview.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Virus Synth Manual | Mutagen AI Music Studio" />
-    <meta
-      name="twitter:description"
-      content="Step-by-step manual for the bundled Virus Synth, including preset browsing, oscillators, filters, FX, modulation, and shift actions."
-    />
-    <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/virus/virus-synth-overview.png" />
-    <link rel="stylesheet" href="styles.css" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10100f">
+    <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+    <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="styles.css">
+    <title>Virus Synth manual — Mutagen AI Music Studio</title>
+    <meta name="description" content="Explore the seven pages of Virus Synth in Mutagen 0.4.0. Shape a pad, route modulation, set effects and turn chords into arpeggios.">
+    <link rel="canonical" href="https://mysticalg.github.io/AI-Music-Studio/virus-synth.html">
+    <meta property="og:type" content="article">
+    <meta property="og:site_name" content="Mutagen AI Music Studio">
+    <meta property="og:title" content="Virus Synth manual">
+    <meta property="og:description" content="A guide to all seven editor pages in Mutagen 0.4.0, with Wide Pad as a starting point.">
+    <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/virus-synth.html">
+    <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/studio7/virus.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/studio7/virus.png">
+    <script src="gallery.js" defer></script>
   </head>
-  <body>
-    <div class="page-shell">
-      <header class="hero manual-hero">
-        <div class="hero-copy">
-          <div class="hero-brand">
-            <img class="hero-logo" src="assets/mutagen-logo.png" alt="Mutagen logo" />
-            <div class="hero-brand-copy">
-              <p class="eyebrow">Bundled VST3 instrument manual</p>
-              <h1>Virus Synth Manual</h1>
-            </div>
-          </div>
-          <p class="lede">
-            This step-by-step help guide covers the current Virus TI-inspired workflow in Mutagen AI Music Studio:
-            loading the synth, browsing presets, using the LCD and OSD pages, editing oscillators,
-            filters, FX, modulation, and the shift layer.
-          </p>
-          <div class="hero-actions">
-            <a class="button button-primary" href="index.html">Back to project overview</a>
-            <a class="button button-secondary" href="https://github.com/mysticalg/AI-Music-Studio/blob/main/README.md">Open README on GitHub</a>
-          </div>
+  <body class="manual">
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+      <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6.5 6H18v11.5"/></symbol>
+      <symbol id="zoom" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+      <symbol id="github" viewBox="0 0 24 24">
+        <path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.11.79-.25.79-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.2 1.77 1.2 1.04 1.77 2.71 1.26 3.39.96.1-.75.41-1.26.74-1.55-2.57-.3-5.28-1.29-5.28-5.74 0-1.27.46-2.3 1.2-3.12-.12-.29-.52-1.48.12-3.08 0 0 .97-.31 3.19 1.19a11 11 0 0 1 5.8 0c2.22-1.5 3.19-1.19 3.19-1.19.64 1.6.24 2.79.12 3.08a4.47 4.47 0 0 1 1.19 3.12c0 4.46-2.71 5.44-5.3 5.73.42.36.79 1.07.79 2.16v3.18c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/>
+      </symbol>
+    </svg>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="mast">
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="Mutagen home">
+          <img src="assets/mark.svg" alt="" width="40" height="30">Mutagen
+        </a>
+        <nav aria-label="Main">
+          <a href="./#listen">Listen</a>
+          <a href="./#instruments">Instruments</a>
+          <a href="./#studio-040">Studio</a>
+          <a class="nav-guide" href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">Guide<svg class="icon"><use href="#external"/></svg></a>
+          <a class="source" aria-label="Mutagen on GitHub" href="https://github.com/mysticalg/AI-Music-Studio"><svg class="icon"><use href="#github"/></svg><span>GitHub</span></a>
+        </nav>
+      </div>
+    </header>
+    <main id="content">
+      <header class="manual-intro wrap">
+        <div>
+          <div class="kicker">Instrument guide <span>v0.4.0</span></div>
+          <h1>Virus Synth</h1>
+          <p>Select a track, assign <strong>Virus Synth</strong> and open <strong>Edit VST</strong>. Follow along with the Wide Pad preset or explore any of the 20 factory sounds.</p>
         </div>
-        <div class="hero-card">
-          <div class="hero-card-title">What is covered</div>
-          <ol>
-            <li>Load Virus Synth on a track</li>
-            <li>Browse presets from the LCD</li>
-            <li>Edit oscillators and shared controls</li>
-            <li>Use LFO, matrix, filter, and FX OSD pages</li>
-            <li>Use shift functions and the preview keyboard</li>
-          </ol>
-        </div>
+        <a class="button secondary" href="./?instrument=virus-synth&amp;preset=2#instruments">Open Wide Pad in the browser<svg class="icon"><use href="#external"/></svg></a>
       </header>
-
-      <main>
+      <section class="studio" aria-label="Editor pages">
+        <div class="wrap">
+          <nav class="tabs" aria-label="Editor pages">
+            <a href="#oscillators">Oscillators</a>
+            <a href="#filters">Filters</a>
+            <a href="#envelopes">Envelopes</a>
+            <a href="#lfos">LFOs</a>
+            <a href="#matrix">Matrix</a>
+            <a href="#effects">Effects</a>
+            <a href="#arpeggiator">Arpeggiator</a>
+          </nav>
+          <section class="feature" id="oscillators">
+            <div class="feature-info">
+              <p class="eyebrow">01 <span>/</span> Oscillators</p>
+              <h2>Shape the source</h2>
+              <p>Choose <strong>Wide Pad</strong> from the preset menu. Hold a chord on your MIDI keyboard or use <strong>Audition</strong> at the top right.</p>
+              <p>Change <strong>Balance</strong> in Oscillator 2 to blend in the second voice. For more width, raise <strong>Unison</strong> on Oscillator 1 and add a little <strong>Spread</strong>.</p>
+            </div>
+            <a class="shot" href="assets/virus/oscillators.webp" aria-label="Enlarge Oscillators panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Oscillators with Wide Pad" src="assets/virus/oscillators.webp">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section class="feature" id="filters">
+            <div class="feature-info">
+              <p class="eyebrow">02 <span>/</span> Filters</p>
+              <h2>Hear the cutoff</h2>
+              <p>With Filter 1 enabled, lower <strong>Cutoff</strong> while holding a note. Add a little <strong>Resonance</strong> to bring out the moving edge of the sound.</p>
+              <p>Use <strong>Bypass all</strong> in Filter 2 to compare both filters with the unfiltered oscillators. <strong>Bypass automation</strong> in the header temporarily hands control back to you when a track has automation.</p>
+            </div>
+            <a class="shot" href="assets/virus/filters.webp" aria-label="Enlarge Filters panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Filters with Wide Pad" src="assets/virus/filters.webp">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section class="feature" id="envelopes">
+            <div class="feature-info">
+              <p class="eyebrow">03 <span>/</span> Envelopes</p>
+              <h2>Control the tail</h2>
+              <p>Use <strong>Attack</strong> in the amplitude envelope to soften the start. Shorten <strong>Release</strong> until the previous chord clears before the next one.</p>
+              <p>For a brighter attack that settles into a softer pad, use the filter envelope. Increase <strong>Env amount</strong> in Contour, then shorten the filter decay and lower its sustain.</p>
+            </div>
+            <a class="shot" href="assets/virus/envelopes.webp" aria-label="Enlarge Envelopes panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Envelopes with Wide Pad" src="assets/virus/envelopes.webp">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section class="feature" id="lfos">
+            <div class="feature-info">
+              <p class="eyebrow">04 <span>/</span> LFOs</p>
+              <h2>Add a gentle sweep</h2>
+              <p>Enable LFO 2, choose a smooth shape and set a slow <strong>Rate</strong>. Turn up its <strong>Filter</strong> control until you can hear a repeating sweep.</p>
+              <p>Compare two notes with <strong>Retrigger</strong> on and off. Listen for where the sweep begins each time.</p>
+            </div>
+            <a class="shot" href="assets/virus/lfos.webp" aria-label="Enlarge LFOs panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — LFOs with Wide Pad" src="assets/virus/lfos.webp">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section class="feature" id="matrix">
+            <div class="feature-info">
+              <p class="eyebrow">05 <span>/</span> Matrix</p>
+              <h2>Route modulation</h2>
+              <p>Each of the six rows connects one source to as many as three destinations. Pick a source and one destination in the first row, then raise the nearby <strong>Depth</strong> gradually.</p>
+              <p>Add a second destination to the same row. Return either depth to zero to hear its contribution in isolation.</p>
+            </div>
+            <a class="shot" href="assets/virus/matrix.webp" aria-label="Enlarge Matrix panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Matrix with Wide Pad" src="assets/virus/matrix.webp">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section class="feature" id="effects">
+            <div class="feature-info">
+              <p class="eyebrow">06 <span>/</span> Effects</p>
+              <h2>Set the space</h2>
+              <p>In the insert section, pick an <strong>Algorithm</strong> and blend it with <strong>Mix</strong>. Keep the dry sound clear before adding delay or reverb.</p>
+              <p>Raise the delay <strong>Send</strong> and use <strong>Feedback</strong> to set the number of repeats. Shorten the reverb <strong>Length</strong> if it washes over the next chord.</p>
+            </div>
+            <a class="shot" href="assets/virus/effects.webp" aria-label="Enlarge Effects panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Effects with Wide Pad" src="assets/virus/effects.webp">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section class="feature" id="arpeggiator">
+            <div class="feature-info">
+              <p class="eyebrow">07 <span>/</span> Arpeggiator</p>
+              <h2>Turn a chord into a line</h2>
+              <p>Enable <strong>Arp on</strong> and hold a chord. Choose a direction and pattern, then change <strong>Octaves</strong> to widen the line.</p>
+              <p>Set the spacing with <strong>Rate</strong>. Lower <strong>Gate</strong> to leave gaps between notes. Try <strong>Swing</strong> for a looser rhythm, then return it to zero for straight timing.</p>
+            </div>
+            <a class="shot" href="assets/virus/arpeggiator.webp" aria-label="Enlarge Arpeggiator panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Arpeggiator with Wide Pad" src="assets/virus/arpeggiator.webp">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+        </div>
+      </section>
+      <details class="legacy wrap">
+        <summary>Earlier versions · LCD and OSD editor manual</summary>
+        <p>These instructions and screenshots cover the previous editor, which used an LCD and a Shift layer.</p>
         <section class="section">
           <div class="section-heading">
             <p class="eyebrow">Overview</p>
             <h2>Editor layout</h2>
           </div>
           <figure class="shot shot-wide">
-            <img src="assets/screenshots/virus/virus-synth-overview.png" alt="Virus Synth VST3 editor overview inside Mutagen AI Music Studio" />
+            <img loading="lazy" src="assets/screenshots/virus/virus-synth-overview.png" alt="Virus Synth VST3 editor overview inside Mutagen AI Music Studio" />
             <figcaption>
               The Virus Synth editor combines a TI-style faceplate, hardware-style LED and button layout,
               a central LCD and OSD display, lower value knobs, part buttons for preset stepping,
@@ -84,7 +175,7 @@
           </div>
           <div class="manual-step">
             <figure class="shot manual-media">
-              <img src="assets/screenshots/instrument-panel.png" alt="Mutagen instrument rack panel showing bundled VST3 plugin options including Virus Synth" />
+              <img loading="lazy" src="assets/screenshots/instrument-panel.png" alt="Mutagen instrument rack panel showing bundled VST3 plugin options including Virus Synth" />
               <figcaption>Select an instrument track, switch to the VSTI Rack, then choose Virus Synth from the bundled VST3 rack list.</figcaption>
             </figure>
             <div class="manual-copy">
@@ -107,7 +198,7 @@
           </div>
           <div class="manual-step">
             <figure class="shot manual-media">
-              <img src="assets/screenshots/virus/virus-synth-lcd.png" alt="Virus Synth LCD display showing preset information, bank, slot, and category fields" />
+              <img loading="lazy" src="assets/screenshots/virus/virus-synth-lcd.png" alt="Virus Synth LCD display showing preset information, bank, slot, and category fields" />
               <figcaption>The LCD shows the current program name with TI-style bank, slot, and category fields for preset browsing.</figcaption>
             </figure>
             <div class="manual-copy">
@@ -132,7 +223,7 @@
           </div>
           <div class="manual-step">
             <figure class="shot manual-media">
-              <img src="assets/screenshots/virus/virus-synth-overview.png" alt="Virus Synth oscillator section with shared top-row controls and selected oscillator focus" />
+              <img loading="lazy" src="assets/screenshots/virus/virus-synth-overview.png" alt="Virus Synth oscillator section with shared top-row controls and selected oscillator focus" />
               <figcaption>The oscillator section uses a shared top row. The selected oscillator determines which synthesis parameters those controls edit.</figcaption>
             </figure>
             <div class="manual-copy">
@@ -154,7 +245,7 @@
           </div>
           <div class="manual-step">
             <figure class="shot manual-media">
-              <img src="assets/screenshots/virus/virus-synth-modulators.png" alt="Virus Synth modulation section with LFO controls and LCD editing workflow" />
+              <img loading="lazy" src="assets/screenshots/virus/virus-synth-modulators.png" alt="Virus Synth modulation section with LFO controls and LCD editing workflow" />
               <figcaption>LFOs use the LCD and OSD workflow instead of dedicated target buttons for every modulation value.</figcaption>
             </figure>
             <div class="manual-copy">
@@ -164,14 +255,14 @@
                 <li>Use the dedicated <strong>RATE</strong> knob for the selected LFO speed.</li>
                 <li>Press <strong>ENV MODE</strong> to toggle between free-running and note-triggered behavior for the selected LFO.</li>
                 <li>Press <strong>SHAPE</strong> to cycle the LFO wave shape.</li>
-                <li>On the pinned LCD page, the lower value knobs edit:
+                <li>On the pinned LCD page, the lower value knobs edit the following values
                   <strong>VALUE 1 = amount</strong>,
                   <strong>VALUE 2 = rate</strong>,
                   <strong>VALUE 3 = destination</strong>.
                 </li>
               </ol>
               <p class="manual-tip">
-                In the current workflow, the destination LEDs mirror the selected LFO destination shown on the LCD, while an amount of zero effectively turns the modulation off.
+                The destination LEDs mirror the selected LFO destination shown on the LCD, while an amount of zero effectively turns the modulation off.
               </p>
             </div>
           </div>
@@ -184,18 +275,18 @@
           </div>
           <div class="manual-step">
             <figure class="shot manual-media">
-              <img src="assets/screenshots/virus/virus-synth-filters-fx.png" alt="Virus Synth filter and effects section with LCD page editing controls" />
+              <img loading="lazy" src="assets/screenshots/virus/virus-synth-filters-fx.png" alt="Virus Synth filter and effects section with LCD page editing controls" />
               <figcaption>Filter and FX sections both feed the LCD and OSD, where the value knobs become page-specific editors for sound design.</figcaption>
             </figure>
             <div class="manual-copy">
               <ol class="manual-list">
-                <li>Press <strong>FILTER EDIT</strong> to cycle the filter pages:
+                <li>Press <strong>FILTER EDIT</strong> to cycle the filter pages
                   <strong>Filter 1</strong>, <strong>Filter 2</strong>, then <strong>Filter Common</strong>.
                 </li>
                 <li>Use <strong>FLT 1</strong> and <strong>FLT 2</strong> with the LEDs to manage filter modes and active routing.</li>
                 <li>Press <strong>FX SELECT</strong> to move the focused effect row.</li>
                 <li>Press <strong>FX EDIT</strong> to pin the selected upper or lower FX page on the LCD.</li>
-                <li>The upper row currently exposes <strong>Delay</strong>, <strong>Reverb</strong>, and the three-band EQ pages with real DSP backing their values.</li>
+                <li>The upper row exposes <strong>Delay</strong>, <strong>Reverb</strong>, and the three-band EQ pages with real DSP backing their values.</li>
                 <li>The matrix page uses the bottom value knobs for <strong>source</strong>, <strong>amount</strong>, and <strong>destination</strong> on the selected row.</li>
               </ol>
             </div>
@@ -247,9 +338,27 @@
             </div>
           </div>
         </section>
-      </main>
-    </div>
-  
-<div data-support-footer role="contentinfo" aria-label="Support development" style="box-sizing:border-box;display:block;position:static;clear:both;flex:none;grid-column:1/-1;width:100%;padding:12px;text-align:center"><a href="https://buymeacoffee.com/dhooksterm" target="_blank" rel="noopener noreferrer" style="display:inline-block;color:#533b10;background:#fff2c7;border-radius:5px;padding:6px 12px;font:600 13px/1.4 system-ui,sans-serif;text-decoration:underline;pointer-events:auto">Buy me a coffee</a></div>
-</body>
+      </details>
+    </main>
+    <dialog aria-labelledby="picture-caption">
+      <div class="lightbox-controls">
+        <span id="picture-caption"></span>
+        <button class="zoom-size" type="button">Actual size</button>
+        <form method="dialog"><button aria-label="Close screenshot"><svg class="icon"><use href="#close"/></svg></button></form>
+      </div>
+      <div class="picture"><img alt=""></div>
+    </dialog>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="Mutagen home"><img src="assets/mark.svg" alt="" width="32" height="24">Mutagen</a>
+        <nav aria-label="Resources">
+          <a href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0">Downloads</a>
+          <a href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">User guide</a>
+          <a href="./#instruments">Sound browser</a>
+          <a href="https://github.com/mysticalg/AI-Music-Studio/blob/main/README.md">Source &amp; build</a>
+          <a data-support-footer href="https://buymeacoffee.com/dhooksterm" target="_blank" rel="noopener noreferrer">Buy me a coffee<svg class="icon"><use href="#external"/></svg></a>
+        </nav>
+      </div>
+    </footer>
+  </body>
 </html>

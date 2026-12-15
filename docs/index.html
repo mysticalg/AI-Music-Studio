@@ -1,288 +1,266 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Mutagen AI Music Studio | Desktop MIDI Sequencer, VST3 Host & AI Music Workstation</title>
-    <meta
-      name="description"
-      content="Mutagen is a desktop AI music workstation with a MIDI sequencer, piano roll, VST3 host, bundled instruments, automation, samples, and AI-assisted composition for Windows."
-    />
-    <link rel="canonical" href="https://mysticalg.github.io/AI-Music-Studio/" />
-    <meta name="robots" content="index, follow" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Mutagen AI Music Studio" />
-    <meta property="og:title" content="Mutagen AI Music Studio | Desktop MIDI Sequencer, VST3 Host & AI Music Workstation" />
-    <meta
-      property="og:description"
-      content="Create, arrange, and edit music in Mutagen with a desktop MIDI sequencer, live VST3 hosting, bundled instruments, and AI-assisted composition tools."
-    />
-    <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/" />
-    <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/main-window.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="Mutagen AI Music Studio" />
-    <meta
-      name="twitter:description"
-      content="Desktop AI music workstation with MIDI sequencing, piano roll editing, VST3 hosting, bundled instruments, and Windows releases."
-    />
-    <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/main-window.png" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#10100f">
+    <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
+    <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="styles.css">
+    <title>Mutagen AI Music Studio — Instruments, sequencing &amp; mixing</title>
+    <meta name="description" content="Play four original tracks, audition 111 presets and download Mutagen 0.4.0, a native music studio with 18 instruments, MIDI sequencing, AI composition and VST3 support.">
+    <link rel="canonical" href="https://mysticalg.github.io/AI-Music-Studio/">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Mutagen AI Music Studio">
+    <meta property="og:title" content="Mutagen AI Music Studio 0.4.0">
+    <meta property="og:description" content="Hear four full sessions made in Mutagen and try every sound from the 18 bundled instruments.">
+    <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/">
+    <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/studio.webp">
+    <meta property="og:image:alt" content="A hand adjusting a synthesizer under glowing amber meters">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Mutagen AI Music Studio 0.4.0">
+    <meta name="twitter:description" content="Four tracks, 18 instruments and 111 presets. Press play to hear Mutagen.">
+    <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/studio.webp">
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "Mutagen AI Music Studio",
+        "softwareVersion": "0.4.0",
         "applicationCategory": "MultimediaApplication",
         "operatingSystem": "Windows",
-        "description": "Mutagen is a native desktop AI music workstation with a MIDI sequencer, piano roll, live VST3 host, bundled instruments, automation, samples, and AI-assisted composition tools.",
+        "description": "A native music workstation for MIDI composition, arranging and mixing with VST3 instruments and effects.",
         "url": "https://mysticalg.github.io/AI-Music-Studio/",
-        "downloadUrl": "https://github.com/mysticalg/AI-Music-Studio/releases",
-        "image": "https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/main-window.png",
-        "author": {
-          "@type": "Organization",
-          "name": "Mysticalg"
-        }
+        "downloadUrl": "https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0",
+        "image": "https://mysticalg.github.io/AI-Music-Studio/assets/film/studio.webp",
+        "screenshot": "https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/studio7/arrangement.png",
+        "author": {"@type":"Organization", "name":"Mysticalg"}
       }
     </script>
-    <link rel="stylesheet" href="styles.css" />
+    <script src="sounds.js" defer></script>
+    <script src="studio.js" defer></script>
+    <script src="gallery.js" defer></script>
   </head>
   <body>
-    <div class="page-shell">
-      <header class="hero">
-        <div class="hero-copy">
-          <div class="hero-brand">
-            <img class="hero-logo" src="assets/mutagen-logo.png" alt="Mutagen logo" />
-            <div class="hero-brand-copy">
-              <p class="eyebrow">Desktop AI music workstation</p>
-              <h1>Mutagen AI Music Studio</h1>
+    <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
+      <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.5 4.8c0-1.3 1.3-2 2.4-1.4l11 7.2a1.65 1.65 0 0 1 0 2.8l-11 7.2c-1.1.6-2.4-.1-2.4-1.4z"/></symbol>
+      <symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5.5 4h5v16h-5zm8 0h5v16h-5z"/></symbol>
+      <symbol id="stop" viewBox="0 0 24 24"><rect fill="currentColor" stroke="none" x="5" y="5" width="14" height="14" rx="1.2"/></symbol>
+      <symbol id="speaker" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14"/></symbol>
+      <symbol id="muted" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+      <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+      <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6.5 6H18v11.5"/></symbol>
+      <symbol id="next" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+      <symbol id="zoom" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+      <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+      <symbol id="github" viewBox="0 0 24 24">
+        <path stroke="none" fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.11.79-.25.79-.56v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.3-1.7-1.3-1.7-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.2 1.77 1.2 1.04 1.77 2.71 1.26 3.39.96.1-.75.41-1.26.74-1.55-2.57-.3-5.28-1.29-5.28-5.74 0-1.27.46-2.3 1.2-3.12-.12-.29-.52-1.48.12-3.08 0 0 .97-.31 3.19 1.19a11 11 0 0 1 5.8 0c2.22-1.5 3.19-1.19 3.19-1.19.64 1.6.24 2.79.12 3.08a4.47 4.47 0 0 1 1.19 3.12c0 4.46-2.71 5.44-5.3 5.73.42.36.79 1.07.79 2.16v3.18c0 .31.21.68.8.56A11.6 11.6 0 0 0 12 .7Z"/>
+      </symbol>
+    </svg>
+    <a class="skip" href="#content">Skip to content</a>
+    <header class="mast">
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="Mutagen home">
+          <img src="assets/mark.svg" alt="" width="40" height="30">Mutagen
+        </a>
+        <nav aria-label="Main">
+          <a href="#listen">Listen</a>
+          <a href="#instruments">Instruments</a>
+          <a href="#studio-040">Studio</a>
+          <a class="nav-guide" href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">Guide<svg class="icon"><use href="#external"/></svg></a>
+          <a class="source" aria-label="Mutagen on GitHub" href="https://github.com/mysticalg/AI-Music-Studio"><svg class="icon"><use href="#github"/></svg><span>GitHub</span></a>
+        </nav>
+      </div>
+    </header>
+    <main id="content">
+      <section class="hero" aria-labelledby="title">
+        <img class="hero-film" src="assets/film/studio.webp" width="2098" height="749" fetchpriority="high" alt="">
+        <div class="wrap">
+          <div class="kicker">AI Music Studio <span>v0.4.0</span></div>
+          <h1 id="title">Mutagen</h1>
+          <p>A native music workstation with 18 instruments,<br class="wide"> VST3 hosting and AI-assisted composition.</p>
+          <div class="downloads">
+            <a class="button primary" href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-setup.exe" title="Windows x64 installer · 89.4 MiB">
+              <svg class="icon"><use href="#download"/></svg>Download for Windows
+            </a>
+            <a class="button secondary" href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-windows-x64.zip" title="Portable Windows x64 · 103.2 MiB">Portable ZIP</a>
+            <a class="notes" href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0">Release notes<svg class="icon"><use href="#external"/></svg></a>
+          </div>
+        </div>
+      </section>
+
+      <section class="sessions wrap" id="listen" aria-labelledby="listen-title">
+        <div class="record" aria-hidden="true">
+          <div class="vinyl"></div>
+          <div class="sleeve" data-art="afterimage">
+            <span class="edition"><img src="assets/mark.svg" width="30" height="22" alt=""><span>MTG — 01</span></span>
+            <span class="cover-title">Afterimage</span>
+          </div>
+        </div>
+        <div class="playlist">
+          <div class="section-heading">
+            <h2 id="listen-title">Made in Mutagen</h2>
+            <div class="volume js-only">
+              <button class="mute" aria-label="Mute audio" title="Mute audio"><svg class="icon"><use href="#speaker"/></svg></button>
+              <input aria-label="Volume" type="range" min="0" max="100" value="80">
             </div>
           </div>
-          <p class="lede">
-            Keep the groove going! Draw the next phrase while the last chord rings, shape a pad and jump back into the mix. Mutagen brings 18 playable instruments,
-            live VST3 hosting, a pattern sequencer and AI-assisted composition together in a native Windows studio.
-          </p>
-          <div class="hero-actions">
-            <a class="button button-primary" href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0">Download Mutagen 0.4.0</a>
-            <a class="button button-secondary" href="https://github.com/mysticalg/AI-Music-Studio">View source on GitHub</a>
-            <a class="button button-secondary" href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">Open help guide</a>
-            <a class="button button-secondary" href="virus-synth.html">Earlier Virus Synth manual</a>
-          </div>
-          <ul class="hero-points">
-            <li><a href="#studio-040">Explore Mutagen 0.4.0</a> with hands-on synth controls and a faster piano roll.</li>
-            <li>Play drum pads with the transport stopped. Open the mixer with F3 and stretch it to see more effects.</li>
-            <li>Explore four editable songs, from a slow night drive to 180 BPM drum and bass.</li>
-          </ul>
-        </div>
-        <div class="hero-card">
-          <div class="hero-card-title">Why people use Mutagen</div>
           <ol>
-            <li>Sketch MIDI ideas fast with a pattern sequencer and piano roll.</li>
-            <li>Open bundled or third-party VST3 instruments in a live desktop workflow.</li>
-            <li>Use AI composition tools, automation, samples, and floating editors in one app.</li>
-            <li>Download Windows releases or build from source with JUCE-based native tooling.</li>
+              <li class="track current" data-song="afterimage">
+                <a class="start" href="audio/afterimage.mp3" aria-label="Play Afterimage Progressive synthwave">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Afterimage</strong> <small>Progressive synthwave</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Afterimage" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">108 <small>BPM</small></span>
+                <time>6:00</time>
+                <a class="save" href="audio/afterimage.mp3" download="Afterimage.mp3" aria-label="Download Afterimage MP3" title="Download Afterimage MP3"><svg class="icon"><use href="#download"/></svg></a>
+              </li>
+              <li class="track" data-song="slipstream">
+                <a class="start" href="audio/slipstream.mp3" aria-label="Play Slipstream Drum &amp; bass">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Slipstream</strong> <small>Drum &amp; bass</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Slipstream" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">180 <small>BPM</small></span>
+                <time>1:52</time>
+                <a class="save" href="audio/slipstream.mp3" download="Slipstream.mp3" aria-label="Download Slipstream MP3" title="Download Slipstream MP3"><svg class="icon"><use href="#download"/></svg></a>
+              </li>
+              <li class="track" data-song="night-bus">
+                <a class="start" href="audio/night-bus.mp3" aria-label="Play Night Bus Downtempo">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Night Bus</strong> <small>Downtempo</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Night Bus" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">84 <small>BPM</small></span>
+                <time>1:54</time>
+                <a class="save" href="audio/night-bus.mp3" download="Night Bus.mp3" aria-label="Download Night Bus MP3" title="Download Night Bus MP3"><svg class="icon"><use href="#download"/></svg></a>
+              </li>
+              <li class="track" data-song="tidal-glass">
+                <a class="start" href="audio/tidal-glass.mp3" aria-label="Play Tidal Glass Melodic house">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Tidal Glass</strong> <small>Melodic house</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Tidal Glass" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">124 <small>BPM</small></span>
+                <time>2:12</time>
+                <a class="save" href="audio/tidal-glass.mp3" download="Tidal Glass.mp3" aria-label="Download Tidal Glass MP3" title="Download Tidal Glass MP3"><svg class="icon"><use href="#download"/></svg></a>
+              </li>
           </ol>
+          <p class="footnote">Open any of these sessions in the app with <strong>File <span>→</span> Demo Songs</strong>.</p>
         </div>
-      </header>
+      </section>
+      <audio id="player" preload="none"></audio>
+      <div id="notice" role="status" hidden></div>
 
-      <main>
-        <section class="section" id="studio-040">
+      <section id="studio-040" class="studio" aria-labelledby="studio-title">
+        <div class="wrap">
           <div class="section-heading">
-            <p class="eyebrow">Out now &middot; Mutagen 0.4.0 &middot; Windows x64</p>
-            <h2>Keep the music running while you write</h2>
+            <h2 id="studio-title">Inside the studio</h2>
+            <nav class="tabs" aria-label="Studio features">
+              <a href="#instruments">Instruments</a>
+              <a href="#sequencer">Sequencer</a>
+              <a href="#mixer">Mixer</a>
+              <a href="#engine">Engine</a>
+            </nav>
           </div>
-          <div class="shot-grid">
-            <figure class="shot shot-wide">
-              <img src="assets/screenshots/studio7/arrangement.png" alt="Afterimage with nine aligned tracks and the selected instrument on the left" />
-              <figcaption>From the opening pulse to the last chord of Afterimage. Follow each track straight across the grid, shape several clips with one Quantize command and undo them together.</figcaption>
-            </figure>
-            <figure class="shot">
-              <img src="assets/screenshots/studio7/pad.png" alt="Pad Synth controls for tone, attack, output and automation" />
-              <figcaption>Give a pad more body, open up the filter or bypass automation while you find a new sound. Switch the lane back on to return to the arrangement.</figcaption>
-            </figure>
-            <figure class="shot">
-              <img src="assets/screenshots/studio7/mixer.png" alt="Expandable insert rows and level meters in the nine-channel mixer" />
-              <figcaption>See the quiet parts of your mix with 60 dB meters. Expand the mixer for more inserts or bring it forward with F3.</figcaption>
-            </figure>
-          </div>
-          <div class="note-grid">
-            <div class="note-card">
-              <h3>Draw straight into playback</h3>
-              <p>Edit a future chord without restarting the notes you’re hearing now. Only the tracks using the pattern need an update. In a nine-track Afterimage test, 48 pencil gestures averaged 4.2 ms each while the engine rendered 128-sample blocks at 48 kHz. This measures editor work on one PC. Device latency varies.</p>
-            </div>
-            <div class="note-card">
-              <h3>Jump to the next phrase</h3>
-              <p>Drag the triangular playhead right in the piano roll. The ruler stays in sight while you scroll through octaves. Shift-click and Alt-click set the loop boundaries.</p>
-            </div>
-            <div class="note-card">
-              <h3>Take the songs apart</h3>
-              <p>Try the breaks in Slipstream, the chords in Night Bus, the pulse of Tidal Glass and the sweeping synths of Afterimage. Open File &gt; Demo Songs in Mutagen and make a copy to remix.</p>
-            </div>
-          </div>
-        </section>
-        <section class="section">
-          <div class="section-heading">
-            <p class="eyebrow">Features</p>
-            <h2>Built for desktop MIDI production and AI-assisted music workflows</h2>
-          </div>
-          <div class="note-grid">
-            <div class="note-card">
-              <h3>Desktop MIDI sequencer</h3>
-              <p>Arrange pattern clips, edit notes in the piano roll, and shape controller data in a dedicated desktop music production workflow.</p>
-            </div>
-            <div class="note-card">
-              <h3>Live VST3 host</h3>
-              <p>Run bundled and third-party VST3 instruments with shared playback and editor instances so parameter changes affect the live engine immediately.</p>
-            </div>
-            <div class="note-card">
-              <h3>AI music tools</h3>
-              <p>Use native AI composition features plus log inspection and HTTP diagnostics when tuning prompts or debugging music generation output.</p>
-            </div>
-            <div class="note-card">
-              <h3>Windows releases</h3>
-              <p>Download packaged Windows builds from GitHub Releases or build the JUCE desktop app locally from this repository.</p>
-            </div>
-            <div class="note-card">
-              <h3>Bundled instruments</h3>
-              <p>Start with the included VST3 instrument set, including Virus Synth and a growing bundled collection for synth, drum, and sampled sounds.</p>
-            </div>
-            <div class="note-card">
-              <h3>Native workflow</h3>
-              <p>Mutagen is now focused on the supported native app path rather than the earlier Python prototype, packaging shell, or bridge tooling.</p>
-            </div>
-          </div>
-        </section>
-
-        <section class="section">
-          <div class="section-heading">
-            <p class="eyebrow">Screenshots</p>
-            <h2>Earlier studio layouts</h2>
-          </div>
-          <div class="shot-grid">
-            <figure class="shot shot-wide">
-              <img src="assets/screenshots/main-window.png" alt="Mutagen AI Music Studio desktop DAW main window with MIDI sequencer, track list, and arrangement editor" />
-              <figcaption>Main Mutagen AI Music Studio window showing the desktop sequencer, rack-aware track list, transport controls, and arrangement workspace for MIDI production.</figcaption>
-            </figure>
-            <figure class="shot">
-              <img src="assets/screenshots/tracks-panel.png" alt="Mutagen track panel with mute, solo, VST3 controls, rack instrument selection, and track names" />
-              <figcaption>Track management panel with mute, solo, VST3 editor visibility, rack instrument assignment, and numbered tracks for fast session control.</figcaption>
-            </figure>
-            <figure class="shot">
-              <img src="assets/screenshots/transport-header.png" alt="Mutagen transport bar with tempo, time signature, pattern size, compose, loop, and quantize controls" />
-              <figcaption>Compact transport header with tempo, time signature, pattern size, compose, loop, metronome, and quantize settings for quick music workflow changes.</figcaption>
-            </figure>
-            <figure class="shot">
-              <img src="assets/screenshots/sequencer-view.png" alt="Mutagen MIDI sequencer lanes with bar grid, track rows, and draggable playback locators" />
-              <figcaption>MIDI sequencer lanes with a bar grid, track rows, and draggable locators for setting playback ranges and arranging song structure.</figcaption>
-            </figure>
-          </div>
-        </section>
-
-        <section class="section">
-          <div class="section-heading">
-            <p class="eyebrow">Help</p>
-            <h2>Core Mutagen workflow</h2>
-          </div>
-          <div class="guide-grid">
-            <article class="guide-card">
-              <h3>1. Add or select a track</h3>
-              <p>Create an instrument or sample track, then load a bundled or third-party VST3 plugin when you need a synth, sampler, or drum source.</p>
-            </article>
-            <article class="guide-card">
-              <h3>2. Draw pattern clips</h3>
-              <p>Use the desktop sequencer to draw pattern blocks at the current pattern size, then open them directly in the piano roll for note editing.</p>
-            </article>
-            <article class="guide-card">
-              <h3>3. Edit notes and controllers</h3>
-              <p>Use the piano roll for notes and the lower pane for velocity, MIDI CC, and automation-style controller editing inside the same music workflow.</p>
-            </article>
-            <article class="guide-card">
-              <h3>4. Open the live VST</h3>
-              <p>Use <strong>Edit VST</strong> or the track <strong>V</strong> toggle to open the live plugin editor. Parameter moves apply straight to the running engine.</p>
-            </article>
-            <article class="guide-card">
-              <h3>5. Mix and arrange</h3>
-              <p>Use the mixer, locator handles, pattern tools, and floating windows to arrange the song structure and balance the session.</p>
-            </article>
-            <article class="guide-card">
-              <h3>6. Export and inspect logs</h3>
-              <p>Export stems or track renders, then inspect the activity log and AI HTTP debug log when diagnosing AI-assisted composition output.</p>
-            </article>
-          </div>
-        </section>
-
-        <section class="section">
-          <div class="section-heading">
-            <p class="eyebrow">Flagship Instrument</p>
-            <h2>Inside Virus Synth</h2>
-          </div>
-          <div class="feature-split">
-            <figure class="shot">
-              <img src="assets/screenshots/studio7/virus.png" alt="Virus Synth with dedicated oscillator and modulation pages" />
-              <figcaption>Explore the new instrument pages and audition patches from the keyboard.</figcaption>
-            </figure>
-            <div class="feature-copy">
-              <p>
-                Start with an oscillator, layer a second voice and route modulation to both filters.
-                The new panel puts each stage on its own page and keeps the audition controls in reach.
-              </p>
-              <ul class="feature-list">
-                <li>Browse patches from the header</li>
-                <li>Shape a sound with dual filters and effects</li>
-                <li>Build movement with six modulation routes</li>
-              </ul>
-              <div class="hero-actions">
-                <a class="button button-primary" href="virus-synth.html">Older LCD editor manual</a>
+          <section id="instruments" class="feature">
+            <div class="feature-info">
+              <p class="eyebrow">18 instruments <span>/</span> 111 presets</p>
+              <h3>Sound browser</h3>
+              <p>Hear five seconds of each preset, recorded with the same instruments you get in the studio.</p>
+              <div class="browser js-only">
+                <label>Instrument<select id="instrument"></select></label>
+                <label>Preset<select id="preset"></select></label>
+                <div class="audition">
+                  <button class="button primary" id="audition"><svg class="icon"><use href="#play"/></svg><span>Play sound</span></button>
+                  <button class="step" id="previous" title="Previous preset" aria-label="Previous preset"><svg class="icon"><use href="#next"/></svg></button>
+                  <button class="step" id="next-preset" title="Next preset" aria-label="Next preset"><svg class="icon"><use href="#next"/></svg></button>
+                  <span class="patch-count" aria-live="polite"></span>
+                  <button class="mute preview-mute" aria-label="Mute previews" title="Mute previews"><svg class="icon"><use href="#speaker"/></svg></button>
+                </div>
               </div>
+              <noscript><p>Enable JavaScript for the preset player. You can also <a href="audio/patches/091.mp3">listen to Virus Synth</a>.</p></noscript>
             </div>
-          </div>
-        </section>
-
-        <section class="section release-section">
-          <div class="section-heading">
-            <p class="eyebrow">Release</p>
-            <h2>Build and publish</h2>
-          </div>
-          <div class="release-grid">
-            <div class="release-card">
-              <h3>Local Windows package</h3>
-              <pre><code>powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.0</code></pre>
-              <p>The packaging script builds the native app, copies the bundled VST3 instruments, and creates a portable ZIP containing <code>Mutagen.exe</code>.</p>
+            <a class="shot" href="assets/editors/091.webp" aria-label="Enlarge Virus Synth editor">
+              <img src="assets/editors/091.webp" width="1080" height="642" alt="Virus Synth with the Init Saw preset" loading="lazy">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section id="sequencer" class="feature">
+            <div class="feature-info">
+              <p class="eyebrow">Arrangement <span>/</span> Piano roll</p>
+              <h3>Write while it plays</h3>
+              <p>Draw a counter‑melody over a held chord. Drag the playhead on the fixed ruler to hear it again, then right-click a group of clips to quantize just those parts.</p>
+              <p>The left inspector follows the selected track. Use <kbd>F2</kbd> for transport or <kbd>F4</kbd> to fit the song.</p>
+              <a class="text-link" href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">Read the user guide<svg class="icon"><use href="#external"/></svg></a>
             </div>
-            <div class="release-card">
-              <h3>GitHub release automation</h3>
-              <pre><code>git tag v0.4.0
-git push origin v0.4.0</code></pre>
-              <p>Pushing a <code>v*</code> tag triggers the native Windows release workflow and publishes the ZIP, installer, and SHA256 checksums to GitHub Releases.</p>
+            <a class="shot" href="assets/screenshots/studio7/arrangement.png" aria-label="Enlarge the sequencer">
+              <img loading="lazy" width="1482" height="952" alt="Afterimage arranged across nine tracks in the Mutagen sequencer" src="assets/screenshots/studio7/arrangement.png">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section id="mixer" class="feature">
+            <div class="feature-info">
+              <p class="eyebrow">VST3 <span>/</span> Automation</p>
+              <h3>Mix in context</h3>
+              <p>Bring up the mixer with <kbd>F3</kbd>. Solo the bass against the kick, watch the stereo meters and stretch the window to reveal more insert slots.</p>
+              <p>Bypass automation on any instrument to try a new filter position. Switch it back on to hear the original sweep.</p>
             </div>
-          </div>
-        </section>
-
-        <section class="section">
-          <div class="section-heading">
-            <p class="eyebrow">Compatibility</p>
-            <h2>Current packaging and platform notes</h2>
-          </div>
-          <div class="note-grid">
-            <div class="note-card">
-              <h3>Plugin support</h3>
-              <p>Mutagen targets <strong>VST3</strong> plugin hosting for the supported native desktop workflow.</p>
+            <a class="shot" href="assets/screenshots/studio7/mixer.png" aria-label="Enlarge the mixer">
+              <img loading="lazy" width="1323" height="857" alt="Mutagen mixer with level meters, insert effects, pan, mute and solo" src="assets/screenshots/studio7/mixer.png">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section id="engine" class="feature">
+            <div class="feature-info">
+              <p class="eyebrow">Engine <span>/</span> 0.4.0</p>
+              <h3>Keep the chord ringing</h3>
+              <p>Note edits update only the affected tracks. The other instruments keep playing, with their held notes and effects intact.</p>
+              <p>Try it in Afterimage. Add a note in the piano roll while the pads sustain, then stop the song and tap a drum pad.</p>
+              <a class="text-link" href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0">Read the release notes<svg class="icon"><use href="#external"/></svg></a>
             </div>
-            <div class="note-card">
-              <h3>Release target</h3>
-              <p>The Windows x64 installer and portable ZIP have been tested with all four demos. Check GitHub Releases for other platform builds.</p>
+            <div class="benchmark">
+              <p class="eyebrow">Afterimage <span>/</span> 9 tracks</p>
+              <strong>4.2 <small>ms</small></strong>
+              <p>Average time to process a pencil edit across 48 edits during continuous rendering at 48 kHz and 128 samples per block.</p>
+              <small>Local test of the edit handler. Display and audio device latency are excluded.</small>
             </div>
-            <div class="note-card">
-              <h3>Bundled instruments</h3>
-              <p>The portable package includes the bundled VST3 instrument set from the <code>plugins/AdvancedVSTi</code> submodule.</p>
-            </div>
-            <div class="note-card">
-              <h3>Help and docs</h3>
-              <p>For build steps, packaging notes, workflow help, and release details, read the <a href="https://github.com/mysticalg/AI-Music-Studio/blob/main/README.md">README</a> and <a href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">help guide</a>.</p>
-            </div>
-          </div>
-        </section>
-      </main>
-    </div>
-  
-<div data-support-footer role="contentinfo" aria-label="Support development" style="box-sizing:border-box;display:block;position:static;clear:both;flex:none;grid-column:1/-1;width:100%;padding:12px;text-align:center"><a href="https://buymeacoffee.com/dhooksterm" target="_blank" rel="noopener noreferrer" style="display:inline-block;color:#533b10;background:#fff2c7;border-radius:5px;padding:6px 12px;font:600 13px/1.4 system-ui,sans-serif;text-decoration:underline;pointer-events:auto">Buy me a coffee</a></div>
-</body>
+          </section>
+        </div>
+      </section>
+    </main>
+    <dialog aria-labelledby="picture-caption">
+      <div class="lightbox-controls">
+        <span id="picture-caption"></span>
+        <button class="zoom-size" type="button">Actual size</button>
+        <form method="dialog"><button aria-label="Close screenshot"><svg class="icon"><use href="#close"/></svg></button></form>
+      </div>
+      <div class="picture"><img alt=""></div>
+    </dialog>
+    <footer>
+      <div class="wrap">
+        <a class="brand" href="./" aria-label="Mutagen home"><img src="assets/mark.svg" alt="" width="32" height="24">Mutagen</a>
+        <nav aria-label="Resources">
+          <a href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0">Downloads</a>
+          <a href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">User guide</a>
+          <a href="virus-synth.html">Virus Synth manual</a>
+          <a href="https://github.com/mysticalg/AI-Music-Studio/blob/main/README.md">Source &amp; build</a>
+          <a data-support-footer href="https://buymeacoffee.com/dhooksterm" target="_blank" rel="noopener noreferrer">Buy me a coffee<svg class="icon"><use href="#external"/></svg></a>
+        </nav>
+      </div>
+    </footer>
+  </body>
 </html>
