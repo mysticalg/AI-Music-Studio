@@ -39,7 +39,7 @@ case "$(uname -s)" in
     ;;
   *) exit 1 ;;
 esac
-grep -Fx "Instruments=18 demos=4" "$out/render.txt"
+grep -Fx "Instruments=18 demos=10" "$out/render.txt"
 grep -Fx "Factory programs=111" "$out/render.txt"
 grep -F "AI VEC1 Drum Pads programs=1 sounding=23/23" "$out/render.txt"
-test "$(grep -c '.aims bpm=' "$out/render.txt")" -eq 4
+test "$(grep -c '.aims bpm=' "$out/render.txt")" -eq 10

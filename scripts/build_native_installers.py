@@ -67,8 +67,8 @@ def stage(files: Path, payload: Path, mac: bool) -> Path:
     stage_studio_content(ROOT, app, mac_app=mac)
     shutil.copy2(files / "JUCE-LICENSE.md", data)
     (data / "VERSION.txt").write_text(project_version() + "\n", encoding="ascii")
-    if len(list(instruments.rglob("*.wav"))) != 23:
-        raise ValueError("The original Studio Kit has exactly 23 WAV files")
+    if len(list(instruments.rglob("*.wav"))) != 59:
+        raise ValueError("The original Studio Kit has exactly 59 WAV files")
     return app
 
 
@@ -160,7 +160,7 @@ Installed-Size: {size}
 Depends: {deps}
 Suggests: jackd2
 Homepage: https://mysticalg.github.io/AI-Music-Studio/
-Description: MIDI workstation with 18 instruments and four editable sessions
+Description: MIDI workstation with 18 instruments and ten editable sessions
  Compose, arrange, automate and mix music using the included VST3
  instruments, effects and original Studio Kit.
 """, encoding="utf-8")

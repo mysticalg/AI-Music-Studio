@@ -7,14 +7,14 @@
 [Setup]
 AppId={{588DDC59-30F9-4853-9C14-D772310BA5FD}
 AppName=Mutagen Music Studio
-AppVersion=0.4.0
+AppVersion=0.4.1
 DefaultDirName={localappdata}\Programs\Mutagen Music Studio
 DefaultGroupName=Mutagen Music Studio
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#OutputRoot}
-OutputBaseFilename=Mutagen-v0.4.0-setup
+OutputBaseFilename=Mutagen-v0.4.1-setup
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern

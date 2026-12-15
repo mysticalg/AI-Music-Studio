@@ -1,10 +1,10 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.0
+MUTAGEN MUSIC STUDIO    /    Version 0.4.1
 
 Choose File > Demo Songs. Use Save As to keep your own copy.
 Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
 Apple silicon  Launch Mutagen.app from Applications. Songs and instruments are inside the app.
 Linux x64      Use the Mutagen entry in your applications menu or run the extracted Mutagen executable. Keep Demos and vsti beside it.
-The four demos use the included instruments. No global plug-in installation is needed.
+The ten Phase Lines demos use the included instruments. No global plug-in installation is needed.
 
 F2    Bring Transport forward
 F3    Bring Mixer forward
@@ -13,12 +13,26 @@ Open the left inspector for the selected instrument, drag the triangular markers
 The piano roll ruler stays at the top while you scroll. Click or drag to seek. Shift sets the left locator, Alt sets the right. Each instrument has Bypass automation for manual edits. Drag the mixer taller for more insert slots.
 Select clips and right-click to quantize their notes to the sequencer grid. Undo works across all selected clips.
 
-Slipstream    180 BPM    Drum and bass
-Night Bus      84 BPM    Downtempo
-Tidal Glass   124 BPM    Melodic house
-Afterimage    108 BPM    Progressive synthwave
+PHASE LINES    /    Ten editable arrangements
 
-The 18 bundled instruments include an original synthesised 23-pad kit in the VEC1-compatible player. The private VEC1 library, sound banks, external insert plug-ins and studio preferences are excluded. Instruments with optional acoustic samples can use their built-in synthesis.
-The Afterimage demo uses the bundled drum machine.
+Afterimage        108   F# minor     Progressive synthwave
+Slipstream        180   F minor      Drum and bass
+Tidal Glass       124   A minor      Melodic house
+Night Bus          84   D minor      Downtempo broken beat
+Borrowed Light    132   C# minor     UK garage
+Magnetic North    138   E Phrygian   Acid techno
+Relay Theory      115   G minor      Electro breaks
+Arcade Romance    118   B Dorian     Nu-disco
+Sunward           142   Bb minor     Uplifting trance
+Salt Lanterns   66-76   F# major     Ambient dub
+
+Hear the changing swing in Borrowed Light. Follow the tempo map in Salt Lanterns.
+Open the Virus Synth to explore its three oscillators. Try the kick ducking
+and master compressor controls, or right-click a selection to remove double notes.
+
+The VEC1-compatible player uses 59 original synthesized one-shots across 23 pads.
+The kit adds six sets of kicks, snares, claps, hats and percussion. No commercial
+sample libraries or external plug-ins are required. Instruments with optional
+acoustic samples can use their built-in synthesis.
 
 The Windows and Linux packages are unsigned. The macOS app uses an ad hoc signature and the installer is unsigned and unnotarized. The installers do not change audio drivers, system sound settings or global VST directories.

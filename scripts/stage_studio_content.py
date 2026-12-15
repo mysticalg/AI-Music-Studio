@@ -1,4 +1,4 @@
-"""Stage four songs and the original kit without merging in a private library."""
+"""Stage ten songs and the original kit without merging in a private library."""
 from pathlib import Path
 import shutil
 import sys
@@ -8,7 +8,7 @@ def stage_studio_content(repo: Path, stage: Path, *, mac_app: bool = False) -> N
     content = repo / "distribution"
     songs = sorted((content / "Demos").glob("*.aims"))
     sounds = sorted((content / "StudioKit").rglob("Studio *.wav"))
-    if len(songs) != 4 or len(sounds) != 23:
+    if len(songs) != 10 or len(sounds) != 59:
         raise ValueError("Incomplete Studio demo content")
     vsti = stage / "Contents/PlugIns" if mac_app else stage / "vsti"
     resources = vsti / "AI VEC1 Drum Pads.vst3" / "Contents" / "Resources"
