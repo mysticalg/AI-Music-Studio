@@ -1,10 +1,13 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.1
+MUTAGEN MUSIC STUDIO    /    Version 0.4.2
 
 Choose File > Demo Songs. Use Save As to keep your own copy.
 Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
 Apple silicon  Launch Mutagen.app from Applications. Songs and instruments are inside the app.
 Linux x64      Use the Mutagen entry in your applications menu or run the extracted Mutagen executable. Keep Demos and vsti beside it.
-The ten Phase Lines demos use the included instruments. No global plug-in installation is needed.
+The ten Phase Lines demos play with the included instruments, Studio Kit and 13 effects.
+No global plug-in installation is needed. Press F3 and use Edit on an insert to try it.
+Use the EQ display to compare the input and output. Select Sync on the delay to follow
+the song tempo. Try the Stereo Bus compressor and kick sidechain in the master FX menu.
 
 F2    Bring Transport forward
 F3    Bring Mixer forward

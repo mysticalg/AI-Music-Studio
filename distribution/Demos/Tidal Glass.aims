@@ -24,7 +24,7 @@
   "left_locator_sec": 0.0,
   "right_locator_sec": 232.25806451612902,
   "playhead_sec": 0,
-  "master_volume": 1.32,
+  "master_volume": 1.6333,
   "master_fx_chain": [],
   "master_fx_bypassed": false,
   "master_fx_slot_bypassed": [],
@@ -2567,9 +2567,13 @@
     "vsti_wet_mix": 100.0,
     "vsti_output_bus_routes": [],
     "vsti_input_bus_routes": [],
-    "vst_fx_chain": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ"
+    ],
     "vst_fx_bypassed": false,
-    "vst_fx_slot_bypassed": [],
+    "vst_fx_slot_bypassed": [
+     false
+    ],
     "midi_program": 0,
     "midi_channel": 1,
     "synth_profile": "keys",
@@ -2580,10 +2584,84 @@
     "color_hex": "DA61E4",
     "theme_track_colour": true,
     "theme_colour_slot": 0,
-    "automation_lanes": [],
+    "automation_lanes": [
+     {
+      "target": "vsti_output_gain_db",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": -4.0
+       },
+       {
+        "tick": 15360,
+        "value": -2.0
+       },
+       {
+        "tick": 30720,
+        "value": 0.0
+       },
+       {
+        "tick": 84000,
+        "value": 0.0
+       },
+       {
+        "tick": 84480,
+        "value": -4.5
+       },
+       {
+        "tick": 103680,
+        "value": -3.0
+       },
+       {
+        "tick": 115200,
+        "value": -2.0
+       },
+       {
+        "tick": 122880,
+        "value": 0.0
+       },
+       {
+        "tick": 160800,
+        "value": 0.0
+       },
+       {
+        "tick": 161280,
+        "value": -4.0
+       },
+       {
+        "tick": 176640,
+        "value": -2.5
+       },
+       {
+        "tick": 184320,
+        "value": 0.0
+       },
+       {
+        "tick": 207360,
+        "value": 0.0
+       },
+       {
+        "tick": 222720,
+        "value": -6.0
+       }
+      ]
+     }
+    ],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
-    "vst_fx_parameters": {},
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 51.66666666666667,
+      "Param EQ Gain 2": 46.111111111111114,
+      "Param EQ Gain 3": 46.666666666666664,
+      "Param EQ Gain 4": 50.0,
+      "Param EQ Gain 5": 51.66666666666667,
+      "Param EQ Gain 6": 51.388888888888886,
+      "Param EQ Gain 7": 50.0
+     }
+    },
     "mix_key": true
    },
    {
@@ -5291,9 +5369,13 @@
     "vsti_wet_mix": 100.0,
     "vsti_output_bus_routes": [],
     "vsti_input_bus_routes": [],
-    "vst_fx_chain": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ"
+    ],
     "vst_fx_bypassed": false,
-    "vst_fx_slot_bypassed": [],
+    "vst_fx_slot_bypassed": [
+     false
+    ],
     "midi_program": 0,
     "midi_channel": 2,
     "synth_profile": "keys",
@@ -5304,10 +5386,84 @@
     "color_hex": "DA61E4",
     "theme_track_colour": true,
     "theme_colour_slot": 1,
-    "automation_lanes": [],
+    "automation_lanes": [
+     {
+      "target": "vsti_output_gain_db",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": -4.0
+       },
+       {
+        "tick": 15360,
+        "value": -2.0
+       },
+       {
+        "tick": 30720,
+        "value": 0.0
+       },
+       {
+        "tick": 84000,
+        "value": 0.0
+       },
+       {
+        "tick": 84480,
+        "value": -4.5
+       },
+       {
+        "tick": 103680,
+        "value": -3.0
+       },
+       {
+        "tick": 115200,
+        "value": -2.0
+       },
+       {
+        "tick": 122880,
+        "value": 0.0
+       },
+       {
+        "tick": 160800,
+        "value": 0.0
+       },
+       {
+        "tick": 161280,
+        "value": -4.0
+       },
+       {
+        "tick": 176640,
+        "value": -2.5
+       },
+       {
+        "tick": 184320,
+        "value": 0.0
+       },
+       {
+        "tick": 207360,
+        "value": 0.0
+       },
+       {
+        "tick": 222720,
+        "value": -6.0
+       }
+      ]
+     }
+    ],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
-    "vst_fx_parameters": {},
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 38.888888888888886,
+      "Param EQ Gain 2": 47.22222222222222,
+      "Param EQ Gain 3": 52.77777777777778,
+      "Param EQ Gain 4": 50.0,
+      "Param EQ Gain 5": 50.0,
+      "Param EQ Gain 6": 52.77777777777778,
+      "Param EQ Gain 7": 50.0
+     }
+    },
     "mix_key": false
    },
    {
@@ -11235,9 +11391,13 @@
     "vsti_wet_mix": 100.0,
     "vsti_output_bus_routes": [],
     "vsti_input_bus_routes": [],
-    "vst_fx_chain": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ"
+    ],
     "vst_fx_bypassed": false,
-    "vst_fx_slot_bypassed": [],
+    "vst_fx_slot_bypassed": [
+     false
+    ],
     "midi_program": 0,
     "midi_channel": 3,
     "synth_profile": "keys",
@@ -11248,10 +11408,84 @@
     "color_hex": "DA61E4",
     "theme_track_colour": true,
     "theme_colour_slot": 2,
-    "automation_lanes": [],
+    "automation_lanes": [
+     {
+      "target": "vsti_output_gain_db",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": -4.0
+       },
+       {
+        "tick": 15360,
+        "value": -2.0
+       },
+       {
+        "tick": 30720,
+        "value": 0.0
+       },
+       {
+        "tick": 84000,
+        "value": 0.0
+       },
+       {
+        "tick": 84480,
+        "value": -4.5
+       },
+       {
+        "tick": 103680,
+        "value": -3.0
+       },
+       {
+        "tick": 115200,
+        "value": -2.0
+       },
+       {
+        "tick": 122880,
+        "value": 0.0
+       },
+       {
+        "tick": 160800,
+        "value": 0.0
+       },
+       {
+        "tick": 161280,
+        "value": -4.0
+       },
+       {
+        "tick": 176640,
+        "value": -2.5
+       },
+       {
+        "tick": 184320,
+        "value": 0.0
+       },
+       {
+        "tick": 207360,
+        "value": 0.0
+       },
+       {
+        "tick": 222720,
+        "value": -6.0
+       }
+      ]
+     }
+    ],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
-    "vst_fx_parameters": {},
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 33.333333333333336,
+      "Param EQ Gain 2": 38.888888888888886,
+      "Param EQ Gain 3": 44.44444444444444,
+      "Param EQ Gain 4": 50.0,
+      "Param EQ Gain 5": 50.0,
+      "Param EQ Gain 6": 47.22222222222222,
+      "Param EQ Gain 7": 47.22222222222222
+     }
+    },
     "mix_key": false
    },
    {
@@ -14150,7 +14384,70 @@
     "color_hex": "DA61E4",
     "theme_track_colour": true,
     "theme_colour_slot": 3,
-    "automation_lanes": [],
+    "automation_lanes": [
+     {
+      "target": "vsti_output_gain_db",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": -4.0
+       },
+       {
+        "tick": 15360,
+        "value": -2.0
+       },
+       {
+        "tick": 30720,
+        "value": 0.0
+       },
+       {
+        "tick": 84000,
+        "value": 0.0
+       },
+       {
+        "tick": 84480,
+        "value": -4.5
+       },
+       {
+        "tick": 103680,
+        "value": -3.0
+       },
+       {
+        "tick": 115200,
+        "value": -2.0
+       },
+       {
+        "tick": 122880,
+        "value": 0.0
+       },
+       {
+        "tick": 160800,
+        "value": 0.0
+       },
+       {
+        "tick": 161280,
+        "value": -4.0
+       },
+       {
+        "tick": 176640,
+        "value": -2.5
+       },
+       {
+        "tick": 184320,
+        "value": 0.0
+       },
+       {
+        "tick": 207360,
+        "value": 0.0
+       },
+       {
+        "tick": 222720,
+        "value": -6.0
+       }
+      ]
+     }
+    ],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
     "vst_fx_parameters": {},
@@ -17022,9 +17319,15 @@
     "vsti_wet_mix": 100.0,
     "vsti_output_bus_routes": [],
     "vsti_input_bus_routes": [],
-    "vst_fx_chain": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ",
+     "AI Compressor"
+    ],
     "vst_fx_bypassed": false,
-    "vst_fx_slot_bypassed": [],
+    "vst_fx_slot_bypassed": [
+     false,
+     false
+    ],
     "midi_program": 2,
     "midi_channel": 5,
     "synth_profile": "keys",
@@ -17493,11 +17796,92 @@
         "value": 1.8
        }
       ]
+     },
+     {
+      "target": "vsti_output_gain_db",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": -4.0
+       },
+       {
+        "tick": 15360,
+        "value": -2.0
+       },
+       {
+        "tick": 30720,
+        "value": 0.0
+       },
+       {
+        "tick": 84000,
+        "value": 0.0
+       },
+       {
+        "tick": 84480,
+        "value": -4.5
+       },
+       {
+        "tick": 103680,
+        "value": -3.0
+       },
+       {
+        "tick": 115200,
+        "value": -2.0
+       },
+       {
+        "tick": 122880,
+        "value": 0.0
+       },
+       {
+        "tick": 160800,
+        "value": 0.0
+       },
+       {
+        "tick": 161280,
+        "value": -4.0
+       },
+       {
+        "tick": 176640,
+        "value": -2.5
+       },
+       {
+        "tick": 184320,
+        "value": 0.0
+       },
+       {
+        "tick": 207360,
+        "value": 0.0
+       },
+       {
+        "tick": 222720,
+        "value": -6.0
+       }
+      ]
      }
     ],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
-    "vst_fx_parameters": {},
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 47.22222222222222,
+      "Param EQ Gain 2": 48.611111111111114,
+      "Param EQ Gain 3": 53.333333333333336,
+      "Param EQ Gain 4": 50.833333333333336,
+      "Param EQ Gain 5": 50.0,
+      "Param EQ Gain 6": 50.0,
+      "Param EQ Gain 7": 50.0
+     },
+     "AI Compressor": {
+      "FX Mix": 31,
+      "Threshold": 68.75,
+      "Ratio": 6.579,
+      "Comp Attack": 5.4,
+      "Comp Release": 16,
+      "Makeup Gain": 3.5
+     }
+    },
     "mix_key": false
    },
    {
@@ -25845,9 +26229,15 @@
     "vsti_wet_mix": 100.0,
     "vsti_output_bus_routes": [],
     "vsti_input_bus_routes": [],
-    "vst_fx_chain": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ",
+     "AI Chorus"
+    ],
     "vst_fx_bypassed": false,
-    "vst_fx_slot_bypassed": [],
+    "vst_fx_slot_bypassed": [
+     false,
+     false
+    ],
     "midi_program": 1,
     "midi_channel": 6,
     "synth_profile": "keys",
@@ -26332,7 +26722,26 @@
     ],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
-    "vst_fx_parameters": {},
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 36.111111111111114,
+      "Param EQ Gain 2": 44.44444444444444,
+      "Param EQ Gain 3": 47.22222222222222,
+      "Param EQ Gain 4": 50.0,
+      "Param EQ Gain 5": 51.11111111111111,
+      "Param EQ Gain 6": 48.611111111111114,
+      "Param EQ Gain 7": 47.22222222222222
+     },
+     "AI Chorus": {
+      "FX Mix": 15,
+      "Timing Mode": 100,
+      "Timing Division": 0.0,
+      "FX Intensity": 35,
+      "FX Spread": 63,
+      "FX Colour": 46
+     }
+    },
     "mix_key": false
    },
    {
@@ -31154,9 +31563,13 @@
     "vsti_wet_mix": 100.0,
     "vsti_output_bus_routes": [],
     "vsti_input_bus_routes": [],
-    "vst_fx_chain": [],
+    "vst_fx_chain": [
+     "AI Delay"
+    ],
     "vst_fx_bypassed": false,
-    "vst_fx_slot_bypassed": [],
+    "vst_fx_slot_bypassed": [
+     false
+    ],
     "midi_program": 1,
     "midi_channel": 7,
     "synth_profile": "keys",
@@ -32621,7 +33034,20 @@
     ],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
-    "vst_fx_parameters": {},
+    "vst_fx_parameters": {
+     "AI Delay": {
+      "FX Mix": 17,
+      "Timing Mode": 100,
+      "Timing Division": 55.55555555555556,
+      "Delay Right Division": 61.111111111111114,
+      "Delay Feedback": 25,
+      "Delay Right Feedback": 22.0,
+      "Delay Left Filter": 50,
+      "Delay Right Filter": 50,
+      "Delay Left Cutoff": 64,
+      "Delay Right Cutoff": 60
+     }
+    },
     "mix_key": false
    },
    {
@@ -34777,9 +35203,13 @@
     "vsti_wet_mix": 100.0,
     "vsti_output_bus_routes": [],
     "vsti_input_bus_routes": [],
-    "vst_fx_chain": [],
+    "vst_fx_chain": [
+     "AI Reverb"
+    ],
     "vst_fx_bypassed": false,
-    "vst_fx_slot_bypassed": [],
+    "vst_fx_slot_bypassed": [
+     false
+    ],
     "midi_program": 0,
     "midi_channel": 8,
     "synth_profile": "keys",
@@ -34793,7 +35223,14 @@
     "automation_lanes": [],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
-    "vst_fx_parameters": {},
+    "vst_fx_parameters": {
+     "AI Reverb": {
+      "FX Mix": 9,
+      "Reverb Time": 34,
+      "Reverb Damping": 61,
+      "FX Spread": 65
+     }
+    },
     "mix_key": false
    },
    {
@@ -36659,9 +37096,13 @@
     "vsti_wet_mix": 100.0,
     "vsti_output_bus_routes": [],
     "vsti_input_bus_routes": [],
-    "vst_fx_chain": [],
+    "vst_fx_chain": [
+     "AI Rhythm Gate"
+    ],
     "vst_fx_bypassed": false,
-    "vst_fx_slot_bypassed": [],
+    "vst_fx_slot_bypassed": [
+     false
+    ],
     "midi_program": 1,
     "midi_channel": 9,
     "synth_profile": "keys",
@@ -36675,7 +37116,17 @@
     "automation_lanes": [],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
-    "vst_fx_parameters": {},
+    "vst_fx_parameters": {
+     "AI Rhythm Gate": {
+      "FX Mix": 35,
+      "Timing Mode": 100,
+      "Timing Division": 61.111111111111114,
+      "Rhythm Gate Depth": 75,
+      "Gate Floor": 12,
+      "FX Spread": 12,
+      "LFO3 Shape": 25
+     }
+    },
     "mix_key": false
    },
    {
@@ -38487,9 +38938,13 @@
     "vsti_wet_mix": 100.0,
     "vsti_output_bus_routes": [],
     "vsti_input_bus_routes": [],
-    "vst_fx_chain": [],
+    "vst_fx_chain": [
+     "AI Phaser"
+    ],
     "vst_fx_bypassed": false,
-    "vst_fx_slot_bypassed": [],
+    "vst_fx_slot_bypassed": [
+     false
+    ],
     "midi_program": 3,
     "midi_channel": 10,
     "synth_profile": "keys",
@@ -38946,7 +39401,16 @@
     ],
     "arrangement_visible_automation_targets": [],
     "routing_target": "master",
-    "vst_fx_parameters": {},
+    "vst_fx_parameters": {
+     "AI Phaser": {
+      "FX Mix": 11,
+      "Timing Mode": 100,
+      "Timing Division": 5.555555555555555,
+      "FX Intensity": 35,
+      "FX Spread": 63,
+      "FX Colour": 46
+     }
+    },
     "mix_key": false
    },
    {
@@ -40539,6 +41003,76 @@
     "is_instrument": true,
     "is_effect": false,
     "category": "Instrument",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Parametric EQ",
+    "path": "@bundled/AI Parametric EQ.vst3",
+    "plugin_name": "AI Parametric EQ",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Compressor",
+    "path": "@bundled/AI Compressor.vst3",
+    "plugin_name": "AI Compressor",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Chorus",
+    "path": "@bundled/AI Chorus.vst3",
+    "plugin_name": "AI Chorus",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Delay",
+    "path": "@bundled/AI Delay.vst3",
+    "plugin_name": "AI Delay",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Reverb",
+    "path": "@bundled/AI Reverb.vst3",
+    "plugin_name": "AI Reverb",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Rhythm Gate",
+    "path": "@bundled/AI Rhythm Gate.vst3",
+    "plugin_name": "AI Rhythm Gate",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Phaser",
+    "path": "@bundled/AI Phaser.vst3",
+    "plugin_name": "AI Phaser",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
     "host_supported": true,
     "host_error": ""
    }
