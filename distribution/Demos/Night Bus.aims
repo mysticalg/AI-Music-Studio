@@ -24,7 +24,7 @@
   "left_locator_sec": 0.0,
   "right_locator_sec": 217.14285714285714,
   "playhead_sec": 0,
-  "master_volume": 1.9373,
+  "master_volume": 1.80592,
   "master_fx_chain": [],
   "master_fx_bypassed": false,
   "master_fx_slot_bypassed": [],
@@ -3317,7 +3317,7 @@
       "selected": false
      }
     ],
-    "volume": 0.4608,
+    "volume": 0.40833,
     "pan": 0.035,
     "instrument": "AI VEC1 Drum Pads",
     "instrument_mode": "VSTI Rack",
@@ -7474,7 +7474,7 @@
       "selected": false
      }
     ],
-    "volume": 0.40319999999999995,
+    "volume": 0.35117,
     "pan": -0.13,
     "instrument": "AI VEC1 Drum Pads",
     "instrument_mode": "VSTI Rack",

@@ -24,7 +24,7 @@
   "left_locator_sec": 0.0,
   "right_locator_sec": 236.61971830985917,
   "playhead_sec": 0,
-  "master_volume": 1.5081,
+  "master_volume": 1.40421,
   "master_fx_chain": [],
   "master_fx_bypassed": false,
   "master_fx_slot_bypassed": [],
@@ -3904,14 +3904,14 @@
       "start_tick": 131040,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 65,
+      "velocity": 40,
       "selected": false
      },
      {
       "start_tick": 131040,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -3939,14 +3939,14 @@
       "start_tick": 132000,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 72,
+      "velocity": 44,
       "selected": false
      },
      {
       "start_tick": 132000,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -3974,14 +3974,14 @@
       "start_tick": 132960,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 69,
+      "velocity": 42,
       "selected": false
      },
      {
       "start_tick": 132960,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4009,14 +4009,14 @@
       "start_tick": 133920,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 76,
+      "velocity": 46,
       "selected": false
      },
      {
       "start_tick": 133920,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4044,14 +4044,14 @@
       "start_tick": 134880,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 73,
+      "velocity": 45,
       "selected": false
      },
      {
       "start_tick": 134880,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4079,14 +4079,14 @@
       "start_tick": 135840,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 80,
+      "velocity": 49,
       "selected": false
      },
      {
       "start_tick": 135840,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4114,14 +4114,14 @@
       "start_tick": 136800,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 77,
+      "velocity": 47,
       "selected": false
      },
      {
       "start_tick": 136800,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4149,14 +4149,14 @@
       "start_tick": 137760,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 84,
+      "velocity": 51,
       "selected": false
      },
      {
       "start_tick": 137760,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4184,14 +4184,14 @@
       "start_tick": 138720,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 81,
+      "velocity": 49,
       "selected": false
      },
      {
       "start_tick": 138720,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4219,14 +4219,14 @@
       "start_tick": 139680,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 88,
+      "velocity": 54,
       "selected": false
      },
      {
       "start_tick": 139680,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4268,14 +4268,14 @@
       "start_tick": 140640,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 85,
+      "velocity": 52,
       "selected": false
      },
      {
       "start_tick": 140640,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4331,14 +4331,14 @@
       "start_tick": 141600,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 56,
       "selected": false
      },
      {
       "start_tick": 141600,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4394,14 +4394,14 @@
       "start_tick": 142560,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 89,
+      "velocity": 54,
       "selected": false
      },
      {
       "start_tick": 142560,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -4457,14 +4457,14 @@
       "start_tick": 143520,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 59,
       "selected": false
      },
      {
       "start_tick": 143520,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -5553,7 +5553,7 @@
       "selected": false
      }
     ],
-    "volume": 0.4416,
+    "volume": 0.41213,
     "pan": 0.035,
     "instrument": "AI VEC1 Drum Pads",
     "instrument_mode": "VSTI Rack",
@@ -50620,14 +50620,14 @@
       "start_tick": 480,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 65,
+      "velocity": 40,
       "selected": false
      },
      {
       "start_tick": 480,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50655,14 +50655,14 @@
       "start_tick": 1440,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 72,
+      "velocity": 44,
       "selected": false
      },
      {
       "start_tick": 1440,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50690,14 +50690,14 @@
       "start_tick": 2400,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 69,
+      "velocity": 42,
       "selected": false
      },
      {
       "start_tick": 2400,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50725,14 +50725,14 @@
       "start_tick": 3360,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 76,
+      "velocity": 46,
       "selected": false
      },
      {
       "start_tick": 3360,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50760,14 +50760,14 @@
       "start_tick": 4320,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 73,
+      "velocity": 45,
       "selected": false
      },
      {
       "start_tick": 4320,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50795,14 +50795,14 @@
       "start_tick": 5280,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 80,
+      "velocity": 49,
       "selected": false
      },
      {
       "start_tick": 5280,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50830,14 +50830,14 @@
       "start_tick": 6240,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 77,
+      "velocity": 47,
       "selected": false
      },
      {
       "start_tick": 6240,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50865,14 +50865,14 @@
       "start_tick": 7200,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 84,
+      "velocity": 51,
       "selected": false
      },
      {
       "start_tick": 7200,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50909,14 +50909,14 @@
       "start_tick": 480,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 81,
+      "velocity": 49,
       "selected": false
      },
      {
       "start_tick": 480,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50944,14 +50944,14 @@
       "start_tick": 1440,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 88,
+      "velocity": 54,
       "selected": false
      },
      {
       "start_tick": 1440,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -50993,14 +50993,14 @@
       "start_tick": 2400,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 85,
+      "velocity": 52,
       "selected": false
      },
      {
       "start_tick": 2400,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -51056,14 +51056,14 @@
       "start_tick": 3360,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 56,
       "selected": false
      },
      {
       "start_tick": 3360,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -51119,14 +51119,14 @@
       "start_tick": 4320,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 89,
+      "velocity": 54,
       "selected": false
      },
      {
       "start_tick": 4320,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {
@@ -51182,14 +51182,14 @@
       "start_tick": 5280,
       "duration_tick": 86,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 59,
       "selected": false
      },
      {
       "start_tick": 5280,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 116,
+      "velocity": 103,
       "selected": false
      },
      {

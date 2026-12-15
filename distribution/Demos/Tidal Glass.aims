@@ -24,7 +24,7 @@
   "left_locator_sec": 0.0,
   "right_locator_sec": 232.25806451612902,
   "playhead_sec": 0,
-  "master_volume": 1.6333,
+  "master_volume": 1.52429,
   "master_fx_chain": [],
   "master_fx_bypassed": false,
   "master_fx_slot_bypassed": [],
@@ -2826,14 +2826,14 @@
       "start_tick": 27360,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 68,
+      "velocity": 44,
       "selected": false
      },
      {
       "start_tick": 27360,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -2854,28 +2854,28 @@
       "start_tick": 28080,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 91,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 28320,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 98,
+      "velocity": 63,
       "selected": false
      },
      {
       "start_tick": 28320,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
       "start_tick": 28560,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 105,
+      "velocity": 91,
       "selected": false
      },
      {
@@ -2910,14 +2910,14 @@
       "start_tick": 29280,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 70,
+      "velocity": 45,
       "selected": false
      },
      {
       "start_tick": 29280,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -2952,42 +2952,42 @@
       "start_tick": 29880,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 89,
+      "velocity": 86,
       "selected": false
      },
      {
       "start_tick": 30000,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 93,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 30120,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 88,
       "selected": false
      },
      {
       "start_tick": 30240,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 100,
+      "velocity": 90,
       "selected": false
      },
      {
       "start_tick": 30360,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 104,
+      "velocity": 91,
       "selected": false
      },
      {
       "start_tick": 30480,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 107,
+      "velocity": 92,
       "selected": false
      },
      {
@@ -3204,14 +3204,14 @@
       "start_tick": 58080,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 68,
+      "velocity": 44,
       "selected": false
      },
      {
       "start_tick": 58080,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -3232,28 +3232,28 @@
       "start_tick": 58800,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 91,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 59040,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 98,
+      "velocity": 63,
       "selected": false
      },
      {
       "start_tick": 59040,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
       "start_tick": 59280,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 105,
+      "velocity": 91,
       "selected": false
      },
      {
@@ -3288,14 +3288,14 @@
       "start_tick": 60000,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 70,
+      "velocity": 45,
       "selected": false
      },
      {
       "start_tick": 60000,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -3330,42 +3330,42 @@
       "start_tick": 60600,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 89,
+      "velocity": 86,
       "selected": false
      },
      {
       "start_tick": 60720,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 93,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 60840,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 88,
       "selected": false
      },
      {
       "start_tick": 60960,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 100,
+      "velocity": 90,
       "selected": false
      },
      {
       "start_tick": 61080,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 104,
+      "velocity": 91,
       "selected": false
      },
      {
       "start_tick": 61200,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 107,
+      "velocity": 92,
       "selected": false
      },
      {
@@ -3582,14 +3582,14 @@
       "start_tick": 76320,
       "duration_tick": 49,
       "pitch": 38,
-      "velocity": 37,
+      "velocity": 24,
       "selected": false
      },
      {
       "start_tick": 76320,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 113,
+      "velocity": 96,
       "selected": false
      },
      {
@@ -3834,14 +3834,14 @@
       "start_tick": 91680,
       "duration_tick": 49,
       "pitch": 38,
-      "velocity": 37,
+      "velocity": 24,
       "selected": false
      },
      {
       "start_tick": 91680,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 96,
+      "velocity": 82,
       "selected": false
      },
      {
@@ -4086,7 +4086,7 @@
       "start_tick": 120960,
       "duration_tick": 150,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 87,
       "selected": false
      },
      {
@@ -4100,7 +4100,7 @@
       "start_tick": 121440,
       "duration_tick": 150,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 87,
       "selected": false
      },
      {
@@ -4114,7 +4114,7 @@
       "start_tick": 121920,
       "duration_tick": 150,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 87,
       "selected": false
      },
      {
@@ -4128,7 +4128,7 @@
       "start_tick": 122400,
       "duration_tick": 150,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 87,
       "selected": false
      },
      {
@@ -4352,14 +4352,14 @@
       "start_tick": 137760,
       "duration_tick": 49,
       "pitch": 38,
-      "velocity": 37,
+      "velocity": 24,
       "selected": false
      },
      {
       "start_tick": 137760,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 113,
+      "velocity": 96,
       "selected": false
      },
      {
@@ -4604,14 +4604,14 @@
       "start_tick": 153120,
       "duration_tick": 49,
       "pitch": 38,
-      "velocity": 37,
+      "velocity": 24,
       "selected": false
      },
      {
       "start_tick": 153120,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 113,
+      "velocity": 96,
       "selected": false
      },
      {
@@ -4737,14 +4737,14 @@
       "start_tick": 184800,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 64,
+      "velocity": 41,
       "selected": false
      },
      {
       "start_tick": 184800,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -4758,14 +4758,14 @@
       "start_tick": 185760,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 94,
+      "velocity": 60,
       "selected": false
      },
      {
       "start_tick": 185760,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -4779,14 +4779,14 @@
       "start_tick": 186720,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 66,
+      "velocity": 42,
       "selected": false
      },
      {
       "start_tick": 186720,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -4800,14 +4800,14 @@
       "start_tick": 187680,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 61,
       "selected": false
      },
      {
       "start_tick": 187680,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -4828,14 +4828,14 @@
       "start_tick": 188640,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 68,
+      "velocity": 44,
       "selected": false
      },
      {
       "start_tick": 188640,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -4856,28 +4856,28 @@
       "start_tick": 189360,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 91,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 189600,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 98,
+      "velocity": 63,
       "selected": false
      },
      {
       "start_tick": 189600,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
       "start_tick": 189840,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 105,
+      "velocity": 91,
       "selected": false
      },
      {
@@ -4912,14 +4912,14 @@
       "start_tick": 190560,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 70,
+      "velocity": 45,
       "selected": false
      },
      {
       "start_tick": 190560,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -4954,42 +4954,42 @@
       "start_tick": 191160,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 89,
+      "velocity": 86,
       "selected": false
      },
      {
       "start_tick": 191280,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 93,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 191400,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 88,
       "selected": false
      },
      {
       "start_tick": 191520,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 100,
+      "velocity": 90,
       "selected": false
      },
      {
       "start_tick": 191640,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 104,
+      "velocity": 91,
       "selected": false
      },
      {
       "start_tick": 191760,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 107,
+      "velocity": 92,
       "selected": false
      },
      {
@@ -5157,14 +5157,14 @@
       "start_tick": 213600,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 62,
+      "velocity": 40,
       "selected": false
      },
      {
       "start_tick": 213600,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -5178,14 +5178,14 @@
       "start_tick": 214560,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 59,
       "selected": false
      },
      {
       "start_tick": 214560,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -5210,7 +5210,7 @@
       "selected": false
      }
     ],
-    "volume": 0.48,
+    "volume": 0.43777,
     "pan": 0.035,
     "instrument": "AI VEC1 Drum Pads",
     "instrument_mode": "VSTI Rack",
@@ -43851,14 +43851,14 @@
       "start_tick": 4320,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 68,
+      "velocity": 44,
       "selected": false
      },
      {
       "start_tick": 4320,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -43879,28 +43879,28 @@
       "start_tick": 5040,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 91,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 5280,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 98,
+      "velocity": 63,
       "selected": false
      },
      {
       "start_tick": 5280,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
       "start_tick": 5520,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 105,
+      "velocity": 91,
       "selected": false
      },
      {
@@ -43935,14 +43935,14 @@
       "start_tick": 6240,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 70,
+      "velocity": 45,
       "selected": false
      },
      {
       "start_tick": 6240,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -43977,42 +43977,42 @@
       "start_tick": 6840,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 89,
+      "velocity": 86,
       "selected": false
      },
      {
       "start_tick": 6960,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 93,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 7080,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 88,
       "selected": false
      },
      {
       "start_tick": 7200,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 100,
+      "velocity": 90,
       "selected": false
      },
      {
       "start_tick": 7320,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 104,
+      "velocity": 91,
       "selected": false
      },
      {
       "start_tick": 7440,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 107,
+      "velocity": 92,
       "selected": false
      }
     ],
@@ -44265,14 +44265,14 @@
       "start_tick": 4320,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 68,
+      "velocity": 44,
       "selected": false
      },
      {
       "start_tick": 4320,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -44293,28 +44293,28 @@
       "start_tick": 5040,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 91,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 5280,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 98,
+      "velocity": 63,
       "selected": false
      },
      {
       "start_tick": 5280,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
       "start_tick": 5520,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 105,
+      "velocity": 91,
       "selected": false
      },
      {
@@ -44349,14 +44349,14 @@
       "start_tick": 6240,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 70,
+      "velocity": 45,
       "selected": false
      },
      {
       "start_tick": 6240,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -44391,42 +44391,42 @@
       "start_tick": 6840,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 89,
+      "velocity": 86,
       "selected": false
      },
      {
       "start_tick": 6960,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 93,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 7080,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 88,
       "selected": false
      },
      {
       "start_tick": 7200,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 100,
+      "velocity": 90,
       "selected": false
      },
      {
       "start_tick": 7320,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 104,
+      "velocity": 91,
       "selected": false
      },
      {
       "start_tick": 7440,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 107,
+      "velocity": 92,
       "selected": false
      }
     ],
@@ -44661,14 +44661,14 @@
       "start_tick": 7200,
       "duration_tick": 49,
       "pitch": 38,
-      "velocity": 37,
+      "velocity": 24,
       "selected": false
      },
      {
       "start_tick": 7200,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 113,
+      "velocity": 96,
       "selected": false
      },
      {
@@ -44931,14 +44931,14 @@
       "start_tick": 7200,
       "duration_tick": 49,
       "pitch": 38,
-      "velocity": 37,
+      "velocity": 24,
       "selected": false
      },
      {
       "start_tick": 7200,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 96,
+      "velocity": 82,
       "selected": false
      },
      {
@@ -45210,7 +45210,7 @@
       "start_tick": 5760,
       "duration_tick": 150,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 87,
       "selected": false
      },
      {
@@ -45224,7 +45224,7 @@
       "start_tick": 6240,
       "duration_tick": 150,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 87,
       "selected": false
      },
      {
@@ -45238,7 +45238,7 @@
       "start_tick": 6720,
       "duration_tick": 150,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 87,
       "selected": false
      },
      {
@@ -45252,7 +45252,7 @@
       "start_tick": 7200,
       "duration_tick": 150,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 87,
       "selected": false
      },
      {
@@ -45494,14 +45494,14 @@
       "start_tick": 7200,
       "duration_tick": 49,
       "pitch": 38,
-      "velocity": 37,
+      "velocity": 24,
       "selected": false
      },
      {
       "start_tick": 7200,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 113,
+      "velocity": 96,
       "selected": false
      },
      {
@@ -45764,14 +45764,14 @@
       "start_tick": 7200,
       "duration_tick": 49,
       "pitch": 38,
-      "velocity": 37,
+      "velocity": 24,
       "selected": false
      },
      {
       "start_tick": 7200,
       "duration_tick": 150,
       "pitch": 40,
-      "velocity": 113,
+      "velocity": 96,
       "selected": false
      },
      {
@@ -45915,14 +45915,14 @@
       "start_tick": 480,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 64,
+      "velocity": 41,
       "selected": false
      },
      {
       "start_tick": 480,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -45936,14 +45936,14 @@
       "start_tick": 1440,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 94,
+      "velocity": 60,
       "selected": false
      },
      {
       "start_tick": 1440,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -45957,14 +45957,14 @@
       "start_tick": 2400,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 66,
+      "velocity": 42,
       "selected": false
      },
      {
       "start_tick": 2400,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -45978,14 +45978,14 @@
       "start_tick": 3360,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 61,
       "selected": false
      },
      {
       "start_tick": 3360,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -46006,14 +46006,14 @@
       "start_tick": 4320,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 68,
+      "velocity": 44,
       "selected": false
      },
      {
       "start_tick": 4320,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -46034,28 +46034,28 @@
       "start_tick": 5040,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 91,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 5280,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 98,
+      "velocity": 63,
       "selected": false
      },
      {
       "start_tick": 5280,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
       "start_tick": 5520,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 105,
+      "velocity": 91,
       "selected": false
      },
      {
@@ -46090,14 +46090,14 @@
       "start_tick": 6240,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 70,
+      "velocity": 45,
       "selected": false
      },
      {
       "start_tick": 6240,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -46132,42 +46132,42 @@
       "start_tick": 6840,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 89,
+      "velocity": 86,
       "selected": false
      },
      {
       "start_tick": 6960,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 93,
+      "velocity": 87,
       "selected": false
      },
      {
       "start_tick": 7080,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 96,
+      "velocity": 88,
       "selected": false
      },
      {
       "start_tick": 7200,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 100,
+      "velocity": 90,
       "selected": false
      },
      {
       "start_tick": 7320,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 104,
+      "velocity": 91,
       "selected": false
      },
      {
       "start_tick": 7440,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 107,
+      "velocity": 92,
       "selected": false
      }
     ],
@@ -46362,14 +46362,14 @@
       "start_tick": 6240,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 62,
+      "velocity": 40,
       "selected": false
      },
      {
       "start_tick": 6240,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      },
      {
@@ -46383,14 +46383,14 @@
       "start_tick": 7200,
       "duration_tick": 88,
       "pitch": 38,
-      "velocity": 92,
+      "velocity": 59,
       "selected": false
      },
      {
       "start_tick": 7200,
       "duration_tick": 120,
       "pitch": 40,
-      "velocity": 94,
+      "velocity": 80,
       "selected": false
      }
     ],
