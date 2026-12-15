@@ -1,14 +1,18 @@
 # Mutagen AI Music Studio
 
-Mutagen is a native C++ AI music workstation and desktop MIDI sequencer built with JUCE. It combines a piano roll editor, pattern-based arrangement, live VST3 hosting, bundled instruments, automation, sample workflows, and AI-assisted composition in a standalone desktop DAW-style app.
+Make a beat, draw a bass line and open the mixer while the song keeps playing. Mutagen is a native C++ music workstation built with JUCE for Windows, macOS and Linux. It brings MIDI sequencing, VST3 hosting, automation and AI-assisted composition into one desktop app.
 
-This repository is centered on the standalone native app, the shared live VST engine, the bundled VST3 instrument set, and the static documentation site.
+[![Mutagen and the four demo records](docs/assets/film/mutagen-sessions.jpg)](https://mysticalg.github.io/AI-Music-Studio/#listen)
 
-The legacy Python/PySide shell, PyInstaller packaging path, and Python bridge helpers are no longer part of the supported workflow in this repo.
+[Hear the four songs](https://mysticalg.github.io/AI-Music-Studio/#listen) · [Audition 111 presets](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0)
 
-Live site: [mysticalg.github.io/AI-Music-Studio](https://mysticalg.github.io/AI-Music-Studio/)  
-Releases: [github.com/mysticalg/AI-Music-Studio/releases](https://github.com/mysticalg/AI-Music-Studio/releases)  
-Guide: [GUIDE.md](GUIDE.md)
+| Mutagen 0.4.0 | Installer | Portable |
+|---|---|---|
+| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-windows-x64.zip) |
+| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-macos-arm64.zip) |
+| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-linux-x64.tar.gz) |
+
+The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
 ## Mutagen 0.4.0 is here!
 
@@ -21,7 +25,7 @@ Keep the beat running while you write. Mutagen 0.4.0 gives all **18 instruments*
 - **Edit in time.** Note gestures update only the affected tracks. In a local nine-track test, 48 pencil gestures averaged 4.2 ms during continuous 48 kHz rendering at 128 samples per block. This measures handler time, excluding display and device latency.
 - **Remix the demos.** Open Slipstream, Night Bus, Tidal Glass or the six-minute Afterimage from File → Demo Songs.
 
-[Download the Windows installer and portable ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0) · [See the new studio](https://mysticalg.github.io/AI-Music-Studio/#studio-040)
+[See the new studio](https://mysticalg.github.io/AI-Music-Studio/#studio-040) · [Hear Pad Synth play Slow Sweep](https://mysticalg.github.io/AI-Music-Studio/?instrument=pad-synth&preset=3#instruments)
 
 ## Current scope
 
@@ -40,15 +44,12 @@ Keep the beat running while you write. Mutagen 0.4.0 gives all **18 instruments*
 - Native desktop DAW-style editor built with JUCE instead of a browser shell
 - Live VST3 host with shared playback and editor state for immediate sound design feedback
 - Built-in instrument collection including Virus Synth and additional bundled VST3 instruments
-- Windows release automation for downloadable builds, installers, and GitHub Pages docs
+- Native installers, portable builds and a listening page with sounds recorded in the workstation
 
 ## Screenshots
 
-![Mutagen AI Music Studio main window](docs/assets/screenshots/main-window.png)
-_Main Mutagen window with the desktop MIDI sequencer, track list, transport, and arrangement view._
-
-![Mutagen track panel and rack controls](docs/assets/screenshots/tracks-panel.png)
-_Track panel with mute, solo, VST3 visibility, rack assignment, and session control columns._
+![Mutagen mixer](docs/assets/screenshots/studio7/mixer.png)
+_Press F3 for the mixer. Stretch it vertically to reveal more inserts._
 
 ![Virus Synth bundled VST3 instrument](docs/assets/screenshots/studio7/virus.png)
 _Virus Synth, the flagship bundled VST3 instrument included with Mutagen AI Music Studio._
@@ -105,12 +106,9 @@ The tested Windows build ships with 18 instruments, four editable songs and 23 s
 
 ## GitHub release automation
 
-Pushing a `v*` tag triggers [.github/workflows/release.yml](.github/workflows/release.yml), which:
+Pushing a version tag matching the app version triggers [Build Release](.github/workflows/release.yml). The Windows job builds an EXE and a portable ZIP. [Native desktop installers](.github/workflows/native-installers.yml) builds the Mac and Linux packages on their target systems. The [instrument jobs](.github/workflows/native-instruments.yml) compile three groups of six VST3s per platform and cache each group by source revision.
 
-- builds the bundled VST3 instruments
-- packages the native Windows app
-- builds the Windows installer
-- publishes the release assets to GitHub Releases
+On disposable Mac and Linux runners, the workflow installs the package, compares it with the portable files, runs `--verify-content` on the installed executable and opens Night Bus through the desktop interface. The offline check triggers all 18 instruments and all 23 kit pads, counts the available programs and renders each complete demo. It does not need an audio device. A manual run produces artifacts without publishing them.
 
 ## GitHub Pages
 
@@ -147,13 +145,13 @@ python .\plugins\AdvancedVSTi\scripts\fetch_open_instrument_samples.py
 
 ## Project data and logs
 
-Mutagen stores user data under the app data directory:
+| Platform | Main window preferences | Activity and AI diagnostics |
+|---|---|---|
+| Windows | `%APPDATA%\Mutagen\Mutagen.settings` | `%APPDATA%\Mutagen\logs` |
+| macOS | `~/Library/Application Support/Mutagen.settings` | `~/Library/Mutagen/logs` |
+| Linux | `~/.Mutagen/Mutagen.settings` | `$XDG_CONFIG_HOME/Mutagen/logs` or `~/.config/Mutagen/logs` |
 
-- Windows: `%APPDATA%\Mutagen`
-- macOS: `~/Library/Application Support/Mutagen`
-- Linux: `$XDG_DATA_HOME/Mutagen` or `~/.local/share/Mutagen`
-
-AI request and response diagnostics are written to the native log folder, including the session activity log and `ai-http-debug.log`.
+Review activity logs and `ai-http-debug.log` for private project or request data before sharing them.
 
 ## Development notes
 

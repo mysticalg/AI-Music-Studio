@@ -104,7 +104,7 @@ nav .icon, .notes .icon, .text-link .icon { width: 15px; height: 15px; }
   background: linear-gradient(90deg, #08070690, #0907064a 36%, transparent 65%),
               linear-gradient(0deg, #100d095e, transparent 24%);
 }
-.hero .wrap { padding-block: clamp(35px, 3vw, 53px); }
+.hero .wrap { padding-block: clamp(32px, 2.65vw, 50px) clamp(20px, 1.65vw, 30px); }
 .kicker, .eyebrow {
   color: var(--accent);
   text-transform: uppercase;
@@ -130,7 +130,13 @@ nav .icon, .notes .icon, .text-link .icon { width: 15px; height: 15px; }
   margin: 6px 0 15px -.048em;
 }
 .hero p { color: #dfdbd4; font-size: clamp(17px, 1.32vw, 19px); line-height: 1.43; letter-spacing: -.012em; }
-.downloads { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 25px; }
+.downloads, .download-info { width: min(100%, 481px); }
+.downloads {
+  display: grid;
+  grid-template-columns: .94fr 1.08fr 1fr;
+  gap: 10px;
+  margin-top: 22px;
+}
 .button, .step {
   display: inline-flex;
   justify-content: center;
@@ -151,7 +157,52 @@ nav .icon, .notes .icon, .text-link .icon { width: 15px; height: 15px; }
 .secondary { background: #161513aa; border-color: #ffffff42; }
 .secondary:hover, .step:hover { border-color: #ffffff88; color: white; background-color: #ffffff1c; }
 .notes, .text-link { display: inline-flex; font-size: 14px; align-items: center; font-weight: 550; }
-.notes { margin-left: 8px; color: #d0c8bd; }
+.downloads .button {
+  display: grid;
+  grid-template-columns: auto auto;
+  grid-template-areas: "arrow platform" "arrow package";
+  align-content: center;
+  justify-items: start;
+  height: 52px;
+  padding: 0 9px;
+  gap: 4px 12px;
+  line-height: 1.1;
+  font-size: 15px;
+}
+.downloads .button .icon { grid-area: arrow; }
+.downloads .button span { grid-area: platform; }
+.downloads .secondary { background-color: #171512e0; border-color: #fff4dd64; }
+.downloads .secondary:hover { background: #32271f; border-color: #ffb684; }
+.downloads small { grid-area: package; font-size: 11.5px; font-weight: 530; }
+.downloads .secondary small { color: #d4cdc5; }
+.download-info { position: relative; margin-top: 6px; }
+.download-info summary, .download-info .notes {
+  display: inline-flex;
+  align-items: center;
+  min-height: 33px;
+  color: #e1dcd4;
+  text-shadow: 0 1px 4px #000;
+  font-size: 13px;
+  font-weight: 550;
+}
+.download-info .notes { position: absolute; right: 0; top: 0; }
+.download-info summary { width: fit-content; gap: 5px; cursor: pointer; list-style: none; }
+.download-info summary::-webkit-details-marker { display: none; }
+.download-info summary .icon { transform: rotate(90deg); width: 15px; height: 15px; }
+.download-info [open] summary .icon { transform: rotate(-90deg); }
+.download-info summary:hover, .download-info a:hover { color: var(--accent); }
+.formats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 20px;
+  padding: 6px 16px 13px;
+  border: 1px solid #ffffff35;
+  border-radius: 6px;
+  background-color: #100e0cf5;
+}
+.formats a { line-height: 34px; font-size: 13px; font-weight: 640; text-decoration: underline; text-underline-offset: 3px; }
+.hero .formats p { margin-top: 6px; width: 100%; max-width: none; font-size: 13px; line-height: 1.4; }
 
 /* Record sleeve and playlist */
 .sessions { display: grid; grid-template-columns: 30% minmax(0, 1fr); column-gap: 4.4%; align-items: center; padding-block: 36px; }
@@ -391,9 +442,8 @@ footer nav { color: var(--muted); font-size: 13px; }
   .start { gap: 11px; }
   .feature { grid-template-columns: 38% minmax(0, 1fr); gap: 4%; }
   .hero::after { background: linear-gradient(90deg,#0a0806b3 15%,#0b08064d 54%,transparent 75%); }
-  .hero .wrap { padding-block: 32px; }
+  .hero .wrap { padding-block: 32px 20px; }
   .hero-film { object-position: 60% 48%; }
-  .notes { color: var(--ink); text-shadow: 0 1px 6px #000; }
 }
 @media (max-width: 890px) {
   .mast .wrap { height: 54px; }
@@ -418,13 +468,13 @@ footer nav { color: var(--muted); font-size: 13px; }
   .mast .brand img { width: 33px; }
   .mast nav { gap: clamp(15px, 3.6vw, 25px); font-size: 13px; }
   .nav-guide, .source { display: none; }
-  .hero .wrap { padding-block: 32px; }
+  .hero .wrap { padding-block: 32px 18px; }
   .hero-film { object-position: 62% 50%; }
   .hero::after { background: linear-gradient(90deg,#090706dc, #0a070599 47%,transparent 99%), linear-gradient(0deg,#060504ad,transparent 41%); }
   .hero h1 { font-size: clamp(60px, 12vw, 76px); }
   .hero p { font-size: 16px; }
   .downloads { margin-top: 21px; }
-  .notes { display: none; }
+  .downloads .button { column-gap: 9px; }
   .sessions { display: block; }
   .record { display: none; }
   .track { min-height: 66px; gap: 13px; grid-template-columns: 232px minmax(0, 1fr) 40px 22px; }
@@ -464,15 +514,25 @@ footer nav { color: var(--muted); font-size: 13px; }
   .source { display: flex; border: none; padding: 0; }
   .hero-film { object-position: 58% 50%; }
   .hero::after { background: linear-gradient(90deg,#090706c4, #09060408 90%), linear-gradient(0deg,#070504da 0%,#09070599 48%,#09070500 89%); }
-  .hero .wrap { padding-block: 34px 25px; }
+  .hero .wrap { padding-block: 29px 12px; }
   .hero h1 { font-size: clamp(55px, 15.6vw, 72px); margin-top: 9px; margin-bottom: 15px; }
   .hero p { max-width: 320px; font-size: 15.5px; line-height: 1.45; }
   .hero .wide { display: none; }
   .kicker { font-size: 11px; }
-  .downloads { gap: 9px; margin-top: 19px; }
-  .downloads .button { padding: 0 13px; height: 43px; font-size: 13px; gap: 7px; }
-  .downloads .primary { flex: 1; }
-  .downloads .secondary { padding-inline: 17px; }
+  .downloads { gap: 7px; margin-top: 18px; }
+  .downloads .button {
+    grid-template-areas: "arrow platform" "package package";
+    grid-template-columns: auto auto;
+    gap: 5px;
+    padding: 0 3px;
+    font-size: 14px;
+  }
+  .downloads .button small { justify-self: center; font-size: 10.5px; }
+  .downloads .button .icon { justify-self: end; width: 14px; height: 14px; }
+  .download-info { margin-top: 4px; }
+  .download-info summary, .download-info .notes { min-height: 35px; font-size: 12px; gap: 2px; }
+  .formats { column-gap: 14px; padding-inline: 12px; }
+  .formats a, .hero .formats p { font-size: 12px; }
   .sessions { padding-block: 20px 23px; }
   .playlist ol { margin-top: 10px; }
   .volume { gap: 1px; }
@@ -506,8 +566,11 @@ footer nav { color: var(--muted); font-size: 13px; }
 }
 @media (max-width: 370px) {
   .mast nav { gap: 4vw; }
-  .downloads .button { padding: 0 8px; font-size: 12.5px; }
-  .downloads .icon { display: none; }
+  .downloads .button { font-size: 13px; }
+  .downloads .button small { font-size: 10px; }
+  .download-info summary, .download-info .notes { font-size: 11px; }
+  .formats { column-gap: 9px; }
+  .formats a { font-size: 11px; }
   .track { column-gap: 7px; }
   .track .start { gap: 8px; }
   .track-info small { font-size: 11px; }

@@ -1,6 +1,18 @@
 # Mutagen Help Guide
 
-This help guide covers the supported native workflow for Mutagen AI Music Studio, including the desktop MIDI sequencer, piano roll, VST3 workflow, AI composition features, packaging, and logging.
+## Install Mutagen
+
+Choose your [Mutagen 0.4.0 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
+
+- **Windows x64** — Run the EXE and launch Mutagen from the Start menu. To use the ZIP, extract the entire folder before running `Mutagen.exe`.
+- **macOS on Apple silicon** — Open the PKG to install `Mutagen.app` in Applications. The ZIP contains the same complete app. This build requires an Apple silicon Mac.
+- **Ubuntu 24.04 x64** — Open the DEB with your package installer, or run the following command from the download directory. Launch Mutagen from the applications menu. The portable TAR.GZ uses the same system libraries. Extract the whole folder and run the `Mutagen` executable inside it.
+
+```sh
+sudo apt install ./Mutagen-v0.4.0-linux-amd64.deb
+```
+
+Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slipstream* for 180 BPM drum and bass. Use **Save As** to make your own copy. All four songs use the included instruments. The Windows and Linux builds keep `Demos` and `vsti` beside the executable. On Mac, both are inside the app.
 
 ## What Mutagen includes
 
@@ -8,9 +20,9 @@ This help guide covers the supported native workflow for Mutagen AI Music Studio
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Windows packaging and release automation
+- Four editable songs, 18 instruments, 111 factory programs and a 23-pad original kit
 
-## Build and run
+## Build from source on Windows
 
 1. Initialize submodules:
 
@@ -52,6 +64,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 - Pattern clips can be drawn, moved, resized, duplicated, pasted, glued, or erased.
 - Resizing a clip trims notes and controller data that fall outside the new bounds.
 - Double-click opens the clip in the piano roll editor.
+- Select several clips and right-click **Quantize** to move the notes in those clips to the current grid. Unselected instances of shared patterns keep their timing. Undo restores the edit.
+- Click or drag the triangular locator on either ruler to seek. Shift sets the left loop boundary and Alt sets the right one.
 
 ## Piano roll
 
@@ -74,6 +88,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 - The `V` column shows or hides the live VST editor window.
 - The `Vol` strip beside the track name shows level and opens the mixer on click.
 - Mixer meters and transport meters come from the native shared engine.
+- F2 brings up transport, F3 brings up the mixer and F4 fits the song. Make the mixer taller to show more effect slots.
 
 ## VST workflow
 
@@ -81,7 +96,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 - Editor parameter moves apply directly to the running playback instance.
 - Multiple VST editor windows can stay open at once.
 - VST folders are managed from `Settings > VST Folder Manager...`.
-- Bundled VST3 plugins live in `vsti/`.
+- Bundled VST3 instruments live in `vsti/` or `Mutagen.app/Contents/PlugIns/`. They do not require installation into a shared system folder.
+- Use **Bypass automation** to adjust an instrument by hand. Turn it off to follow the recorded automation again.
 
 ## Audio and playback
 
@@ -106,22 +122,18 @@ py -3.10 -m pip install demucs basic-pitch librosa pretty_midi soundfile numpy s
 - `Windows > Show Activity Log Window` shows request, response, and app events.
 - AI HTTP diagnostics are written to `ai-http-debug.log` in the Mutagen app-data logs folder.
 
-## Packaging
+## Package a build
 
-Portable ZIP:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.3.4
-```
-
-Installer:
+Build a portable Windows ZIP with this command.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.3.4
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.0
 ```
 
-## Scope note
+Then build the Windows installer.
 
-The supported repo path is now the native Mutagen application. The old Python shell and Python bridge tooling have been removed from the supported tree.
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.0
+```
 
-For the public product overview and screenshots, see the GitHub Pages site: <https://mysticalg.github.io/AI-Music-Studio/>.
+For Mac and Linux, run the [Native desktop installers workflow](.github/workflows/native-installers.yml) with the full build selected. It produces both installers and portable archives, tests them on their native systems and saves verification reports. A manual run leaves the downloads as build artifacts.

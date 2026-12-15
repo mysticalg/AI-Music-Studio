@@ -15,12 +15,16 @@
     <meta property="og:title" content="Mutagen AI Music Studio 0.4.0">
     <meta property="og:description" content="Hear four full sessions made in Mutagen and try every sound from the 18 bundled instruments.">
     <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/">
-    <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/studio.webp">
-    <meta property="og:image:alt" content="A hand adjusting a synthesizer under glowing amber meters">
+    <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Mutagen AI Music Studio 0.4.0">
     <meta name="twitter:description" content="Four tracks, 18 instruments and 111 presets. Press play to hear Mutagen.">
-    <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/studio.webp">
+    <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
+    <meta name="twitter:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -28,7 +32,7 @@
         "name": "Mutagen AI Music Studio",
         "softwareVersion": "0.4.0",
         "applicationCategory": "MultimediaApplication",
-        "operatingSystem": "Windows",
+        "operatingSystem": ["Windows x64", "macOS on Apple silicon", "Linux x64"],
         "description": "A native music workstation for MIDI composition, arranging and mixing with VST3 instruments and effects.",
         "url": "https://mysticalg.github.io/AI-Music-Studio/",
         "downloadUrl": "https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0",
@@ -79,12 +83,32 @@
           <div class="kicker">AI Music Studio <span>v0.4.0</span></div>
           <h1 id="title">Mutagen</h1>
           <p>A native music workstation with 18 instruments,<br class="wide"> VST3 hosting and AI-assisted composition.</p>
-          <div class="downloads">
-            <a class="button primary" href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-setup.exe" title="Windows x64 installer · 89.4 MiB">
-              <svg class="icon"><use href="#download"/></svg>Download for Windows
+          <div class="downloads" id="downloads" role="group" aria-label="Download an installer">
+            <a class="button primary" data-platform="windows" href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-setup.exe" aria-label="Download Windows x64 · EXE installer">
+              <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
+              <span>Windows</span> <small>x64 · EXE</small>
             </a>
-            <a class="button secondary" href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-windows-x64.zip" title="Portable Windows x64 · 103.2 MiB">Portable ZIP</a>
-            <a class="notes" href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0">Release notes<svg class="icon"><use href="#external"/></svg></a>
+            <a class="button secondary" data-platform="macos" href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-macos-arm64.pkg" aria-label="Download macOS Apple silicon · PKG installer">
+              <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
+              <span>macOS</span> <small>Apple silicon · PKG</small>
+            </a>
+            <a class="button secondary" data-platform="linux" href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-linux-amd64.deb" aria-label="Download Linux Ubuntu x64 · DEB installer for 24.04">
+              <svg class="icon" aria-hidden="true"><use href="#download"/></svg>
+              <span>Linux</span> <small>Ubuntu x64 · DEB</small>
+            </a>
+          </div>
+          <div class="download-info">
+            <details>
+              <summary>Portable builds &amp; requirements<svg class="icon" aria-hidden="true"><use href="#next"/></svg></summary>
+              <div class="formats">
+                <a href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-windows-x64.zip">Windows ZIP</a>
+                <a href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-macos-arm64.zip">macOS ZIP</a>
+                <a href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-linux-x64.tar.gz">Linux TAR.GZ</a>
+                <p>Windows x64, Apple silicon Macs and Ubuntu 24.04 x64. Each build includes all 18 instruments and four editable songs.</p>
+                <p>The installers are unsigned. The Mac build is not notarized. Your system may block installation.</p>
+              </div>
+            </details>
+            <a class="notes" href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0">Release notes<svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
           </div>
         </div>
       </section>

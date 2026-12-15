@@ -15,6 +15,17 @@
   const preset = $('#preset');
   const sleeve = $('.sleeve');
   const tracks = [];
+  // Highlight the likely desktop installer while keeping all three links usable
+  // on any device. This check neither navigates nor sends the platform anywhere.
+  const system = navigator.platform || '';
+  const platform = /mac/i.test(system) && navigator.maxTouchPoints < 2 ? 'macos'
+    : /linux.*(x86_64|amd64)/i.test(system) && !/android/i.test(navigator.userAgent) ? 'linux' : 'windows';
+  for (const link of all('.downloads a[data-platform]')) {
+    const match = link.dataset.platform === platform;
+    link.classList.toggle('primary', match);
+    link.classList.toggle('secondary', !match);
+  }
+
   let selected;
   let source;
   let requested = 0;
