@@ -631,3 +631,38 @@ footer nav { color: var(--muted); font-size: 13px; }
   .manual-intro .button { padding-inline: 11px; font-size: 13px; }
 
 }
+
+/* Phase Lines */
+.playlist { min-width: 0; }
+.album-line { display: flex; align-items: center; gap: 16px; font: 500 13px var(--mono); color: var(--muted); margin-top: 8px; }
+.album-line button, .album-line a { font: 600 14px/1.4 var(--sans, sans-serif); color: var(--accent); }
+.album-line button { margin-left: auto; min-height: 32px; padding: 0; }
+.album-line button:hover, .album-line a:hover { text-decoration: underline; }
+.playlist ol { max-height: 311px; overflow-y: auto; scrollbar-color: var(--dim) transparent; scrollbar-width: thin; padding-right: 8px; }
+.track .tempo .song-key { display: block; margin-top: 3px; font-size: 11px; }
+.playlist .track { padding-inline: 4px; }
+.playlist .current { background-color: #e69d4810; }
+.sleeve .cover-title { max-width: 90%; text-shadow: 0 1px 8px #0009; }
+@media(max-width: 600px) {
+ .album-line { font-size: 11px; gap: 8px; }
+ .album-line button, .album-line a { font-size: 12px; }
+ .playlist ol { max-height: 401px; padding-right: 0; }
+}
+.sleeve[data-art="borrowed-light"], .track[data-song="borrowed-light"] .start::before { background-image: url(assets/film/borrowed-light.webp); background-size: cover; }
+.sleeve[data-art="magnetic-north"], .track[data-song="magnetic-north"] .start::before { background-image: url(assets/film/magnetic-north.webp); background-size: cover; }
+.sleeve[data-art="relay-theory"], .track[data-song="relay-theory"] .start::before { background-image: url(assets/film/relay-theory.webp); background-size: cover; }
+.sleeve[data-art="arcade-romance"], .track[data-song="arcade-romance"] .start::before { background-image: url(assets/film/arcade-romance.webp); background-size: cover; }
+.sleeve[data-art="sunward"], .track[data-song="sunward"] .start::before { background-image: url(assets/film/sunward.webp); background-size: cover; }
+.sleeve[data-art="salt-lanterns"], .track[data-song="salt-lanterns"] .start::before { background-image: url(assets/film/salt-lanterns.webp); background-size: cover; }
+
+@media (max-width: 890px) and (min-width: 721px) { .playlist ol { max-height: 291px; } }
+@media (max-width: 720px) and (min-width: 511px) { .playlist ol { max-height: 331px; } }
+.playlist ol.expanded { max-height: none; }
+.show-all { font: 500 13px var(--mono); color: var(--accent); }
+.playlist .footnote { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+
+.playlist .save { margin-right: -3px; }
+@media (max-width: 370px) {
+  .album-line { flex-wrap: wrap; row-gap: 0; }
+  .album-line button, .album-line a { font-size: 11px; }
+}

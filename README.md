@@ -4,26 +4,26 @@ Make a beat, draw a bass line and open the mixer while the song keeps playing. M
 
 [![Mutagen and the four demo records](docs/assets/film/mutagen-sessions.jpg)](https://mysticalg.github.io/AI-Music-Studio/#listen)
 
-[Hear the four songs](https://mysticalg.github.io/AI-Music-Studio/#listen) · [Audition 111 presets](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0)
+[Play Phase Lines · 10 songs](https://mysticalg.github.io/AI-Music-Studio/#listen) · [Audition 111 presets](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.1)
 
-| Mutagen 0.4.0 | Installer | Portable |
+| Mutagen 0.4.1 | Installer | Portable |
 |---|---|---|
-| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-windows-x64.zip) |
-| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-macos-arm64.zip) |
-| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.0/Mutagen-v0.4.0-linux-x64.tar.gz) |
+| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.1/Mutagen-v0.4.1-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.1/Mutagen-v0.4.1-windows-x64.zip) |
+| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.1/Mutagen-v0.4.1-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.1/Mutagen-v0.4.1-macos-arm64.zip) |
+| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.1/Mutagen-v0.4.1-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.1/Mutagen-v0.4.1-linux-x64.tar.gz) |
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.0 is here!
+## Mutagen 0.4.1 · Phase Lines is here!
 
-Keep the beat running while you write. Mutagen 0.4.0 gives all **18 instruments** new hardware-style controls, brings the mixer forward with F3 and keeps the piano roll ruler visible as you scroll. Keep held chords ringing as you edit the next phrase, drag the triangular playhead and hear your changes in the arrangement.
+**Press play, then pull the arrangements apart.** Ten original sessions give you 39 minutes of music to explore. Try the 180 BPM break in *Slipstream*, swing the garage drums in *Borrowed Light* or trace the tempo changes in *Salt Lanterns*. Open **File → Demo Songs** and use **Save As** to keep your mix.
 
-![Mutagen 0.4.0 with Afterimage](docs/assets/screenshots/studio7/arrangement.png)
+![Mutagen arrangement view with Afterimage](docs/assets/screenshots/studio7/arrangement.png)
 
-- **Make it move.** Switch off instrument automation temporarily, shape Pad Synth with Drift, Air and Body, then bring the lane back in.
-- **Follow the mix.** Expand the mixer to reveal more insert slots. Watch track and stereo output levels on a 60 dB scale.
-- **Edit in time.** Note gestures update only the affected tracks. In a local nine-track test, 48 pencil gestures averaged 4.2 ms during continuous 48 kHz rendering at 128 samples per block. This measures handler time, excluding display and device latency.
-- **Remix the demos.** Open Slipstream, Night Bus, Tidal Glass or the six-minute Afterimage from File → Demo Songs.
+- **Draw the groove.** Use Swing beside the tempo control, then open Timing to draw ramps, curves and triangles for either lane.
+- **Give the kick room.** Pick a sidechain source, set the duck amount and release, and bring the stereo compressor in from the master FX menu.
+- **Layer a new sound.** Shape three oscillators in Virus Synth and audition 36 extra one-shots in the 59-sample Studio Kit.
+- **Edit during playback.** Right-click to remove duplicate notes after quantizing. The engine shares timing calculations across automated tracks and reuses the note boundary for each block.
 
 [See the new studio](https://mysticalg.github.io/AI-Music-Studio/#studio-040) · [Hear Pad Synth play Slow Sweep](https://mysticalg.github.io/AI-Music-Studio/?instrument=pad-synth&preset=3#instruments)
 
@@ -93,16 +93,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.0
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.1
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.0
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.1
 ```
 
-The tested Windows build ships with 18 instruments, four editable songs and 23 synthesized samples. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
+The tested Windows build ships with 18 instruments, ten editable songs and 59 synthesized samples. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
 
 ## GitHub release automation
 

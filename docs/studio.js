@@ -31,6 +31,30 @@
   let requested = 0;
   let pendingSeek = null;
   let patch;
+  const album = $('.play-all');
+  let continuous = false;
+  const showAll = $('.show-all');
+  showAll.addEventListener('click', () => {
+    const expanded = $('#songs').classList.toggle('expanded');
+    showAll.setAttribute('aria-expanded', String(expanded));
+    showAll.textContent = expanded ? 'Compact view ↑' : 'Show all 10 ↓';
+    if (!expanded) {
+      $('#songs').scrollTop = selected.row.offsetTop - tracks[0].row.offsetTop;
+      $('#listen').scrollIntoView({block: 'nearest'});
+    }
+  });
+  album.addEventListener('click', () => {
+    if (continuous && !player.paused) {
+      player.pause();
+      return;
+    }
+    const first = continuous && tracks.includes(source) ? source : tracks[0];
+    if (!continuous) first.position = 0;
+    continuous = true;
+    select(first);
+    first.row.parentElement.scrollTop = first.row.offsetTop - tracks[0].row.offsetTop;
+    play(first);
+  });
   let hideNotice;
 
   function warn() {
@@ -48,6 +72,7 @@
       icon(track.start, playing ? 'pause' : 'play');
       track.start.setAttribute('aria-label', (playing ? 'Pause ' : 'Play ') + track.title + ' ' + track.genre);
     }
+    album.textContent = continuous ? (active ? 'Pause album' : 'Resume album') : 'Play album';
     const sounding = active && source === patch;
     icon(audition, sounding ? 'stop' : 'play');
     if (!sounding) audition.style.removeProperty('--played');
@@ -73,6 +98,7 @@
   }
 
   async function play(item) {
+    if (item === patch) continuous = false;
     notice.hidden = true;
     const request = ++requested;
     if (item !== patch && item.position >= item.seconds) item.position = 0;
@@ -121,6 +147,20 @@
     if (!player.ended || !source || source === patch) return;
     source.position = 0;
     showPosition(source);
+    if (!continuous) return;
+    const next = tracks[tracks.indexOf(source) + 1];
+    if (!next) {
+      continuous = false;
+      showTransport();
+      return;
+    }
+    next.position = 0;
+    select(next);
+    const list = next.row.parentElement;
+    const top = next.row.offsetTop - tracks[0].row.offsetTop;
+    if (top < list.scrollTop || top + next.row.offsetHeight > list.scrollTop + list.clientHeight)
+      list.scrollTop = top;
+    play(next);
   });
 
   function updateVolume() {
