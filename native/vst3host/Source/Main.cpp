@@ -543,6 +543,9 @@ public:
           bridgeMode(bridgeModeEnabled),
           managedStateFile(startupStatePath.isNotEmpty() ? juce::File(startupStatePath) : juce::File())
     {
+        // A first use in the callback would query the environment and allocate
+        // strings, even when diagnostics are disabled. Prime it before audio.
+        (void) runtimeProfiler();
         formatManager.addFormat(std::make_unique<juce::VST3PluginFormat>());
         audioFormatManager.registerBasicFormats();
 
@@ -1683,19 +1686,23 @@ private:
         juce::MidiMessage message;
     };
 
-    struct AudioEngineTrackEditorWindowEntry
+    struct EngineEditorHandle
     {
-        int trackIndex = -1;
+        bool serialiseWithRender = true;
         std::unique_ptr<PluginEditorWindow> window;
     };
 
-    struct AudioEngineEffectEditorWindowEntry
+    struct AudioEngineTrackEditorWindowEntry : EngineEditorHandle
+    {
+        int trackIndex = -1;
+    };
+
+    struct AudioEngineEffectEditorWindowEntry : EngineEditorHandle
     {
         bool isMaster = false;
         int trackIndex = -1;
         int effectIndex = -1;
         juce::String sharedBusId;
-        std::unique_ptr<PluginEditorWindow> window;
     };
 
     // In-process transport: the host owns the note list and generates MIDI
@@ -8961,20 +8968,41 @@ private:
                 track.livePreviewMessages.addEvent(juce::MidiMessage::allNotesOff(ch), 0);
     }
 
+    // The message thread owns the window lists and graph lifetimes. Studio
+    // controls communicate through parameters, atomics and a spectrum FIFO.
+    // Window creation, font loading and native peer teardown can take far
+    // longer than one render period. Keep the compatibility lock for external
+    // processors whose editor lifetime may affect processBlock.
+    void attachEngineEditor(EngineEditorHandle& entry, juce::AudioPluginInstance& plugin,
+                            const juce::String& key)
+    {
+        entry.serialiseWithRender = plugin.getPluginDescription().manufacturerName != "AI Music Studio";
+        std::optional<juce::ScopedLock> guard;
+        if (entry.serialiseWithRender) guard.emplace(pluginLock);
+        entry.window = std::make_unique<PluginEditorWindow>(
+            plugin, key, appSettings,
+            [this](const juce::String& command) { dispatchShortcutCallback(command); });
+    }
+
+    void detachEngineEditor(EngineEditorHandle& entry)
+    {
+        std::optional<juce::ScopedLock> guard;
+        if (entry.serialiseWithRender) guard.emplace(pluginLock);
+        entry.window.reset();
+    }
+
     void removeAudioEngineTrackEditorWindow(int trackIndex)
     {
+        auto it = std::find_if(audioEngineTrackEditorWindows.begin(), audioEngineTrackEditorWindows.end(),
+                               [trackIndex](const auto& entry) { return entry.trackIndex == trackIndex; });
+        if (it == audioEngineTrackEditorWindows.end()) return;
         {
             const juce::ScopedLock lock(pluginLock);
             endEditorAudition(trackIndex);
-            audioEngineTrackEditorWindows.erase(
-                std::remove_if(
-                    audioEngineTrackEditorWindows.begin(),
-                    audioEngineTrackEditorWindows.end(),
-                    [trackIndex](const auto& entry) { return entry.trackIndex == trackIndex; }),
-                audioEngineTrackEditorWindows.end());
         }
+        detachEngineEditor(*it);
+        audioEngineTrackEditorWindows.erase(it);
         notifyEditorStateChanged(anyEditorWindowVisible());
-        refreshRealtimeTransportSnapshot();
     }
 
     PluginEditorWindow* findAudioEngineEffectEditorWindow(bool isMaster,
@@ -8996,28 +9024,28 @@ private:
         return nullptr;
     }
 
-    void removeAudioEngineEffectEditorWindow(bool isMaster,
-                                             int trackIndex,
-                                             int effectIndex,
+    template<class Predicate>
+    void detachEffectEditors(Predicate matches)
+    {
+        const auto before = audioEngineEffectEditorWindows.size();
+        for (auto it = audioEngineEffectEditorWindows.begin(); it != audioEngineEffectEditorWindows.end();)
+        {
+            if (!matches(*it)) { ++it; continue; }
+            detachEngineEditor(*it);
+            it = audioEngineEffectEditorWindows.erase(it);
+        }
+        if (before != audioEngineEffectEditorWindows.size())
+            notifyEditorStateChanged(anyEditorWindowVisible());
+    }
+
+    void removeAudioEngineEffectEditorWindow(bool isMaster, int trackIndex, int effectIndex,
                                              const juce::String& sharedBusId = {})
     {
+        detachEffectEditors([&](const auto& entry)
         {
-            const juce::ScopedLock lock(pluginLock);
-            audioEngineEffectEditorWindows.erase(
-                std::remove_if(
-                    audioEngineEffectEditorWindows.begin(),
-                    audioEngineEffectEditorWindows.end(),
-                    [isMaster, trackIndex, effectIndex, sharedBusId](const auto& entry)
-                    {
-                        return entry.isMaster == isMaster
-                            && entry.trackIndex == trackIndex
-                            && entry.effectIndex == effectIndex
-                            && entry.sharedBusId.equalsIgnoreCase(sharedBusId);
-                    }),
-                audioEngineEffectEditorWindows.end());
-        }
-        notifyEditorStateChanged(anyEditorWindowVisible());
-        refreshRealtimeTransportSnapshot();
+            return entry.isMaster == isMaster && entry.trackIndex == trackIndex
+                && entry.effectIndex == effectIndex && entry.sharedBusId.equalsIgnoreCase(sharedBusId);
+        });
     }
 
     juce::Result openAudioEngineTrackEditorWindow(int trackIndex)
@@ -9033,7 +9061,6 @@ private:
         {
             existingWindow->forceTopmostFront();
             notifyEditorStateChanged(anyEditorWindowVisible());
-            refreshRealtimeTransportSnapshot();
             return juce::Result::ok();
         }
 
@@ -9043,20 +9070,8 @@ private:
 
         AudioEngineTrackEditorWindowEntry entry;
         entry.trackIndex = trackIndex;
-        {
-            const auto bundled = track.plugin->getPluginDescription().manufacturerName == "AI Music Studio";
-            std::optional<juce::ScopedLock> guard;
-            if (!bundled)
-                guard.emplace(pluginLock);
-            entry.window = std::make_unique<PluginEditorWindow>(
-                *track.plugin,
-                "audio_engine_editor_" + key + "_" + juce::String(trackIndex + 1),
-                appSettings,
-                [this](const juce::String& command)
-                {
-                    dispatchShortcutCallback(command);
-                });
-        }
+        attachEngineEditor(entry, *track.plugin,
+                           "audio_engine_editor_" + key + "_" + juce::String(trackIndex + 1));
 
         entry.window->onWindowClosed = [safeThis = juce::Component::SafePointer<HostComponent>(this), trackIndex]
         {
@@ -9092,7 +9107,6 @@ private:
             track.editorAudition = true;
         }
         notifyEditorStateChanged(anyEditorWindowVisible());
-        refreshRealtimeTransportSnapshot();
         return juce::Result::ok();
     }
 
@@ -9113,7 +9127,6 @@ private:
         {
             existingWindow->forceTopmostFront();
             notifyEditorStateChanged(anyEditorWindowVisible());
-            refreshRealtimeTransportSnapshot();
             return juce::Result::ok();
         }
 
@@ -9125,17 +9138,8 @@ private:
         entry.isMaster = false;
         entry.trackIndex = trackIndex;
         entry.effectIndex = effectIndex;
-        {
-            const juce::ScopedLock lock(pluginLock);
-            entry.window = std::make_unique<PluginEditorWindow>(
-                *effectSlot.plugin,
-                "audio_engine_fx_editor_" + key + "_" + juce::String(trackIndex + 1) + "_" + juce::String(effectIndex + 1),
-                appSettings,
-                [this](const juce::String& command)
-                {
-                    dispatchShortcutCallback(command);
-                });
-        }
+        attachEngineEditor(entry, *effectSlot.plugin,
+                           "audio_engine_fx_editor_" + key + "_" + juce::String(trackIndex + 1) + "_" + juce::String(effectIndex + 1));
 
         entry.window->onWindowClosed = [safeThis = juce::Component::SafePointer<HostComponent>(this), trackIndex, effectIndex]
         {
@@ -9165,7 +9169,6 @@ private:
 
         audioEngineEffectEditorWindows.push_back(std::move(entry));
         notifyEditorStateChanged(anyEditorWindowVisible());
-        refreshRealtimeTransportSnapshot();
         return juce::Result::ok();
     }
 
@@ -9182,7 +9185,6 @@ private:
         {
             existingWindow->forceTopmostFront();
             notifyEditorStateChanged(anyEditorWindowVisible());
-            refreshRealtimeTransportSnapshot();
             return juce::Result::ok();
         }
 
@@ -9194,17 +9196,8 @@ private:
         entry.isMaster = true;
         entry.trackIndex = -1;
         entry.effectIndex = effectIndex;
-        {
-            const juce::ScopedLock lock(pluginLock);
-            entry.window = std::make_unique<PluginEditorWindow>(
-                *effectSlot.plugin,
-                "audio_engine_master_fx_editor_" + key + "_" + juce::String(effectIndex + 1),
-                appSettings,
-                [this](const juce::String& command)
-                {
-                    dispatchShortcutCallback(command);
-                });
-        }
+        attachEngineEditor(entry, *effectSlot.plugin,
+                           "audio_engine_master_fx_editor_" + key + "_" + juce::String(effectIndex + 1));
 
         entry.window->onWindowClosed = [safeThis = juce::Component::SafePointer<HostComponent>(this), effectIndex]
         {
@@ -9234,7 +9227,6 @@ private:
 
         audioEngineEffectEditorWindows.push_back(std::move(entry));
         notifyEditorStateChanged(anyEditorWindowVisible());
-        refreshRealtimeTransportSnapshot();
         return juce::Result::ok();
     }
 
@@ -9256,7 +9248,6 @@ private:
         {
             existingWindow->forceTopmostFront();
             notifyEditorStateChanged(anyEditorWindowVisible());
-            refreshRealtimeTransportSnapshot();
             return juce::Result::ok();
         }
 
@@ -9269,17 +9260,8 @@ private:
         entry.trackIndex = -1;
         entry.effectIndex = 0;
         entry.sharedBusId = trimmedBusId;
-        {
-            const juce::ScopedLock lock(pluginLock);
-            entry.window = std::make_unique<PluginEditorWindow>(
-                *bus.plugin,
-                "audio_engine_shared_fx_editor_" + key + "_" + trimmedBusId,
-                appSettings,
-                [this](const juce::String& command)
-                {
-                    dispatchShortcutCallback(command);
-                });
-        }
+        attachEngineEditor(entry, *bus.plugin,
+                           "audio_engine_shared_fx_editor_" + key + "_" + trimmedBusId);
 
         entry.window->onWindowClosed = [safeThis = juce::Component::SafePointer<HostComponent>(this), trimmedBusId]
         {
@@ -9309,112 +9291,44 @@ private:
 
         audioEngineEffectEditorWindows.push_back(std::move(entry));
         notifyEditorStateChanged(anyEditorWindowVisible());
-        refreshRealtimeTransportSnapshot();
         return juce::Result::ok();
     }
 
     void closeAudioEngineTrackEditorWindow(int trackIndex)
     {
-        for (auto it = audioEngineTrackEditorWindows.begin(); it != audioEngineTrackEditorWindows.end(); ++it)
-        {
-            if (it->trackIndex != trackIndex)
-                continue;
-
-            {
-                const juce::ScopedLock lock(pluginLock);
-                endEditorAudition(trackIndex);
-                it->window.reset();
-            }
-            audioEngineTrackEditorWindows.erase(it);
-            notifyEditorStateChanged(anyEditorWindowVisible());
-            refreshRealtimeTransportSnapshot();
-            return;
-        }
+        removeAudioEngineTrackEditorWindow(trackIndex);
     }
 
     void closeAllAudioEngineTrackEditorWindows()
     {
-        if (audioEngineTrackEditorWindows.empty())
-            return;
-
+        if (audioEngineTrackEditorWindows.empty()) return;
         {
             const juce::ScopedLock lock(pluginLock);
-            for (auto& entry : audioEngineTrackEditorWindows)
-            {
+            for (const auto& entry : audioEngineTrackEditorWindows)
                 endEditorAudition(entry.trackIndex);
-                entry.window.reset();
-            }
         }
+        for (auto& entry : audioEngineTrackEditorWindows)
+            detachEngineEditor(entry);
         audioEngineTrackEditorWindows.clear();
         notifyEditorStateChanged(anyEditorWindowVisible());
-        refreshRealtimeTransportSnapshot();
     }
 
     void closeAudioEngineTrackEffectEditorWindows(int trackIndex)
     {
-        bool removedAny = false;
-        for (auto it = audioEngineEffectEditorWindows.begin(); it != audioEngineEffectEditorWindows.end();)
+        detachEffectEditors([trackIndex](const auto& entry)
         {
-            if (it->isMaster || it->trackIndex != trackIndex)
-            {
-                ++it;
-                continue;
-            }
-
-            {
-                const juce::ScopedLock lock(pluginLock);
-                it->window.reset();
-            }
-            it = audioEngineEffectEditorWindows.erase(it);
-            removedAny = true;
-        }
-
-        if (removedAny)
-        {
-            notifyEditorStateChanged(anyEditorWindowVisible());
-            refreshRealtimeTransportSnapshot();
-        }
+            return !entry.isMaster && entry.trackIndex == trackIndex;
+        });
     }
 
     void closeAudioEngineMasterEffectEditorWindows()
     {
-        bool removedAny = false;
-        for (auto it = audioEngineEffectEditorWindows.begin(); it != audioEngineEffectEditorWindows.end();)
-        {
-            if (!it->isMaster)
-            {
-                ++it;
-                continue;
-            }
-
-            {
-                const juce::ScopedLock lock(pluginLock);
-                it->window.reset();
-            }
-            it = audioEngineEffectEditorWindows.erase(it);
-            removedAny = true;
-        }
-
-        if (removedAny)
-        {
-            notifyEditorStateChanged(anyEditorWindowVisible());
-            refreshRealtimeTransportSnapshot();
-        }
+        detachEffectEditors([](const auto& entry) { return entry.isMaster; });
     }
 
     void closeAllAudioEngineEffectEditorWindows()
     {
-        if (audioEngineEffectEditorWindows.empty())
-            return;
-
-        {
-            const juce::ScopedLock lock(pluginLock);
-            for (auto& entry : audioEngineEffectEditorWindows)
-                entry.window.reset();
-        }
-        audioEngineEffectEditorWindows.clear();
-        notifyEditorStateChanged(anyEditorWindowVisible());
-        refreshRealtimeTransportSnapshot();
+        detachEffectEditors([](const auto&) { return true; });
     }
 
     juce::Result queryAudioEngineTrackEditorOpen(int trackIndex, bool& isOpen) const
