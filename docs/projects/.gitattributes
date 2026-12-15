@@ -1,0 +1,2 @@
+# Keep downloadable sessions byte-identical to the files checked in the studio.
+*.aims binary
