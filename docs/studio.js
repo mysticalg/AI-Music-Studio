@@ -386,13 +386,13 @@
     chooseEdition(link.hash);
   });
   function restoreEdition() {
-    const hash = location.hash;
+    const hash = location.hash === '#listen' ? '#covers' : location.hash;
     if (!editions.some(link => link.hash === hash)) return;
     chooseEdition(hash);
     $('#listen').scrollIntoView({block: 'start'});
   }
   window.addEventListener('hashchange', restoreEdition);
-  chooseEdition(editions.find(link => link.hash === location.hash)?.hash || '#listen');
+  chooseEdition(editions.find(link => link.hash === location.hash)?.hash || '#covers');
 
   // Each patch has its own five-second excerpt and matching editor capture.
   const shot = $('#instruments .shot');
@@ -583,7 +583,7 @@
   document.documentElement.classList.add('ready');
   const layout = () => tracks.forEach(resizeWave);
   layout();
-  if (edition !== '#listen') restoreEdition();
+  restoreEdition();
   if (window.ResizeObserver) new ResizeObserver(layout).observe($('.playlist'));
   else window.addEventListener('resize', layout);
 })();

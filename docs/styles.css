@@ -130,6 +130,10 @@ nav .icon, .notes .icon, .text-link .icon { width: 15px; height: 15px; }
   margin: 6px 0 15px -.048em;
 }
 .hero p { color: #dfdbd4; font-size: clamp(17px, 1.32vw, 19px); line-height: 1.43; letter-spacing: -.012em; }
+.featured { display: flex; align-items: center; gap: 8px; width: fit-content; margin-top: 5px; color: #ff9166; font-weight: 640; }
+.featured .icon { width: 17px; height: 17px; }
+.featured:hover { color: var(--ink); }
+.featured:hover .icon { color: var(--accent); }
 .downloads, .download-info { width: min(100%, 481px); }
 .downloads {
   display: grid;
