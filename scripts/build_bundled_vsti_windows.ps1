@@ -23,50 +23,6 @@ if (-not $OutputDir) {
     $OutputDir = Join-Path $RepoRoot "vsti"
 }
 
-$distOutputDir = Join-Path $RepoRoot "dist\\Mutagen\\vsti"
-
-if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
-    throw "cmake is required to build the bundled VST3 instruments."
-}
-
-if (-not (Test-Path $JuceDir)) {
-    New-Item -ItemType Directory -Force -Path (Split-Path $JuceDir) | Out-Null
-    git clone --depth 1 https://github.com/juce-framework/JUCE.git $JuceDir
-    if ($LASTEXITCODE -ne 0) {
-        throw "Failed to clone JUCE."
-    }
-}
-
-$pluginRoot = Join-Path $RepoRoot "plugins\\AdvancedVSTi"
-cmake -S $pluginRoot -B $BuildDir "-DJUCE_DIR=$JuceDir"
-if ($LASTEXITCODE -ne 0) {
-    throw "CMake configure failed for bundled VST3 instruments."
-}
-
-cmake --build $BuildDir --config Release
-if ($LASTEXITCODE -ne 0) {
-    throw "CMake build failed for bundled VST3 instruments."
-}
-
-$pluginBundles = Get-ChildItem -Path $BuildDir -Recurse -Directory -Filter *.vst3
-if (-not $pluginBundles) {
-    throw "No .vst3 bundles were produced under $BuildDir."
-}
-
-if (Test-Path $OutputDir) {
-    Remove-Item $OutputDir -Recurse -Force
-}
-New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
-
-foreach ($bundle in $pluginBundles) {
-    Copy-Item $bundle.FullName -Destination (Join-Path $OutputDir $bundle.Name) -Recurse -Force
-}
-
-if (Test-Path (Split-Path $distOutputDir -Parent)) {
-    New-Item -ItemType Directory -Path $distOutputDir -Force | Out-Null
-    foreach ($bundle in $pluginBundles) {
-        Copy-Item $bundle.FullName -Destination (Join-Path $distOutputDir $bundle.Name) -Recurse -Force
-    }
-}
-
+& python (Join-Path $PSScriptRoot "build_bundled_vsti.py") --repo-root $RepoRoot --juce-dir $JuceDir --build-dir $BuildDir --output-dir $OutputDir
+if ($LASTEXITCODE -ne 0) { throw "Studio plug-in build failed." }
 Write-Output $OutputDir

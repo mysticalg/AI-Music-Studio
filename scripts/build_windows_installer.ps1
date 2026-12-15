@@ -39,7 +39,8 @@ if (-not $isccPath) {
     throw "Inno Setup compiler not found in standard install locations."
 }
 
-$scriptPath = Join-Path $RepoRoot "scripts\\AI-Music-Studio.iss"
+& (Join-Path $PSScriptRoot "check_windows_version.ps1") -Executable (Join-Path $SourceDir "Mutagen.exe") -ReleaseVersion $ReleaseVersion
+$scriptPath = Join-Path $PSScriptRoot "Mutagen-Demos.iss"
 if (-not (Test-Path $scriptPath)) {
     throw "Installer script not found: $scriptPath"
 }

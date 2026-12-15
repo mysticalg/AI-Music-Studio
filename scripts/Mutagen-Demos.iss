@@ -4,17 +4,25 @@
 #ifndef OutputRoot
  #error Specify the destination directory with /DOutputRoot
 #endif
+#define StudioVersion GetStringFileInfo(AddBackslash(SourceRoot) + "Mutagen.exe", "ProductVersion")
+#ifndef MyAppVersion
+  #define MyAppVersion "v" + StudioVersion
+#endif
 [Setup]
 AppId={{588DDC59-30F9-4853-9C14-D772310BA5FD}
 AppName=Mutagen Music Studio
-AppVersion=0.4.1
+AppVersion={#StudioVersion}
+VersionInfoVersion={#StudioVersion}.0
+VersionInfoProductVersion={#StudioVersion}.0
+VersionInfoTextVersion={#StudioVersion}
+VersionInfoProductTextVersion={#StudioVersion}
 DefaultDirName={localappdata}\Programs\Mutagen Music Studio
 DefaultGroupName=Mutagen Music Studio
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 OutputDir={#OutputRoot}
-OutputBaseFilename=Mutagen-v0.4.1-setup
+OutputBaseFilename=Mutagen-{#MyAppVersion}-setup
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern

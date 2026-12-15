@@ -22,6 +22,7 @@ $OutputDir = (Resolve-Path $OutputDir).Path
 
 $bundledVstDir = Join-Path $RepoRoot "vsti"
 if (-not $SkipBundledVstBuild) {
+    $bundledVstDir = Join-Path $RepoRoot "build/release-plugins"
     & (Join-Path $RepoRoot "scripts\\build_bundled_vsti_windows.ps1") -RepoRoot $RepoRoot -OutputDir $bundledVstDir | Out-Null
     if ($LASTEXITCODE -ne 0) {
         throw "Bundled VST build failed."
@@ -38,8 +39,15 @@ $readmePath = Join-Path $portableRoot "README.md"
 $builtExe = Join-Path $RepoRoot ("build\\native-app\\AIMusicStudioNative_artefacts\\{0}\\Mutagen.exe" -f $Configuration)
 
 foreach ($path in @($portableRoot, $archivePath)) {
-    if (Test-Path $path) {
-        Remove-Item $path -Recurse -Force
+    if (Test-Path -LiteralPath $path) {
+        $item = Get-Item -LiteralPath $path -Force
+        if ([IO.Path]::GetDirectoryName($item.FullName) -ne $releaseRoot -or
+            ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            ($item.PSIsContainer -and ($path -ne $portableRoot -or
+                -not (Test-Path -LiteralPath (Join-Path $path "VERSION.txt") -PathType Leaf)))) {
+            throw "Choose a clean release output folder."
+        }
+        Remove-Item -LiteralPath $item.FullName -Recurse -Force
     }
 }
 
@@ -54,14 +62,11 @@ if (-not (Test-Path $builtExe)) {
     throw "Expected native build output not found: $builtExe"
 }
 
+& (Join-Path $PSScriptRoot "check_windows_version.ps1") -Executable $builtExe -ReleaseVersion $ReleaseVersion
 New-Item -ItemType Directory -Path $portableRoot -Force | Out-Null
 Copy-Item $builtExe -Destination (Join-Path $portableRoot "Mutagen.exe") -Force
 
-if (Test-Path $bundledVstDir) {
-    Copy-Item $bundledVstDir -Destination (Join-Path $portableRoot "vsti") -Recurse -Force
-}
-
-& python (Join-Path $RepoRoot "scripts/stage_studio_content.py") $RepoRoot $portableRoot
+& python (Join-Path $RepoRoot "scripts/stage_studio_content.py") $RepoRoot $portableRoot $bundledVstDir
 if ($LASTEXITCODE -ne 0) { throw "Studio demo staging failed." }
 
 Copy-Item (Join-Path $RepoRoot "README.md") -Destination $readmePath -Force

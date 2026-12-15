@@ -3,10 +3,10 @@ from __future__ import annotations
 import argparse
 import os
 import platform
+import re
 import shutil
 import stat
 import subprocess
-import sys
 from pathlib import Path
 
 
@@ -35,6 +35,23 @@ def remove_tree(path: Path) -> None:
         shutil.rmtree(path, onexc=_remove_readonly)
 
 
+def reject_redirected(path: Path) -> None:
+    # Calling resolve() first would hide a junction to a private sample library.
+    if path.is_symlink() or (path.exists() and getattr(path.lstat(), "st_file_attributes", 0)
+                            & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)):
+        raise ValueError(f"Refusing to stage through a link or junction: {path}")
+
+
+def check_bundle_tree(path: Path) -> None:
+    reject_redirected(path)
+    for child in path.iterdir():
+        reject_redirected(child)
+        if child.is_dir():
+            check_bundle_tree(child)
+        elif child.suffix.lower() in {".wav", ".sfz", ".sf2", ".mid", ".fxb", ".flac", ".fxp", ".aif", ".aiff"}:
+            raise ValueError(f"Staging directory contains external content: {child}")
+
+
 def copy_tree_filtered(source: Path, destination: Path) -> None:
     shutil.copytree(
         source,
@@ -54,14 +71,28 @@ def default_build_dir(repo_root: Path) -> Path:
     return repo_root / "plugins" / "AdvancedVSTi" / f"build-{suffix}"
 
 
-def collect_plugin_bundles(build_dir: Path) -> list[Path]:
-    bundles = [path for path in build_dir.rglob("*.vst3")]
-    bundles.sort(key=lambda path: (len(path.parts), str(path).lower()))
+def build_set(source: Path, build: Path, repo: Path, juce: Path, count: int) -> list[Path]:
+    # Never pick a Debug copy, a standalone binary or a stale product found
+    # recursively in a Visual Studio build tree.
+    products = re.findall(r'^add_ai_music_(?:fx_)?vst3\((\w+)\s+"([^"]+)"',
+                          (source / "CMakeLists.txt").read_text(), re.M)
+    if len(products) != count or len({name for _, name in products}) != count:
+        raise ValueError(f"Review release plug-in roster for {source}")
+    run(["cmake", "-S", str(source), "-B", str(build), f"-DJUCE_DIR={juce}",
+         "-DCMAKE_BUILD_TYPE=Release"], cwd=repo)
+    run(["cmake", "--build", str(build), "--config", "Release", "--parallel", "3",
+         "--target", *(target + "_VST3" for target, _ in products)], cwd=repo)
+    bundles = []
+    for target, name in products:
+        bundle = build / f"{target}_artefacts/Release/VST3/{name}.vst3"
+        if not (bundle / "Contents").is_dir():
+            raise FileNotFoundError(bundle)
+        bundles.append(bundle)
     return bundles
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Build bundled AdvancedVSTi plugins and copy VST3 bundles into an output folder.")
+    parser = argparse.ArgumentParser(description="Build the Studio instrument and insert plug-ins and copy VST3 bundles into an output folder.")
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--juce-dir", type=Path)
     parser.add_argument("--build-dir", type=Path)
@@ -71,31 +102,23 @@ def main() -> int:
     repo_root = args.repo_root.resolve()
     juce_dir = (args.juce_dir or (repo_root / ".cache" / "JUCE")).resolve()
     build_dir = (args.build_dir or default_build_dir(repo_root)).resolve()
-    output_dir = (args.output_dir or (repo_root / "vsti")).resolve()
+    output_dir = (args.output_dir or (repo_root / "vsti")).absolute()
+    reject_redirected(output_dir)
     plugin_root = repo_root / "plugins" / "AdvancedVSTi"
 
     ensure_juce_clone(juce_dir)
 
-    configure_command = [
-        "cmake",
-        "-S",
-        str(plugin_root),
-        "-B",
-        str(build_dir),
-        f"-DJUCE_DIR={juce_dir}",
-    ]
-    if platform.system() != "Windows":
-        configure_command.append("-DCMAKE_BUILD_TYPE=Release")
-
-    run(configure_command, cwd=repo_root)
-    run(["cmake", "--build", str(build_dir), "--config", "Release"], cwd=repo_root)
-
-    plugin_bundles = collect_plugin_bundles(build_dir)
-    if not plugin_bundles:
-        raise FileNotFoundError(f"No .vst3 bundles were produced under {build_dir}")
-
+    plugin_bundles = build_set(plugin_root, build_dir, repo_root, juce_dir, 18)
+    plugin_bundles += build_set(repo_root / "native/fx", repo_root / "build/fx", repo_root, juce_dir, 13)
+    for bundle in plugin_bundles:
+        check_bundle_tree(bundle)
     if output_dir.exists():
-        remove_tree(output_dir)
+        check_bundle_tree(output_dir)
+        allowed = {p.name for p in plugin_bundles}
+        if any(p.name not in allowed for p in output_dir.iterdir()):
+            raise ValueError("Use an empty output folder or a previous clean plug-in build")
+        for bundle in plugin_bundles:
+            remove_tree(output_dir / bundle.name)
     output_dir.mkdir(parents=True, exist_ok=True)
 
     for bundle in plugin_bundles:

@@ -22,7 +22,7 @@ jobs:
       - name: Setup Python
         uses: actions/setup-python@v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
 
       - name: Compute artifact ref
         id: artifact_ref
@@ -100,6 +100,11 @@ jobs:
             throw "Installer path not found: $installerPath"
           }
           "INSTALLER_PATH=$installerPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Check installed files, effects, instruments and demo playback
+        timeout-minutes: 30
+        shell: pwsh
+        run: python ./scripts/check_windows_installer.py "$env:INSTALLER_PATH" "$env:ARCHIVE_PATH"
 
       - name: Create installer SHA256 checksum
         shell: pwsh

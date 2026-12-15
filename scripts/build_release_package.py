@@ -11,7 +11,8 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from build_bundled_vsti import ensure_juce_clone, run
+from build_bundled_vsti import ensure_juce_clone, reject_redirected, run
+from stage_studio_content import check_windows_plugins, stage_studio_content
 
 
 def normalize_arch() -> str:
@@ -34,10 +35,12 @@ def default_build_dir(repo_root: Path) -> Path:
     return repo_root / "build" / suffix
 
 
-def locate_app_artifact(build_dir: Path) -> Path:
+def locate_app_artifact(build_dir: Path, configuration: str = "Release") -> Path:
     system = platform.system()
     if system == "Windows":
-        candidates = [path for path in build_dir.rglob("Mutagen.exe") if path.is_file()]
+        # A single Visual Studio tree can contain both Debug and Release.
+        artifact = build_dir / "AIMusicStudioNative_artefacts" / configuration / "Mutagen.exe"
+        candidates = [artifact] if artifact.is_file() else []
     elif system == "Darwin":
         candidates = [path for path in build_dir.rglob("Mutagen.app") if path.is_dir()]
     else:
@@ -67,8 +70,15 @@ def copy_tree_filtered(source: Path, destination: Path) -> None:
     )
 
 
-def stage_release_tree(repo_root: Path, stage_dir: Path, app_artifact: Path, release_version: str) -> None:
+def stage_release_tree(repo_root: Path, stage_dir: Path, app_artifact: Path, release_version: str,
+                       bundles: Path | None = None) -> None:
+    bundled_vsti_dir = bundles or repo_root / "vsti"
+    if platform.system() == "Windows":
+        check_windows_plugins(repo_root, bundled_vsti_dir)
+    reject_redirected(stage_dir)
     if stage_dir.exists():
+        if any(stage_dir.iterdir()) and not (stage_dir / "VERSION.txt").is_file():
+            raise ValueError("Choose a clean build location for the release")
         remove_tree(stage_dir)
     stage_dir.mkdir(parents=True, exist_ok=True)
 
@@ -78,11 +88,9 @@ def stage_release_tree(repo_root: Path, stage_dir: Path, app_artifact: Path, rel
     else:
         shutil.copy2(app_artifact, app_destination)
 
-    bundled_vsti_dir = repo_root / "vsti"
     if bundled_vsti_dir.exists():
         copy_tree_filtered(bundled_vsti_dir, stage_dir / "vsti")
 
-    from stage_studio_content import stage_studio_content
     stage_studio_content(repo_root, stage_dir)
     support_dir = stage_dir / "support"
     support_dir.mkdir(parents=True, exist_ok=True)
@@ -131,6 +139,7 @@ def main() -> int:
     juce_dir = (args.juce_dir or (repo_root / ".cache" / "JUCE")).resolve()
     ensure_juce_clone(juce_dir)
 
+    bundles = repo_root / "vsti" if args.skip_bundled_vst_build else repo_root / "build/release-plugins"
     if not args.skip_bundled_vst_build:
         build_bundled_vsti_script = Path(__file__).with_name("build_bundled_vsti.py")
         subprocess.run(
@@ -142,7 +151,7 @@ def main() -> int:
                 "--juce-dir",
                 str(juce_dir),
                 "--output-dir",
-                str(repo_root / "vsti"),
+                str(bundles),
             ],
             cwd=repo_root,
             check=True,
@@ -167,9 +176,15 @@ def main() -> int:
         cwd=repo_root,
     )
 
-    app_artifact = locate_app_artifact(build_dir)
+    app_artifact = locate_app_artifact(build_dir, args.configuration)
+    if platform.system() == "Windows":
+        subprocess.run([
+            "powershell.exe", "-NoProfile", "-NonInteractive", "-File",
+            str(repo_root / "scripts/check_windows_version.ps1"),
+            "-Executable", str(app_artifact), "-ReleaseVersion", args.release_version,
+        ], check=True)
     stage_dir = output_dir / "Mutagen"
-    stage_release_tree(repo_root, stage_dir, app_artifact, args.release_version)
+    stage_release_tree(repo_root, stage_dir, app_artifact, args.release_version, bundles)
 
     system = platform.system()
     arch = normalize_arch()
