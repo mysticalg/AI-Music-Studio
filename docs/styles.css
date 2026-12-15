@@ -261,6 +261,13 @@ h2 { font-size: clamp(23px, 2.2vw, 29px); font-weight: 700; letter-spacing: -.03
 .footnote span { color: var(--muted); margin-inline: 2px; }
 #notice { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 12px 18px; border-radius: 4px; font-size: 14px; z-index: 4; }
 
+/* Keep inactive screenshots outside the layout while deferred scripts load.
+   With scripting off, every section stays readable and every thumbnail links
+   directly to its full-size image. */
+@media (scripting: enabled) {
+  .studio:not(.interactive) .feature ~ .feature:not(:target) { display: none; }
+}
+
 /* Studio browser */
 .studio {
   padding: 28px 0 36px;

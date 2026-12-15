@@ -36,6 +36,7 @@
   }
   window.addEventListener('hashchange', restore);
   open(panels[0], false);
+  gallery.classList.add('interactive');
   restore();
 
   const dialog = document.querySelector('dialog');
