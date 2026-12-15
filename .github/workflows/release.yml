@@ -10,7 +10,40 @@ permissions:
   contents: write
 
 jobs:
+  release-status:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.check.outputs.ready }}
+    steps:
+      - name: Verify downloads if a fully staged release created this tag
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          echo "ready=false" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" != push ]]; then exit 0; fi
+          if ! gh release view "$GITHUB_REF_NAME" --json isDraft,assets > release.json; then exit 0; fi
+          if ! jq -e '.isDraft == false' release.json > /dev/null; then exit 0; fi
+          for suffix in setup.exe windows-x64.zip macos-arm64.pkg macos-arm64.zip linux-amd64.deb linux-x64.tar.gz; do
+            file="Mutagen-$GITHUB_REF_NAME-$suffix"
+            for item in "$file" "$file.sha256"; do
+              if ! jq -e --arg name "$item" 'any(.assets[]; .name == $name and .size > 0)' release.json > /dev/null; then exit 0; fi
+            done
+            gh release download "$GITHUB_REF_NAME" -p "$file" -p "$file.sha256"
+            read -r expected name < "$file.sha256"
+            name=${name%$'\r'}
+            [[ "$name" == "$file" && "$expected" == "$(sha256sum "$file" | cut -d' ' -f1)" ]]
+            echo "Verified $file"
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
   windows-release:
+    needs: release-status
+    if: needs.release-status.outputs.ready != 'true'
     runs-on: windows-latest
 
     steps:
@@ -126,12 +159,14 @@ jobs:
           if-no-files-found: error
 
   native-release:
+    needs: release-status
+    if: needs.release-status.outputs.ready != 'true'
     uses: ./.github/workflows/native-installers.yml
     permissions:
       contents: read
 
   publish-release:
-    if: github.ref_type == 'tag'
+    if: github.ref_type == 'tag' && needs.windows-release.result == 'success' && needs.native-release.result == 'success'
     needs: [windows-release, native-release]
     runs-on: ubuntu-latest
 

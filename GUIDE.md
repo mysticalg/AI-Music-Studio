@@ -2,14 +2,14 @@
 
 ## Install Mutagen
 
-Choose your [Mutagen 0.4.1 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.1) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
+Choose your [Mutagen 0.4.2 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.2) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
 
 - **Windows x64** — Run the EXE and launch Mutagen from the Start menu. To use the ZIP, extract the entire folder before running `Mutagen.exe`.
 - **macOS on Apple silicon** — Open the PKG to install `Mutagen.app` in Applications. The ZIP contains the same complete app. This build requires an Apple silicon Mac.
 - **Ubuntu 24.04 x64** — Open the DEB with your package installer, or run the following command from the download directory. Launch Mutagen from the applications menu. The portable TAR.GZ uses the same system libraries. Extract the whole folder and run the `Mutagen` executable inside it.
 
 ```sh
-sudo apt install ./Mutagen-v0.4.1-linux-amd64.deb
+sudo apt install ./Mutagen-v0.4.2-linux-amd64.deb
 ```
 
 Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slipstream* for 180 BPM drum and bass. Use **Save As** to make your own copy. All ten songs use the included instruments. The Windows and Linux builds keep `Demos` and `vsti` beside the executable. On Mac, both are inside the app.
@@ -23,13 +23,21 @@ Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slip
 
 The [online player](https://mysticalg.github.io/AI-Music-Studio/#listen) plays the bundled arrangements. **Play album** advances through them in order. Each row has a waveform for seeking and a download button for that MP3.
 
+## Compare the effects
+
+Open the [effect player](https://mysticalg.github.io/AI-Music-Studio/#effects), select an insert and press **Play**. Switch between **Dry** and **FX on** in the middle of a phrase. Both clips start on the same sample and use matched listening levels. The player isolates a part and turns up the effect to make it easier to hear. Select the screenshot to see the settings.
+
+Try the [rhythm gate on Sunward](https://mysticalg.github.io/AI-Music-Studio/?fx=rhythm-gate#effects). In Mutagen, open **File → Demo Songs → Sunward**. Press **F3** and choose **Edit** on the rhythm gate in the string channel. Turn up the mix, adjust the gate depth, then press **Bypass** to bring the sustained notes back. Use **Save As** to keep your version.
+
+For a stereo example, open *Salt Lanterns* and compare the left and right divisions on the delay. With **Sync** selected, the echoes follow changes on the tempo lane. The parametric and graphic equalizers both show the input and output spectrum while their editors are open.
+
 ## What Mutagen includes
 
 - Native JUCE desktop music workstation workflow
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Ten editable songs, 18 instruments, 111 factory programs and a 23-pad kit with 59 original samples
+- Ten editable songs, 18 instruments, 13 effects, 111 factory programs and a 23-pad kit with 59 original samples
 
 ## Build from source on Windows
 
@@ -105,7 +113,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 - Editor parameter moves apply directly to the running playback instance.
 - Multiple VST editor windows can stay open at once.
 - VST folders are managed from `Settings > VST Folder Manager...`.
-- Bundled VST3 instruments live in `vsti/` or `Mutagen.app/Contents/PlugIns/`. They do not require installation into a shared system folder.
+- Bundled VST3 instruments and effects live in `vsti/` or `Mutagen.app/Contents/PlugIns/`. They do not require installation into a shared system folder.
 - Use **Bypass automation** to adjust an instrument by hand. Turn it off to follow the recorded automation again.
 
 ## Audio and playback
@@ -136,13 +144,25 @@ py -3.10 -m pip install demucs basic-pitch librosa pretty_midi soundfile numpy s
 Build a portable Windows ZIP with this command.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.1
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.2
 ```
 
 Then build the Windows installer.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.1
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.2
 ```
 
 For Mac and Linux, run the [Native desktop installers workflow](.github/workflows/native-installers.yml) with the full build selected. It produces both installers and portable archives, tests them on their native systems and saves verification reports. A manual run leaves the downloads as build artifacts.
+
+## Studio effects
+
+Press **F3** to bring the mixer forward. Click **+** to add an insert or **Edit** to open a slot. Turn on **Bypass** for a dry comparison. Double-click a knob to restore its default.
+
+- **Parametric EQ** provides 3, 5 or 7 bands. **Graphic EQ** provides 3, 6, 12, 24 or 48 bands. The lower display shows pre-EQ and post-EQ spectra.
+- **Delay** has independent left and right divisions, filters and feedback. Choose **Sync** to follow the tempo, including tempo ramps, or **Free** to set seconds. In **Sync**, D means dotted and T means triplet.
+- **Chorus**, **Flanger**, **Phaser**, **Reverb** and **Rhythm Gate** also follow the song clock. Try the gate on *Tidal Glass*.
+- Use the stereo-linked **Compressor** on a single channel, or use the independent master dynamics controls for the whole song.
+- **Overdrive**, **Distortion**, **Amp Emulator** and **Bit Crusher** each have a wet/dry mix. Try a small amount on the bass in *Slipstream* or the rhythm guitar in *Arcade Romance*.
+
+The songs use instrument output gain lanes for section changes. The track faders remain available for your mix. Use **Save As** to keep edits outside the installation folder.
