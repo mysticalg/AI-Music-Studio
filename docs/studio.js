@@ -18,6 +18,7 @@
   let selected;
   let source;
   let requested = 0;
+  let pendingSeek = null;
   let patch;
   let hideNotice;
 
@@ -46,23 +47,31 @@
     requested++;
     player.pause();
     source = null;
+    pendingSeek = null;
     showTransport();
+  }
+
+  // Set the starting position once the decoder has the file's time base.
+  // During a drag the waveform follows the pointer immediately, and only the
+  // most recent requested position is kept while a previous seek is in flight.
+  function applySeek() {
+    if (pendingSeek === null || !player.readyState || player.seeking) return;
+    const target = pendingSeek;
+    pendingSeek = null;
+    if (Math.abs(player.currentTime - target) > .005) player.currentTime = target;
   }
 
   async function play(item) {
     notice.hidden = true;
     const request = ++requested;
+    if (item !== patch && item.position >= item.seconds) item.position = 0;
     if (source !== item || player.error) {
       player.pause();
       source = item;
+      pendingSeek = item.position || null;
       player.src = item.url;
     }
     try {
-      if (item === patch) player.currentTime = 0;
-      else {
-        if (item.position >= item.seconds) item.position = 0;
-        if (Math.abs(player.currentTime - item.position) > .025) player.currentTime = item.position;
-      }
       await player.play();
     } catch (error) {
       if (request === requested && error.name !== 'AbortError') {
@@ -81,16 +90,19 @@
       warn();
     }
   });
-  player.addEventListener('loadedmetadata', () => {
-    // Some browsers discard seeks made before they have the file's time base.
-    if (source && source !== patch && source.position > 0) player.currentTime = source.position;
-  });
+  for (const event of ['loadedmetadata', 'seeked', 'canplay']) {
+    player.addEventListener(event, applySeek);
+  }
   player.addEventListener('timeupdate', () => {
     if (source === patch && isFinite(player.duration) && !player.paused) {
       audition.style.setProperty('--played', (100 * player.currentTime / player.duration) + '%');
       return;
     }
-    if (!source || source === patch || player.readyState < 1 || player.seeking) return;
+    if (pendingSeek !== null) {
+      applySeek();
+      return;
+    }
+    if (!source || source === patch || !player.readyState || player.seeking) return;
     source.position = player.ended ? 0 : player.currentTime;
     showPosition(source);
   });
@@ -233,7 +245,10 @@
       const time = Number(range.value);
       select(track);
       track.position = time;
-      if (source === track) player.currentTime = time;
+      if (source === track) {
+        pendingSeek = time;
+        applySeek();
+      }
       showPosition(track);
     });
     range.addEventListener('keydown', event => {
