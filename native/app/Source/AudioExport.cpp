@@ -892,7 +892,8 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
         });
     });
     if (hasParameterMotion || project.timing.active() || project.duckDb > 0
-        || project.compressorDb < 0 || project.outputCeilingDb < 0)
+        || project.compressorDb < 0 || project.outputCeilingDb < 0
+        || project.removeDc || project.stereoWidth != 1.0)
     {
         constexpr int block = 256;
         NativeVstHostSession renderer(true);

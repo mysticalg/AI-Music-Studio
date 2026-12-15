@@ -46125,6 +46125,8 @@
   "duck_release_ms": 180,
   "compressor_db": -20,
   "output_ceiling_db": -1.5,
+  "stereo_width": 1.25,
+  "remove_dc": true,
   "performance_map": {
    "step": 120,
    "amount": 0,

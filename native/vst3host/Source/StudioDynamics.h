@@ -2,6 +2,86 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <cmath>
 
+// Final stereo trim, before the linked peak ceiling. No delay line and no
+// extra channel buffers. A neutral session takes the bit-transparent fast path.
+struct StudioStereoOutput
+{
+    void configure(const juce::DynamicObject* spec)
+    {
+        widthTarget = spec != nullptr && spec->hasProperty("stereo_width")
+            ? juce::jlimit(0.f, 2.f, float(spec->getProperty("stereo_width"))) : 1.f;
+        cutTarget = spec != nullptr && bool(spec->getProperty("remove_dc")) ? 1.f : 0.f;
+    }
+
+    void prepare(double sampleRate) noexcept
+    {
+        if (rate == sampleRate) return;
+        rate = sampleRate;
+        auto coefficient = [sampleRate](double hz)
+        {
+            const auto g = std::tan(juce::MathConstants<double>::pi * hz / sampleRate);
+            return g / (1.0 + g);
+        };
+        dcPole = coefficient(7.5);
+        sidePole = coefficient(120.0);
+        width.reset(rate, 0.015);
+        cut.reset(rate, 0.015);
+        clearFilters();
+    }
+
+    void reset(bool bypassed) noexcept
+    {
+        width.setCurrentAndTargetValue(bypassed ? 1.f : widthTarget);
+        cut.setCurrentAndTargetValue(bypassed ? 0.f : cutTarget);
+        clearFilters();
+    }
+
+    void process(juce::AudioBuffer<float>& stereo, bool bypassed) noexcept
+    {
+        width.setTargetValue(bypassed ? 1.f : widthTarget);
+        cut.setTargetValue(bypassed ? 0.f : cutTarget);
+        if (!width.isSmoothing() && !cut.isSmoothing()
+            && width.getCurrentValue() == 1.f && cut.getCurrentValue() == 0.f)
+        {
+            clearFilters();
+            return;
+        }
+
+        auto* l = stereo.getWritePointer(0);
+        auto* r = stereo.getWritePointer(1);
+        for (int i = 0; i < stereo.getNumSamples(); ++i)
+        {
+            const auto wet = cut.getNextValue();
+            const auto w = width.getNextValue();
+            const double left = std::isfinite(l[i]) ? l[i] : 0.f;
+            const double right = std::isfinite(r[i]) ? r[i] : 0.f;
+            const auto x = left - wet * lowpass(left, dcPole, dcL);
+            const auto y = right - wet * lowpass(right, dcPole, dcR);
+            const auto side = 0.5 * (x - y);
+            const auto highSide = side - lowpass(side, sidePole, bass);
+            // Narrow the entire side signal down to mono. For expansion, add
+            // only the high-passed side signal, leaving the mid unchanged.
+            const auto delta = (w - 1.0) * (w > 1.f ? highSide : side);
+            l[i] = float(x + delta);
+            r[i] = w == 0.f ? l[i] : float(y - delta);
+        }
+    }
+
+private:
+    static double lowpass(double x, double pole, double& state) noexcept
+    {
+        const auto change = (x - state) * pole;
+        const auto low = state + change;
+        state = low + change;
+        return low;
+    }
+    void clearFilters() noexcept { dcL = dcR = bass = 0; }
+
+    juce::SmoothedValue<float> width { 1.f }, cut;
+    float widthTarget = 1.f, cutTarget = 0.f;
+    double rate = 0, dcPole = 0, sidePole = 0, dcL = 0, dcR = 0, bass = 0;
+};
+
 // Feed-forward stereo-linked dynamics. The post-fader key is withheld from
 // the bed and added back at unity. The bus compressor hears the complete mix.
 struct StudioDynamics
@@ -14,9 +94,11 @@ struct StudioDynamics
     float keyAttack = 0, keyRelease = 0, attack = 0, release = 0, smoothing = 0;
     int hold = 0, holdSamples = 0;
 
-    void reset() noexcept { duck = rms = 0; busGain = 1; peakGain = 1; hold = 0; }
+    StudioStereoOutput output;
+    void resetGain() noexcept { duck = rms = 0; busGain = 1; peakGain = 1; hold = 0; }
+    void reset(bool bypassed = false) noexcept { resetGain(); output.reset(bypassed); }
 
-    void configure(const juce::var& spec, bool preserve)
+    void configure(const juce::var& spec, bool preserve, bool bypassed = false)
     {
         const auto* obj = spec.getDynamicObject();
         const int next = obj ? int(obj->getProperty("key")) : -1;
@@ -28,7 +110,9 @@ struct StudioDynamics
             peakGain = 1.f;
         ceiling = nextCeiling;
         const auto ms = obj ? float(obj->getProperty("release")) : 120.0f;
-        if (!preserve || key != next) reset();
+        output.configure(obj);
+        if (!preserve) reset(bypassed);
+        else if (key != next) resetGain();
         key = next;
         depth = 1 - juce::Decibels::decibelsToGain(-juce::jlimit(0.f,12.f,db));
         releaseMs = juce::jlimit(30.f,400.f,ms);
@@ -40,6 +124,7 @@ struct StudioDynamics
     {
         if (rate == sr) return;
         rate = sr;
+        output.prepare(sr);
         const auto smooth = [sr](double ms) { return float(-std::expm1(-1000.0 / (sr * ms))); };
         keyAttack = smooth(0.85);
         keyRelease = smooth(releaseMs * 0.44);
@@ -50,11 +135,11 @@ struct StudioDynamics
         peakRelease = smooth(40.0);
     }
 
-    void blend(juce::AudioBuffer<float>& output, int start, int count,
+    void blend(juce::AudioBuffer<float>& buffer, int start, int count,
                const juce::AudioBuffer<float>& kick) noexcept
     {
-        auto* l = output.getWritePointer(0,start);
-        auto* r = output.getWritePointer(1,start);
+        auto* l = buffer.getWritePointer(0,start);
+        auto* r = buffer.getWritePointer(1,start);
         const auto* kl = kick.getReadPointer(0);
         const auto* kr = kick.getReadPointer(1);
         for (int i=0; i<count; ++i)

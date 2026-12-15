@@ -2,14 +2,14 @@
 
 ## Install Mutagen
 
-Choose your [Mutagen 0.4.2 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.2) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
+Choose your [Mutagen 0.4.3 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.3) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
 
 - **Windows x64** — Run the EXE and launch Mutagen from the Start menu. To use the ZIP, extract the entire folder before running `Mutagen.exe`.
 - **macOS on Apple silicon** — Open the PKG to install `Mutagen.app` in Applications. The ZIP contains the same complete app. This build requires an Apple silicon Mac.
 - **Ubuntu 24.04 x64** — Open the DEB with your package installer, or run the following command from the download directory. Launch Mutagen from the applications menu. The portable TAR.GZ uses the same system libraries. Extract the whole folder and run the `Mutagen` executable inside it.
 
 ```sh
-sudo apt install ./Mutagen-v0.4.2-linux-amd64.deb
+sudo apt install ./Mutagen-v0.4.3-linux-amd64.deb
 ```
 
 Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slipstream* for 180 BPM drum and bass. Use **Save As** to make your own copy. All ten songs use the included instruments. The Windows and Linux builds keep `Demos` and `vsti` beside the executable. On Mac, both are inside the app.
@@ -20,7 +20,10 @@ Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slip
 2. Set the locators around a passage, choose **Ramp**, **Curve** or **Triangle**, and drag in either timing lane. Use **Clear tempo** or **Clear swing** to remove that lane's automation. Undo restores the previous edit.
 3. Select clips or piano roll notes and quantize. If two events land on the same pitch and tick, right-click and choose **Remove Duplicate Notes**.
 4. Press **F3** and open the master FX menu. Under **Mix dynamics**, select a kick track as **Sidechain source**. Try a **Duck amount** of 3 dB and **Duck release** of 120 ms. Use **Stereo compressor 2:1** to set the threshold or turn it off. Compare at similar listening levels.
-   Choose **Output ceiling (sample peak)** to catch transient peaks after the master fader. The ten songs use −1.5 dBFS. Both channels share one gain envelope with instant attack and a 40 ms release. The ceiling adds no lookahead delay and also applies to WAV export. Master bypass disables it. It is off when opening a project saved without this setting. Leave extra headroom for intersample peaks and lossy encoding.
+
+   Under **Master output**, enable **Remove DC** if a synth or sample pushes the waveform away from zero. Each channel gets a gentle 7.5 Hz high-pass filter. Try **Stereo width → Mono** to check the balance on one speaker, then return to **100% Original** or the song’s saved width. Values below 100% narrow the stereo signal. Higher settings add left-right difference above a gradual 120 Hz roll-off. Width cannot turn a mono source into stereo. Changes fade across 15 ms while playing.
+
+   Choose **Output ceiling (sample peak)** to catch transient peaks after the master fader, DC cut and width. The ten songs use −1.5 dBFS. Both channels share one gain envelope with instant attack and a 40 ms release. The ceiling adds no lookahead delay. Leave extra headroom for intersample peaks and lossy encoding. All three controls are saved with the project, apply to WAV export and follow Master bypass. Earlier sessions open at 100% width with DC removal off and retain any saved ceiling.
 
 The [online player](https://mysticalg.github.io/AI-Music-Studio/#listen) plays the bundled arrangements. **Play album** advances through them in order. Each row has a waveform for seeking and a download button for that MP3.
 
@@ -145,13 +148,13 @@ py -3.10 -m pip install demucs basic-pitch librosa pretty_midi soundfile numpy s
 Build a portable Windows ZIP with this command.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.2
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.3
 ```
 
 Then build the Windows installer.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.2
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.3
 ```
 
 For Mac and Linux, run the [Native desktop installers workflow](.github/workflows/native-installers.yml) with the full build selected. It produces both installers and portable archives, tests them on their native systems and saves verification reports. A manual run leaves the downloads as build artifacts.

@@ -585,6 +585,8 @@ juce::var buildAudioEngineStatePayload(const aims::ProjectState& project, double
     dynamics->setProperty("release", project.duckReleaseMs);
     dynamics->setProperty("threshold", project.compressorDb);
     dynamics->setProperty("output_ceiling", project.outputCeilingDb);
+    dynamics->setProperty("stereo_width", project.stereoWidth);
+    dynamics->setProperty("remove_dc", project.removeDc);
     payload->setProperty("mix_dynamics", juce::var(dynamics));
     payload->setProperty("master_fx_chain", juce::var(buildFxChainPayload(project,
                                                                           project.masterFxChain,

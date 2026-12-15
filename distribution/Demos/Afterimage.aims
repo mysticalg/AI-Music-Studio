@@ -112104,7 +112104,9 @@
   "duck_db": 3.5,
   "duck_release_ms": 160,
   "compressor_db": -18,
-  "output_ceiling_db": -1.5
+  "output_ceiling_db": -1.5,
+  "stereo_width": 1.5,
+  "remove_dc": true
  },
  "ui": {}
 }

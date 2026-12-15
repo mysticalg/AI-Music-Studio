@@ -1281,6 +1281,8 @@ void MixerComponent::MasterStrip::applyProject(const ProjectState& project)
     currentProject.duckReleaseMs = project.duckReleaseMs;
     currentProject.compressorDb = project.compressorDb;
     currentProject.outputCeilingDb = project.outputCeilingDb;
+    currentProject.stereoWidth = project.stereoWidth;
+    currentProject.removeDc = project.removeDc;
     currentProject.masterFxChain = project.masterFxChain;
     currentProject.masterFxSlotBypassed = project.masterFxSlotBypassed;
     currentProject.masterFxBypassed = project.masterFxBypassed;
@@ -1291,10 +1293,15 @@ void MixerComponent::MasterStrip::applyProject(const ProjectState& project)
         rows.add("Duck  " + juce::String(project.duckDb, 1) + " dB");
     if (project.compressorDb < 0)
         rows.add("Bus comp  2:1");
+    if (project.removeDc)
+        rows.add("DC cut  7.5 Hz");
+    if (project.stereoWidth != 1.0)
+        rows.add(project.stereoWidth == 0.0 ? juce::String("Mono")
+                                            : "Width  " + juce::String(juce::roundToInt(100 * project.stereoWidth)) + "%");
     if (project.outputCeilingDb < 0)
         rows.add("Peak  " + juce::String(project.outputCeilingDb, 1) + " dB");
     fxSummaryLabel.setText(rows.joinIntoString("\n"), juce::dontSendNotification);
-    fxButton.setTooltip("Master inserts, sidechain, bus compression and post-fader sample peak ceiling");
+    fxButton.setTooltip("Master inserts, sidechain, compression, DC removal, stereo width and sample peak ceiling");
     syncFxRows();
 
     if (volumeDragging)
@@ -1451,7 +1458,8 @@ void MixerComponent::MasterStrip::syncFxRows()
     }
 
     fxSummaryLabel.setVisible(fxRows.empty() && (currentProject.duckDb > 0 || currentProject.compressorDb < 0
-                                                || currentProject.outputCeilingDb < 0));
+                                                || currentProject.outputCeilingDb < 0 || currentProject.removeDc
+                                                || currentProject.stereoWidth != 1.0));
     clampFxScrollOffset();
     resized();
 }
@@ -1609,7 +1617,8 @@ void MixerComponent::MasterStrip::resized()
     fxBypassButton.setButtonText(overflow ? "B" : "Byp");
     fxBypassButton.setBounds(fxButtons);
     fxBypassButton.setEnabled(!fxRows.empty() || currentProject.duckDb > 0 || currentProject.compressorDb < 0
-                              || currentProject.outputCeilingDb < 0 || currentProject.masterFxBypassed);
+                              || currentProject.outputCeilingDb < 0 || currentProject.masterFxBypassed
+                              || currentProject.removeDc || currentProject.stereoWidth != 1.0);
 
     const int rowHeight = 39;
     const int rowGap = 3;
@@ -1693,7 +1702,7 @@ void MixerComponent::MasterStrip::showFxMenu()
     int nextId = 100;
     std::vector<std::pair<int, juce::String>> effectAssignments;
 
-    juce::PopupMenu key, depth, release, compressor, ceiling;
+    juce::PopupMenu key, depth, release, compressor, ceiling, width;
     bool found = false;
     for (size_t i = 0; i < project.tracks.size(); ++i)
     {
@@ -1715,11 +1724,21 @@ void MixerComponent::MasterStrip::showFxMenu()
     for (int tenths : { 3, 5, 10, 15, 20, 30, 60, 90, 120 })
         ceiling.addItem(5000 + tenths, juce::String(-tenths / 10.0, 1) + " dBFS", true,
                         std::abs(project.outputCeilingDb + tenths / 10.0) < .001);
+    for (int percent : { 0, 50, 75, 100, 125, 150, 175, 200 })
+    {
+        auto label = juce::String(percent) + "%";
+        if (percent == 0) label = "Mono";
+        if (percent == 100) label += "   Original";
+        width.addItem(6000 + percent, label, true, std::abs(project.stereoWidth - percent / 100.0) < .001);
+    }
     menu.addSectionHeader("Mix dynamics");
     menu.addSubMenu("Sidechain source", key);
     menu.addSubMenu("Duck amount", depth);
     menu.addSubMenu("Duck release", release);
     menu.addSubMenu("Stereo compressor  2:1", compressor);
+    menu.addSectionHeader("Master output");
+    menu.addItem(7000, "Remove DC  (7.5 Hz)", true, project.removeDc);
+    menu.addSubMenu("Stereo width", width);
     menu.addSubMenu("Output ceiling  (sample peak)", ceiling);
     menu.addSeparator();
     menu.addItem(menuClearFx, "Clear Master Inserts", currentProject.masterFxChain.size() > 0);
@@ -1761,11 +1780,13 @@ void MixerComponent::MasterStrip::showFxMenu()
                                    for (int i = 0; i < (int)state.tracks.size(); ++i)
                                        state.tracks[(size_t)i].mixKey = i == result - 10001;
                                }
+                               else if (result == 7000) state.removeDc = !state.removeDc;
+                               else if (result >= 6000) state.stereoWidth = (result - 6000) / 100.0;
                                else if (result >= 5000) state.outputCeilingDb = (5000 - result) / 10.0;
                                else if (result >= 4000) state.compressorDb = 4000 - result;
                                else if (result >= 3000) state.duckReleaseMs = result - 3000;
                                else state.duckDb = (result - 2000) * 0.5;
-                               if (safeThis->projectWriter) safeThis->projectWriter(state, true, "Edit Mix Dynamics");
+                               if (safeThis->projectWriter) safeThis->projectWriter(state, true, "Edit Master FX");
                                return;
                            }
 

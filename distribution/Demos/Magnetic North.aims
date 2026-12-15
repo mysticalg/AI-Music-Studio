@@ -85720,7 +85720,9 @@
   "duck_db": 5.5,
   "duck_release_ms": 120,
   "compressor_db": -17,
-  "output_ceiling_db": -1.5
+  "output_ceiling_db": -1.5,
+  "stereo_width": 1.5,
+  "remove_dc": true
  },
  "ui": {}
 }

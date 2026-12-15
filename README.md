@@ -4,17 +4,17 @@ Make a beat, draw a bass line and open the mixer while the song keeps playing. M
 
 [![Mutagen and the four demo records](docs/assets/film/mutagen-sessions.jpg)](https://mysticalg.github.io/AI-Music-Studio/#listen)
 
-[Play Phase Lines · 10 songs](https://mysticalg.github.io/AI-Music-Studio/#listen) · [Compare 13 effects](https://mysticalg.github.io/AI-Music-Studio/#effects) · [Audition 111 presets](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.2)
+[Play Phase Lines · 10 songs](https://mysticalg.github.io/AI-Music-Studio/#listen) · [Compare 13 effects](https://mysticalg.github.io/AI-Music-Studio/#effects) · [Audition 111 presets](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.3)
 
-| Mutagen 0.4.2 | Installer | Portable |
+| Mutagen 0.4.3 | Installer | Portable |
 |---|---|---|
-| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.2/Mutagen-v0.4.2-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.2/Mutagen-v0.4.2-windows-x64.zip) |
-| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.2/Mutagen-v0.4.2-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.2/Mutagen-v0.4.2-macos-arm64.zip) |
-| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.2/Mutagen-v0.4.2-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.2/Mutagen-v0.4.2-linux-x64.tar.gz) |
+| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-windows-x64.zip) |
+| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-macos-arm64.zip) |
+| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-linux-x64.tar.gz) |
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.2 · Phase Lines, in the mix
+## Mutagen 0.4.3 · Hear the room around the beat
 
 **Press play, then pull the arrangements apart.** Ten original sessions give you 39 minutes of music to explore. Try the 180 BPM break in *Slipstream*, swing the garage drums in *Borrowed Light* or trace the tempo changes in *Salt Lanterns*. Open **File → Demo Songs** and use **Save As** to keep your mix.
 
@@ -27,7 +27,8 @@ Want to hear the new effects first? [Flip between dry keys and stereo echoes](ht
 - **Follow the dynamics.** The sessions include 119 editable inserts. Open the output gain lanes on *Relay Theory* to see how the mix drops away before the beat returns.
 - **Draw the groove.** Use Swing beside the tempo control, then open Timing to draw ramps, curves and triangles for either lane.
 - **Give the kick room.** Pick a sidechain source, set the duck amount and release, and bring the stereo compressor in from the master FX menu.
-- **Catch the last few peaks.** The new stereo output ceiling works after the master fader without adding delay. Phase Lines uses −1.5 dBFS. Existing projects open with it off.
+- **Try the new stereo controls.** Open *Sunward*, press F3 and change **Master FX → Stereo width** from Mono to 200%. Hear the harmonies spread out around the kick. The extra width rolls off below 120 Hz to keep the low end focused.
+- **Keep the headroom.** All ten new mixes use a 7.5 Hz DC cut to remove bias from the synths, followed by a linked −1.5 dBFS sample peak ceiling. Both work on playback and WAV export. Older sessions keep their original settings.
 - **Layer a new sound.** Shape three oscillators in Virus Synth and audition 36 extra one-shots in the 59-sample Studio Kit.
 - **Edit during playback.** Right-click to remove duplicate notes after quantizing. The engine shares timing calculations across automated tracks and reuses the note boundary for each block.
 - **Keep playing while you mix.** Bundled insert windows now open and close independently of audio processing. Synth voices reuse steady envelope values, skip inaudible modulation calculations and keep their oscillators in phase.
@@ -100,13 +101,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.2
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.3
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.2
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.3
 ```
 
 The tested Windows build ships with 18 instruments, 13 effects, ten editable songs and 59 synthesized samples. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.

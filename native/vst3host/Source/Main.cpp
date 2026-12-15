@@ -8101,7 +8101,7 @@ private:
             audioEngine.masterVolume = juce::jlimit(0.0f, 2.0f, masterVolume);
             if (!keepTransportRunning) lastMaster = audioEngine.masterVolume;
             audioEngine.masterFxBypassed = masterFxBypassed;
-            audioEngine.dynamics.configure(dynamics, keepTransportRunning);
+            audioEngine.dynamics.configure(dynamics, keepTransportRunning, masterFxBypassed);
             updateAudioEngineEffectBypassStates(audioEngine.masterFxChain, masterFxChainVar);
             mixPending.store(false, std::memory_order_release);
             for (size_t i = 0; i < staging.tracks.size(); ++i)
@@ -8538,7 +8538,8 @@ private:
             const auto& sharedFxBusProcessOrder = audioEngine.busOrder;
             auto& dynamics = audioEngine.dynamics;
             dynamics.prepare(sampleRate);
-            if (audioEngine.masterFxBypassed || (bootstrapActive && !looping)) dynamics.reset();
+            if (bootstrapActive && !looping) dynamics.reset(audioEngine.masterFxBypassed);
+            else if (audioEngine.masterFxBypassed) dynamics.resetGain();
             const auto* key = !audioEngine.masterFxBypassed && dynamics.depth > 0
                     && juce::isPositiveAndBelow(dynamics.key, (int)audioEngine.tracks.size())
                     && audioEngine.tracks[(size_t)dynamics.key].busIndex == -1
@@ -8752,6 +8753,7 @@ private:
                 const float master = juce::jmax(0.0f, audioEngine.masterVolume);
                 masterSlice.applyGainRamp(0, chunkSamples, lastMaster, master);
                 lastMaster = master;
+                dynamics.output.process(masterSlice, audioEngine.masterFxBypassed);
                 if (!audioEngine.masterFxBypassed)
                     dynamics.limitOutput(masterSlice);
             }

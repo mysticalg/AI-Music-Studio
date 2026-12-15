@@ -203,6 +203,99 @@ bool checkOutputCeiling()
     return true;
 }
 
+bool checkStereoOutput()
+{
+    for (const int rate : { 44100, 48000, 96000, 192000 })
+    {
+        StudioDynamics dynamics;
+        juce::AudioBuffer<float> signal(2, 128);
+        auto fill = [&]
+        {
+            for (int i = 0; i < 128; ++i)
+            {
+                signal.setSample(0, i, .75f);
+                signal.setSample(1, i, -.25f);
+            }
+        };
+        dynamics.configure(juce::var{}, false);
+        dynamics.prepare(rate);
+        fill();
+        dynamics.output.process(signal, false);
+        if (signal.getSample(0, 127) != .75f || signal.getSample(1, 127) != -.25f) return false;
+
+        juce::var config(new juce::DynamicObject());
+        auto set = [&](double width, bool cut, bool preserve)
+        {
+            config.getDynamicObject()->setProperty("stereo_width", width);
+            config.getDynamicObject()->setProperty("remove_dc", cut);
+            dynamics.configure(config, preserve);
+            dynamics.prepare(rate);
+        };
+        auto transition = [&](bool bypassed, float from, float to)
+        {
+            float previous = from;
+            for (int start = 0; start < rate / 50; start += 128)
+            {
+                fill();
+                dynamics.output.process(signal, bypassed);
+                for (int i = 0; i < 128; ++i)
+                {
+                    const auto value = signal.getSample(0, i);
+                    if (std::abs(previous - value) > .001f
+                        || std::abs(value + signal.getSample(1, i) - .5f) > 1.e-6f) return false;
+                    previous = value;
+                }
+            }
+            return previous == to;
+        };
+        set(0, false, true);
+        if (!transition(false, .75f, .25f) || !transition(true, .25f, .75f)) return false;
+
+        set(1, true, false);
+        for (int start = 0; start < rate / 2; start += 128)
+        {
+            fill();
+            dynamics.output.process(signal, false);
+        }
+        if (signal.getMagnitude(0, 128) > .000001f) return false;
+        dynamics.reset();
+        fill();
+        dynamics.output.process(signal, false);
+        if (signal.getSample(0, 0) < .748f) return false;
+
+        // Measure complete cycles after settling. Mid is identical at any
+        // width, while low-frequency side content gets much less boost.
+        for (int hz : { 40, 2000 })
+        {
+            set(2, true, false);
+            double midPower = 0, sidePower = 0;
+            for (int start = 0; start < rate; start += 128)
+            {
+                for (int i = 0; i < 128; ++i)
+                {
+                    const auto x = float(std::sin(juce::MathConstants<double>::twoPi * hz * (start + i) / rate));
+                    signal.setSample(0, i, .1f + x);
+                    signal.setSample(1, i, -.1f);
+                }
+                dynamics.output.process(signal, false);
+                for (int i = 0; i < 128 && start + i < rate; ++i)
+                {
+                    if (start + i < rate / 2) continue;
+                    const double l = signal.getSample(0, i), r = signal.getSample(1, i);
+                    midPower += (l + r) * (l + r);
+                    sidePower += (l - r) * (l - r);
+                }
+            }
+            const auto midGain = std::sqrt(midPower * 4 / rate);
+            const auto sideGain = std::sqrt(sidePower / midPower);
+            if (!(midGain > .982 && midGain <= 1.0001)) return false;
+            if (hz == 40 ? !(sideGain > 1 && sideGain < 1.15) : !(sideGain > 1.99 && sideGain < 2.001)) return false;
+        }
+    }
+    std::cout << "Stereo output: neutral, mono, bypass ramps, DC, reset, 40 Hz and 2 kHz passed" << std::endl;
+    return true;
+}
+
 bool checkSong(const juce::File& file)
 {
     ProjectFileData document;
@@ -213,12 +306,15 @@ bool checkSong(const juce::File& file)
         return false;
     }
     const auto& project = document.project;
-    if (project.outputCeilingDb >= 0 || project.masterFxBypassed) return false;
+    if (project.outputCeilingDb >= 0 || project.masterFxBypassed || !project.removeDc
+        || project.stereoWidth <= 1.0) return false;
     const juce::TemporaryFile saved(".aims");
     ProjectFileData reloaded;
     if (saveProjectFile(saved.getFile(), document).failed()
         || loadProjectFile(saved.getFile(), reloaded).failed()
-        || reloaded.project.outputCeilingDb != project.outputCeilingDb) return false;
+        || reloaded.project.outputCeilingDb != project.outputCeilingDb
+        || reloaded.project.stereoWidth != project.stereoWidth
+        || reloaded.project.removeDc != project.removeDc) return false;
     for (const auto& track : project.tracks)
     {
         const auto plugin = juce::File(resolveRackPluginPath(project, track));
@@ -288,7 +384,7 @@ int verifyBundledContent()
     juce::AudioPluginFormatManager formats;
     formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
     int programs = 0, instruments = 0, effects = 0;
-    bool ok = checkOutputCeiling();
+    bool ok = checkOutputCeiling() && checkStereoOutput();
     for (const auto& plugin : plugins)
         if (!checkPlugin(formats, plugin, programs, instruments, effects))
         {

@@ -1,4 +1,4 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.2
+MUTAGEN MUSIC STUDIO    /    Version 0.4.3
 
 Choose File > Demo Songs. Use Save As to keep your own copy.
 Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
@@ -8,8 +8,10 @@ The ten Phase Lines demos play with the included instruments, Studio Kit and 13 
 No global plug-in installation is needed. Press F3 and use Edit on an insert to try it.
 Use the EQ display to compare the input and output. Select Sync on the delay to follow
 the song tempo. Try the Stereo Bus compressor and kick sidechain in the master FX menu.
-The songs also use a post-fader sample peak ceiling of -1.5 dBFS. Change it under
-Master FX > Output ceiling. Earlier sessions keep this control off.
+In Master FX, switch Stereo width to Mono to hear how the layers fit together.
+Try 100% for the original image or 200% for a wider sound with less expansion in
+the bass. These mixes use Remove DC and a post-fader -1.5 dBFS sample peak ceiling.
+WAV export follows the same controls. Older sessions keep their saved sound.
 
 F2    Bring Transport forward
 F3    Bring Mixer forward
