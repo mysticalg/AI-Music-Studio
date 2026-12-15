@@ -1277,11 +1277,21 @@ void MixerComponent::MasterStrip::applyProject(const ProjectState& project)
     syncing = true;
     const auto liveVolume = volumeSlider.getValue() / 100.0;
     currentProject.masterVolume = project.masterVolume;
+    currentProject.duckDb = project.duckDb;
+    currentProject.duckReleaseMs = project.duckReleaseMs;
+    currentProject.compressorDb = project.compressorDb;
     currentProject.masterFxChain = project.masterFxChain;
     currentProject.masterFxSlotBypassed = project.masterFxSlotBypassed;
     currentProject.masterFxBypassed = project.masterFxBypassed;
     ensureFxBypassStateSize(currentProject.masterFxSlotBypassed, currentProject.masterFxChain.size());
-    fxSummaryLabel.setText(project.masterFxChain.isEmpty() ? "No FX" : "FX chain", juce::dontSendNotification);
+    juce::StringArray rows;
+    if (project.masterFxBypassed) rows.add("Bypassed");
+    if (project.duckDb > 0)
+        rows.add("Duck  " + juce::String(project.duckDb, 1) + " dB");
+    if (project.compressorDb < 0)
+        rows.add("Bus comp  2:1");
+    fxSummaryLabel.setText(rows.joinIntoString("\n"), juce::dontSendNotification);
+    fxButton.setTooltip("Master inserts, kick sidechain and stereo compression");
     syncFxRows();
 
     if (volumeDragging)
@@ -1437,7 +1447,7 @@ void MixerComponent::MasterStrip::syncFxRows()
         row->removeButton->setVisible(true);
     }
 
-    fxSummaryLabel.setVisible(false);
+    fxSummaryLabel.setVisible(fxRows.empty() && (currentProject.duckDb > 0 || currentProject.compressorDb < 0));
     clampFxScrollOffset();
     resized();
 }
@@ -1594,7 +1604,7 @@ void MixerComponent::MasterStrip::resized()
     }
     fxBypassButton.setButtonText(overflow ? "B" : "Byp");
     fxBypassButton.setBounds(fxButtons);
-    fxBypassButton.setEnabled(!fxRows.empty());
+    fxBypassButton.setEnabled(!fxRows.empty() || currentProject.duckDb > 0 || currentProject.compressorDb < 0 || currentProject.masterFxBypassed);
 
     const int rowHeight = 39;
     const int rowGap = 3;
@@ -1678,7 +1688,31 @@ void MixerComponent::MasterStrip::showFxMenu()
     int nextId = 100;
     std::vector<std::pair<int, juce::String>> effectAssignments;
 
-    menu.addItem(menuClearFx, "Clear Master FX", currentProject.masterFxChain.size() > 0);
+    juce::PopupMenu key, depth, release, compressor;
+    bool found = false;
+    for (size_t i = 0; i < project.tracks.size(); ++i)
+    {
+        const auto& track = project.tracks[i];
+        found = found || track.mixKey;
+        key.addItem(10001 + (int)i, juce::String((int)i + 1) + "  " + track.name,
+                    track.routingTarget.isEmpty() || track.routingTarget.equalsIgnoreCase("master"), track.mixKey);
+    }
+    key.addSeparator();
+    key.addItem(10000, "None", true, !found);
+    for (int n = 0; n <= 16; ++n)
+        depth.addItem(2000 + n, n == 0 ? "Off" : juce::String(n * 0.5, 1) + " dB", true, project.duckDb == n * 0.5);
+    for (int n : { 50, 75, 90, 105, 120, 140, 160, 180, 200, 240, 300, 400 })
+        release.addItem(3000 + n, juce::String(n) + " ms", true, project.duckReleaseMs == n);
+    compressor.addItem(4000, "Off", true, project.compressorDb == 0);
+    for (int n = 10; n <= 32; ++n)
+        compressor.addItem(4000 + n, juce::String(-n) + " dB", true, project.compressorDb == -n);
+    menu.addSectionHeader("Mix dynamics");
+    menu.addSubMenu("Sidechain source", key);
+    menu.addSubMenu("Duck amount", depth);
+    menu.addSubMenu("Duck release", release);
+    menu.addSubMenu("Stereo compressor  2:1", compressor);
+    menu.addSeparator();
+    menu.addItem(menuClearFx, "Clear Master Inserts", currentProject.masterFxChain.size() > 0);
     menu.addSeparator();
 
     for (const auto& entry : project.vstRack)
@@ -1708,6 +1742,21 @@ void MixerComponent::MasterStrip::showFxMenu()
                        {
                            if (safeThis == nullptr || result == 0)
                                return;
+
+                           if (result >= 2000)
+                           {
+                               auto state = safeThis->projectGetter();
+                               if (result >= 10000)
+                               {
+                                   for (int i = 0; i < (int)state.tracks.size(); ++i)
+                                       state.tracks[(size_t)i].mixKey = i == result - 10001;
+                               }
+                               else if (result >= 4000) state.compressorDb = 4000 - result;
+                               else if (result >= 3000) state.duckReleaseMs = result - 3000;
+                               else state.duckDb = (result - 2000) * 0.5;
+                               if (safeThis->projectWriter) safeThis->projectWriter(state, true, "Edit Mix Dynamics");
+                               return;
+                           }
 
                            if (result == menuClearFx)
                            {

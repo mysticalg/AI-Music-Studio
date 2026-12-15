@@ -1,0 +1,87 @@
+#pragma once
+#include <juce_audio_basics/juce_audio_basics.h>
+#include <cmath>
+
+// Feed-forward stereo-linked dynamics. The post-fader key is withheld from
+// the bed and added back at unity. The bus compressor hears the complete mix.
+struct StudioDynamics
+{
+    int key = -1;
+    float depth = 0, releaseMs = 120, threshold = 0;
+    float duck = 0, rms = 0, busGain = 1;
+    double rate = 0;
+    float keyAttack = 0, keyRelease = 0, attack = 0, release = 0, smoothing = 0;
+    int hold = 0, holdSamples = 0;
+
+    void reset() noexcept { duck = rms = 0; busGain = 1; hold = 0; }
+
+    void configure(const juce::var& spec, bool preserve)
+    {
+        const auto* obj = spec.getDynamicObject();
+        const int next = obj ? int(obj->getProperty("key")) : -1;
+        const float db = obj ? float(obj->getProperty("depth")) : 0;
+        const float comp = obj ? float(obj->getProperty("threshold")) : 0;
+        const auto ms = obj ? float(obj->getProperty("release")) : 120.0f;
+        if (!preserve || key != next) reset();
+        key = next;
+        depth = 1 - juce::Decibels::decibelsToGain(-juce::jlimit(0.f,12.f,db));
+        releaseMs = juce::jlimit(30.f,400.f,ms);
+        threshold = comp < 0 ? juce::Decibels::decibelsToGain(juce::jmax(-42.f,comp)) : 0;
+        rate = 0;
+    }
+
+    void prepare(double sr)
+    {
+        if (rate == sr) return;
+        rate = sr;
+        const auto smooth = [sr](double ms) { return float(-std::expm1(-1000.0 / (sr * ms))); };
+        keyAttack = smooth(0.85);
+        keyRelease = smooth(releaseMs * 0.44);
+        holdSamples = int(sr * 0.011);
+        attack = smooth(16.0);
+        release = smooth(128.0);
+        smoothing = smooth(3.0);
+    }
+
+    void blend(juce::AudioBuffer<float>& output, int start, int count,
+               const juce::AudioBuffer<float>& kick) noexcept
+    {
+        auto* l = output.getWritePointer(0,start);
+        auto* r = output.getWritePointer(1,start);
+        const auto* kl = kick.getReadPointer(0);
+        const auto* kr = kick.getReadPointer(1);
+        for (int i=0; i<count; ++i)
+        {
+            const auto peak = juce::jmax(std::abs(kl[i]),std::abs(kr[i]));
+            const auto target = juce::jlimit(0.f, 1.f, (peak - 0.009f) * 6.4f);
+            if (target > duck)
+            {
+                duck += keyAttack * (target-duck);
+                hold = holdSamples;
+            }
+            else if (hold > 0) --hold;
+            else duck += keyRelease * (target-duck);
+            const float gain = 1 - depth * duck;
+            l[i] = l[i]*gain + kl[i];
+            r[i] = r[i]*gain + kr[i];
+        }
+    }
+
+    void compress(juce::AudioBuffer<float>& stereo) noexcept
+    {
+        auto* l = stereo.getWritePointer(0);
+        auto* r = stereo.getWritePointer(1);
+        const auto power = threshold * threshold;
+        for (int i=0; i<stereo.getNumSamples(); ++i)
+        {
+            const float x = .5f * (l[i]*l[i] + r[i]*r[i]);
+            rms += (x > rms ? attack : release) * (x-rms);
+            // Square-root of the RMS ratio gives 2:1 above threshold.
+            const auto target = rms > power ? std::sqrt(std::sqrt(power / rms)) : 1.f;
+            busGain += smoothing * (target-busGain);
+            l[i] *= busGain;
+            r[i] *= busGain;
+        }
+    }
+};
+

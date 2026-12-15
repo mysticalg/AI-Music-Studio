@@ -1,4 +1,5 @@
 #include "PianoRollComponent.h"
+#include "NoteCleanup.h"
 #include "UiStyle.h"
 
 #include <array>
@@ -535,6 +536,21 @@ bool PianoRollComponent::pasteClipboard()
     return true;
 }
 
+bool PianoRollComponent::removeDuplicateNotes()
+{
+    const auto index = currentSectionIndex();
+    auto updated = project();
+    const auto* original = patternForSection(updated, index);
+    if (original == nullptr) return false;
+    auto pattern = *original;
+    if (!mergeDuplicateNotes(pattern, hasSelectedNotes(pattern))) return false;
+    replaceEditedPattern(updated, index, std::move(pattern));
+    synchronisePatternClipsToTrackNotes(updated);
+    projectWriter(updated, true, "Remove Duplicate Notes");
+    repaint();
+    return true;
+}
+
 bool PianoRollComponent::quantizeSelected()
 {
     const auto sectionIndex = currentSectionIndex();
@@ -544,15 +560,16 @@ bool PianoRollComponent::quantizeSelected()
         return false;
 
     const auto step = gridTick();
-    for (auto& note : pattern->notes)
+    auto edited = *pattern;
+    const int length = juce::jmax(1,juce::jmin(edited.lengthTicks,updatedProject.midiSections[(size_t)sectionIndex].lengthTicks));
+    for (auto& note : edited.notes)
     {
-        if (!note.selected)
-            continue;
-
-        note.startTick = juce::jmax(0, static_cast<int>(std::round(static_cast<double>(note.startTick) / static_cast<double>(step))) * step);
-        note.durationTick = juce::jmax(step, static_cast<int>(std::round(static_cast<double>(note.durationTick) / static_cast<double>(step))) * step);
+        if (!note.selected) continue;
+        note.startTick = juce::jlimit(0,(length-1)/step,juce::roundToInt(note.startTick/double(step))) * step;
+        note.durationTick = juce::jmin(length-note.startTick,juce::jmax(step,juce::roundToInt(note.durationTick/double(step))*step));
     }
-
+    replaceEditedPattern(updatedProject,sectionIndex,std::move(edited));
+    synchronisePatternClipsToTrackNotes(updatedProject);
     projectWriter(updatedProject, true, "Quantize Notes");
     return true;
 }
@@ -727,7 +744,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
             const auto found=std::find(pitches.begin(),pitches.end(),note.pitch);
             if (found==pitches.end()) continue;
             juce::Rectangle<float> rect(tickToX(note.startTick),headerHeight+(float)(found-pitches.begin())*cellHeight,
-                                         durationToWidth(note.durationTick),cellHeight);
+                                         juce::jmax(1.f,tickToX(note.startTick+note.durationTick)-tickToX(note.startTick)),cellHeight);
             if (!rect.intersects(clip.toFloat())) continue;
             if (rect.isEmpty())
                 continue;
@@ -1236,6 +1253,7 @@ void PianoRollComponent::showContextMenu(juce::Point<int> screenPosition)
         menuEditDelete,
         menuEditDuplicate,
         menuEditQuantize,
+        menuEditCleanNotes,
         menuEditSelectAll
     };
 
@@ -1279,6 +1297,8 @@ void PianoRollComponent::showContextMenu(juce::Point<int> screenPosition)
     menu.addItem(menuEditDelete, "Delete", hasSelection);
     menu.addItem(menuEditDuplicate, "Duplicate", hasSelection);
     menu.addItem(menuEditQuantize, "Quantize", hasSelection);
+    menu.addItem(menuEditCleanNotes, hasSelection ? "Remove Duplicate Notes" : "Remove Duplicate Notes in Pattern",
+                 hasPattern && pattern->notes.size() > 1);
     menu.addItem(menuEditSelectAll, "Select All", hasPattern && !pattern->notes.empty());
 
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea(juce::Rectangle<int>(screenPosition.x, screenPosition.y, 1, 1)),
@@ -1375,6 +1395,10 @@ void PianoRollComponent::showContextMenu(juce::Point<int> screenPosition)
 
                                case menuEditQuantize:
                                    safeThis->quantizeSelected();
+                                   break;
+
+                               case menuEditCleanNotes:
+                                   safeThis->removeDuplicateNotes();
                                    break;
 
                                case menuEditSelectAll:
@@ -1940,7 +1964,10 @@ float PianoRollComponent::controllerLaneHeight() const
 
 float PianoRollComponent::tickToX(int tick) const
 {
-    return pitchLaneWidth() + ((static_cast<float>(juce::jmax(0, tick)) / static_cast<float>(kTicksPerBeat)) * cellWidth);
+    const auto* clip=currentSection();
+    const auto start=clip?clip->startTick:0;
+    const auto& map=project().timing;
+    return pitchLaneWidth() + (float)((map.warp(start+juce::jmax(0,tick))-map.warp(start))/kTicksPerBeat)*cellWidth;
 }
 
 float PianoRollComponent::durationToWidth(int durationTick) const
@@ -2059,7 +2086,11 @@ PianoRollComponent::Interaction PianoRollComponent::hitTestTransportMarker(juce:
 int PianoRollComponent::xToGridStartTick(float x) const
 {
     const auto relative = juce::jmax(0.0f, x - pitchLaneWidth());
-    const auto cell = static_cast<int>(std::floor(relative / juce::jmax(1.0f, gridWidthPixels())));
+    const auto* clip=currentSection();
+    const auto start=clip?clip->startTick:0;
+    const auto& map=project().timing;
+    const auto raw=map.warp(map.warp(start)+relative*kTicksPerBeat/cellWidth,true)-start;
+    const auto cell=static_cast<int>(std::floor((raw+.0001)/gridTick()));
     return juce::jmax(0, cell * gridTick());
 }
 
@@ -2076,7 +2107,7 @@ juce::Rectangle<float> PianoRollComponent::noteRect(const MidiNote& note) const
 
     return { tickToX(note.startTick),
              rulerHeight() + (static_cast<float>(row) * cellHeight),
-             durationToWidth(note.durationTick),
+             juce::jmax(1.f,tickToX(note.startTick+note.durationTick)-tickToX(note.startTick)),
              cellHeight };
 }
 
@@ -2086,7 +2117,7 @@ juce::Rectangle<float> PianoRollComponent::controllerBarRect(const MidiNote& not
     if (laneBounds.isEmpty())
         return {};
 
-    const auto barWidth = juce::jmax(3.0f, durationToWidth(note.durationTick));
+    const auto barWidth = juce::jmax(3.0f, juce::jmax(1.f,tickToX(note.startTick+note.durationTick)-tickToX(note.startTick)));
     const auto y = yForControllerValue(note.velocity);
     return { tickToX(note.startTick),
              y,
@@ -3160,7 +3191,7 @@ int PianoRollComponent::hitTestNote(juce::Point<float> position, juce::String& e
     for (int index = static_cast<int>(notes.size()) - 1; index >= 0; --index)
     {
         const auto& note = notes[(size_t)index];
-        if (position.x < tickToX(note.startTick) || position.x > tickToX(note.startTick)+durationToWidth(note.durationTick))continue;
+        if (position.x < tickToX(note.startTick) || position.x > tickToX(note.startTick)+juce::jmax(1.f,tickToX(note.startTick+note.durationTick)-tickToX(note.startTick)))continue;
         const auto rect = noteRect(note);
         if (!rect.contains(position))
             continue;

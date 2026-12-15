@@ -9,6 +9,7 @@
 #include "NativeVstHostSession.h"
 #include "PianoRollComponent.h"
 #include "ProjectModel.h"
+#include "TimingTracks.h"
 #include "SampleFileIO.h"
 #include "SampleTimelineComponent.h"
 
@@ -515,6 +516,16 @@ private:
     juce::TextButton recordToggle;
     juce::TextButton undoButton;
     juce::TextButton redoButton;
+    juce::Slider swingSlider;
+    juce::Label swingLabel;
+    juce::TextButton timingButton { "Timing" };
+    TimingTracks timingTracks;
+    PerformanceMap timingBefore;
+    bool draggingSwing = false;
+    void bindSwing(juce::Slider&);
+    void applyTiming(const PerformanceMap&);
+    void editTiming(const PerformanceMap&,const PerformanceMap&,bool);
+    void transportFeedback();
     juce::Slider tempoSlider;
     juce::Label tempoLabel;
     juce::Label timeSignatureLabel;

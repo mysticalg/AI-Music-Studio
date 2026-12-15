@@ -133,7 +133,7 @@ int verifyBundledContent()
     const auto plugins = bundledInstrumentsDirectory().findChildFiles(juce::File::findDirectories, false, "*.vst3");
     const auto demos = bundledDemosDirectory().findChildFiles(juce::File::findFiles, false, "*.aims");
     std::cout << "Instruments=" << plugins.size() << " demos=" << demos.size() << std::endl;
-    if (plugins.size() != 18 || demos.size() != 4)
+    if (plugins.size() != 18 || demos.size() != 10)
         return 2;
 
     juce::AudioPluginFormatManager formats;

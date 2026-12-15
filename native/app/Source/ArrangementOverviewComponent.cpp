@@ -1,4 +1,5 @@
 #include "ArrangementOverviewComponent.h"
+#include "NoteCleanup.h"
 #include "UiStyle.h"
 
 #include <algorithm>
@@ -3000,7 +3001,7 @@ bool ArrangementOverviewComponent::glueSectionsAtIndex(int sectionIndex)
     return true;
 }
 
-void ArrangementOverviewComponent::quantizeSelectedSections()
+void ArrangementOverviewComponent::quantizeSelectedSections(bool cleanupOnly)
 {
     const auto selection = selectedSectionIndices;
     auto updated = project();
@@ -3013,47 +3014,33 @@ void ArrangementOverviewComponent::quantizeSelectedSections()
         auto* original = findMidiPattern(updated, clip.patternId);
         if (!original || original->notes.empty()) continue;
         auto pattern = *original;
-        const auto length = juce::jmax(1, juce::jmin(clip.lengthTicks, pattern.lengthTicks));
         bool edited = false;
-        for (auto& note : pattern.notes)
+        if (!cleanupOnly)
         {
-            const int start = juce::jlimit(0, (length - 1) / grid,
-                                           (note.startTick + grid / 2) / grid) * grid;
-            const int duration = juce::jlimit(1, length - start, note.durationTick);
-            edited |= note.startTick != start || note.durationTick != duration;
-            note.startTick = start;
-            note.durationTick = duration;
-        }
-        if (!edited) continue;
-        changed = true;
-        auto& notes = pattern.notes;
-        std::sort(notes.begin(), notes.end(), [](const auto& a, const auto& b)
-        {
-            return a.startTick != b.startTick ? a.startTick < b.startTick : a.pitch < b.pitch;
-        });
-        size_t count = 0;
-        for (const auto& note : notes)
-        {
-            if (count && notes[count-1].pitch == note.pitch && notes[count-1].startTick == note.startTick)
+            const auto length = juce::jmax(1, juce::jmin(clip.lengthTicks, pattern.lengthTicks));
+            for (auto& note : pattern.notes)
             {
-                notes[count-1].velocity = juce::jmax(notes[count-1].velocity, note.velocity);
-                notes[count-1].durationTick = juce::jmax(notes[count-1].durationTick, note.durationTick);
+                const int start = juce::jlimit(0, (length - 1) / grid,
+                                               (note.startTick + grid / 2) / grid) * grid;
+                const int duration = juce::jlimit(1, length - start, note.durationTick);
+                edited |= note.startTick != start || note.durationTick != duration;
+                note.startTick = start;
+                note.durationTick = duration;
             }
-            else notes[count++] = note;
+            if (edited)
+                std::stable_sort(pattern.notes.begin(), pattern.notes.end(), [](const auto& a, const auto& b)
+                {
+                    return a.startTick != b.startTick ? a.startTick < b.startTick : a.pitch < b.pitch;
+                });
         }
-        notes.resize(count);
-        // Split linked patterns only when this edit would affect another instance.
-        if (std::any_of(updated.midiSections.begin(), updated.midiSections.end(),
-                        [&clip](const auto& other) { return &other != &clip && other.patternId == clip.patternId; }))
-        {
-            clip.patternId = pattern.id = juce::Uuid().toString();
-            updated.midiPatterns.push_back(std::move(pattern));
-        }
-        else *original = std::move(pattern);
+        const auto removed = mergeDuplicateNotes(pattern, false);
+        if (!edited && removed == 0) continue;
+        changed = true;
+        replaceEditedPattern(updated, index, std::move(pattern));
     }
     if (!changed) return;
     synchronisePatternClipsToTrackNotes(updated);
-    projectWriter(updated, true, "Quantize Clips");
+    projectWriter(updated, true, cleanupOnly ? "Remove Duplicate Notes" : "Quantize Clips");
     selectedSectionIndices = selection;
     refreshFromModel();
     repaint();
@@ -3088,6 +3075,7 @@ void ArrangementOverviewComponent::showSectionContextMenu(int sectionIndex,
         menuDelete,
         menuDuplicate,
         menuQuantize,
+        menuCleanNotes,
         menuSeparateStems
     };
 
@@ -3110,6 +3098,7 @@ void ArrangementOverviewComponent::showSectionContextMenu(int sectionIndex,
         return p && !p->notes.empty();
     });
     menu.addItem(menuQuantize, "Quantize (1/16)", hasSection && canQuantize);
+    menu.addItem(menuCleanNotes, "Remove Duplicate Notes", canQuantize);
     menu.addItem(menuOpen, "Open Pattern", hasSection && !multi);
     menu.addItem(menuCut, "Cut", hasSection && !multi);
     menu.addItem(menuCopy, "Copy", hasSection && !multi);
@@ -3194,14 +3183,13 @@ void ArrangementOverviewComponent::showSectionContextMenu(int sectionIndex,
                                return;
                            }
 
-                           if (!sectionAvailable)
-                               return;
-
-                           if (result == menuQuantize)
+                           if (result == menuCleanNotes || (sectionAvailable && result == menuQuantize))
                            {
-                               safeThis->quantizeSelectedSections();
+                               safeThis->quantizeSelectedSections(result == menuCleanNotes);
                                return;
                            }
+                           if (!sectionAvailable)
+                               return;
                            if (result == menuDuplicate)
                            {
                                safeThis->duplicateSelectedSections();

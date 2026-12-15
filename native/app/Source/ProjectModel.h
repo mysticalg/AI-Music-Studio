@@ -3,6 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <juce_graphics/juce_graphics.h>
 #include <utility>
+#include "../../PerformanceMap.h"
 #include <vector>
 
 namespace aims
@@ -117,6 +118,7 @@ struct TrackState
     juce::String renderedAudioPath;
     bool mute = false;
     bool solo = false;
+    bool mixKey = false;
     bool liveArmed = false;
     juce::String colorHex;
     bool followThemeTrackColour = true;
@@ -187,6 +189,7 @@ struct ProjectState
     int timeSigDenominator = 4;
     int defaultPatternTicks = kTicksPerBar;
     bool quantizeEnabled = true;
+    PerformanceMap timing;
     int quantizeDiv = 8;
     bool quantizeTriplet = false;
     int keyQuantizeRoot = 0;
@@ -203,6 +206,7 @@ struct ProjectState
     double rightLocatorSec = 0.0;
     double playheadSec = 0.0;
     double masterVolume = 1.0;
+    double duckDb = 0.0, duckReleaseMs = 120.0, compressorDb = 0.0;
     juce::StringArray masterFxChain;
     bool masterFxBypassed = false;
     std::vector<bool> masterFxSlotBypassed;

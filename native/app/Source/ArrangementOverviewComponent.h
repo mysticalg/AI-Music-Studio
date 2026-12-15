@@ -115,7 +115,7 @@ private:
     int hitTestMidiSection(const ProjectState& state, juce::Point<float> position, juce::String& edgeOut) const;
     int hitTestMidiSection(juce::Point<float> position, juce::String& edgeOut) const;
     void updateCursorForPosition(juce::Point<float> position);
-    void quantizeSelectedSections();
+    void quantizeSelectedSections(bool cleanupOnly = false);
     void showSectionContextMenu(int sectionIndex, int sampleClipIndex, juce::Point<int> screenPosition, int contextTrackIndex, int contextTick);
     bool copySectionToClipboard(int sectionIndex) const;
     bool pasteClipboardAt(ProjectState& updatedProject, int targetTrackIndex, int targetStartTick, int& outSectionIndex) const;

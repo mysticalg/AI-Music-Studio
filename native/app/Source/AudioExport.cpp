@@ -430,9 +430,9 @@ juce::Array<juce::var> buildChunkEventPayload(const ProjectState& project,
 
     for (const auto& note : track.notes)
     {
-        const auto noteStartFrame = tickToFrame(note.startTick, project.bpm, sampleRate);
+        const auto noteStartFrame = aims::tickToFrame(project, note.startTick, sampleRate);
         const auto noteEndFrame = juce::jmax(noteStartFrame + 1,
-                                             tickToFrame(note.startTick + note.durationTick, project.bpm, sampleRate));
+                                             aims::tickToFrame(project, note.startTick + note.durationTick, sampleRate));
         const auto noteOffFrame = juce::jmax(noteStartFrame, noteEndFrame - noteOffAdvanceFrames);
 
         if (noteEndFrame <= absoluteStartFrame || noteStartFrame >= absoluteEndFrame)
@@ -478,7 +478,7 @@ juce::Array<juce::var> buildChunkEventPayload(const ProjectState& project,
     std::map<std::pair<int, int>, MidiControllerEvent> bootstrapControllers;
     for (const auto& controllerEvent : controllerEvents)
     {
-        const auto eventFrame = tickToFrame(controllerEvent.tick, project.bpm, sampleRate);
+        const auto eventFrame = aims::tickToFrame(project, controllerEvent.tick, sampleRate);
         if (bootstrapActive && eventFrame < absoluteStartFrame)
         {
             bootstrapControllers[{ controllerEvent.channel, controllerEvent.controller }] = controllerEvent;
@@ -891,7 +891,7 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
             return lane.enabled && !lane.points.empty() && lane.target.startsWithIgnoreCase("vsti_parameter:");
         });
     });
-    if (hasParameterMotion)
+    if (hasParameterMotion || project.timing.active() || project.duckDb > 0 || project.compressorDb < 0)
     {
         constexpr int block = 256;
         NativeVstHostSession renderer(true);

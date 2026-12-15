@@ -1,5 +1,7 @@
 #include <bitset>
 #include "EffectsView.h"
+#include "StudioDynamics.h"
+#include "../../PerformanceMap.h"
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -1095,6 +1097,17 @@ public:
         return allNotesOffAudioEngineTrack(trackIndex, channel);
     }
 
+    // Single UI producer, single audio consumer. The UI owns all allocations.
+    // Swap whole curves between buffers without reclaiming audio-thread storage.
+    std::array<PerformanceMap,3> timingSlots;
+    std::atomic<int> timingMiddle { 2 };
+    int timingWrite = 1, timingRead = 0;
+    void setTiming(const PerformanceMap& map)
+    {
+        timingSlots[(size_t) timingWrite] = map;
+        timingWrite = timingMiddle.exchange(timingWrite | 4, std::memory_order_acq_rel) & 3;
+    }
+
     juce::Result setAudioEngineStateDirect(const juce::String& tracksJson,
                                            double bpm,
                                            int ticksPerBeat,
@@ -1141,7 +1154,7 @@ public:
                                       metronomeEnabled,
                                       preserveTransport,
                                       trackErrors,
-                                      error))
+                                      error, payload["mix_dynamics"]))
             {
                 if (error.isNotEmpty())
                     return juce::Result::fail(error);
@@ -1288,6 +1301,14 @@ public:
 
     void applyPendingAudioEngineTransportMutationsLocked()
     {
+        if (timingMiddle.load(std::memory_order_acquire) & 4)
+        {
+            timingRead = timingMiddle.exchange(timingRead, std::memory_order_acq_rel) & 3;
+            const auto sr = juce::jmax(1., currentSampleRate);
+            const auto tick = audioEngine.frameToTickDouble(audioEngine.positionFrame,sr);
+            std::swap(audioEngine.timing, timingSlots[(size_t) timingRead]);
+            audioEngine.positionFrame = (int64_t) std::llround(audioEngine.timing.seconds(tick,audioEngine.bpm)*sr);
+        }
         const auto transportRevision = pendingAudioEngineTransportRevision.load(std::memory_order_acquire);
         if (transportRevision != appliedAudioEngineTransportRevision)
         {
@@ -2009,6 +2030,7 @@ private:
         int64_t loopStartTick = 0;
         int64_t loopEndTick = 0;
         bool loopEnabled = false;
+        StudioDynamics dynamics;
         float masterVolume = 1.0f;
         bool masterFxBypassed = false;
         juce::String masterFxChainSignature;
@@ -2023,28 +2045,25 @@ private:
         juce::AudioBuffer<float> metronomeClickBuffer;
         juce::AudioBuffer<float> metronomeAccentBuffer;
 
-        int64_t tickToFrame(int64_t tick, double sampleRate) const
+        PerformanceMap timing;
+        // Reuse the exact inverse time map across automated strips in a block.
+        // Larger offline blocks retain a bounded, uncached fallback.
+        std::array<double, 4096> mixTicks;
+        int cachedTicks = 0;
+        int64_t tickToFrame(int64_t tick, double sr) const
         {
-            return static_cast<int64_t>(
-                (static_cast<double>(tick) * sampleRate * 60.0)
-                / (bpm * static_cast<double>(ticksPerBeat))
-            );
+            if (timing.active()) return (int64_t) std::llround(timing.seconds((double) tick, bpm) * sr);
+            return (int64_t) ((tick * sr * 60.) / (bpm * ticksPerBeat));
         }
-
-        int64_t frameToTick(int64_t frame, double sampleRate) const
+        int64_t frameToTick(int64_t frame, double sr) const { return (int64_t) frameToTickDouble(frame, sr); }
+        double frameToTickDouble(int64_t frame, double sr) const
         {
-            return static_cast<int64_t>(
-                (static_cast<double>(frame) * bpm * static_cast<double>(ticksPerBeat))
-                / (sampleRate * 60.0)
-            );
+            return timing.active() ? timing.ticks(frame / sr, bpm) : frame * bpm * ticksPerBeat / (sr*60.);
         }
-
-        double frameToTickDouble(int64_t frame, double sampleRate) const
+        int64_t chaseWindow(int64_t end, int64_t length, double sr) const
         {
-            return (
-                (static_cast<double>(frame) * bpm * static_cast<double>(ticksPerBeat))
-                / (sampleRate * 60.0)
-            );
+            if (!timing.active()) return end - tickToFrame(length, sr) - 1;
+            return tickToFrame(std::max<int64_t>(0, frameToTick(end, sr)-length), sr) - 1;
         }
     };
 
@@ -2905,7 +2924,7 @@ private:
                         metronomeEnabled,
                         preserveTransport,
                         trackErrors,
-                        error))
+                        error, object->getProperty("mix_dynamics")))
                 {
                     auto failedResponse = makeResponse(false, error.isNotEmpty() ? error : "Could not configure audio engine");
                     if (!trackErrors.isEmpty())
@@ -6830,7 +6849,7 @@ private:
         }
     }
 
-    static void applyAudioEngineTrackMixAutomation(const AudioEngineState& engineState,
+    static void applyAudioEngineTrackMixAutomation(AudioEngineState& engineState,
                                                    AudioEngineTrack& track,
                                                    juce::AudioBuffer<float>& stereoBuffer,
                                                    int64_t chunkStartFrame,
@@ -6878,7 +6897,11 @@ private:
         auto* right = stereoBuffer.getWritePointer(1);
         for (int sample = 0; sample < stereoBuffer.getNumSamples(); ++sample)
         {
-            const auto tick = engineState.frameToTickDouble(chunkStartFrame + static_cast<int64_t>(sample), sampleRate);
+            const auto tick = sample < engineState.cachedTicks
+                ? engineState.mixTicks[(size_t) sample]
+                : engineState.frameToTickDouble(chunkStartFrame + sample, sampleRate);
+            if (sample == engineState.cachedTicks && sample < (int) engineState.mixTicks.size())
+                engineState.mixTicks[(size_t) engineState.cachedTicks++] = tick;
             const auto volume = volumeLane != nullptr
                 ? evaluateAudioEngineAutomationLane(*volumeLane, tick)
                 : track.baseVolume;
@@ -7579,9 +7602,11 @@ private:
                               bool metronomeEnabled,
                               bool preserveTransport,
                               juce::Array<juce::var>& trackErrors,
-                              juce::String& error)
+                              juce::String& error,
+                              const juce::var& dynamics = {})
     {
         auto* tracksArray = tracksVar.getArray();
+        auto nextTiming = PerformanceMap::read(dynamics["timing"]);
         const auto requestedTrackCount = tracksArray != nullptr ? tracksArray->size() : 0;
         if (requestedTrackCount <= 0 && !metronomeEnabled)
         {
@@ -7979,7 +8004,9 @@ private:
             const bool keepTransportRunning = preserveTransport && shouldPrepare && audioEngine.running;
             const double preservedTick = audioEngine.frameToTickDouble(audioEngine.positionFrame, juce::jmax(1.0, currentSampleRate));
             const auto previousFrame = audioEngine.positionFrame;
-            const bool sameTimebase = audioEngine.bpm == bpm && audioEngine.ticksPerBeat == ticksPerBeat;
+            const bool sameTimebase = audioEngine.bpm == bpm && audioEngine.ticksPerBeat == ticksPerBeat && audioEngine.timing == nextTiming;
+            timingMiddle.fetch_and(3, std::memory_order_acq_rel);
+            std::swap(audioEngine.timing,nextTiming);
             if (masterFxChanged)
             {
                 staging.masterFxChain.swap(audioEngine.masterFxChain);
@@ -7994,6 +8021,7 @@ private:
             audioEngine.masterVolume = juce::jlimit(0.0f, 2.0f, masterVolume);
             if (!keepTransportRunning) lastMaster = audioEngine.masterVolume;
             audioEngine.masterFxBypassed = masterFxBypassed;
+            audioEngine.dynamics.configure(dynamics, keepTransportRunning);
             updateAudioEngineEffectBypassStates(audioEngine.masterFxChain, masterFxChainVar);
             mixPending.store(false, std::memory_order_release);
             for (size_t i = 0; i < staging.tracks.size(); ++i)
@@ -8168,6 +8196,7 @@ private:
                                      bool bootstrapActive,
                                      bool wrapAfterChunk,
                                      int64_t loopEndFrame,
+                                     int64_t firstTick,
                                      int zeroSampleEventOffset = 0)
     {
         if (track.notes.empty())
@@ -8178,16 +8207,16 @@ private:
         // ends before simultaneous retriggers, even for single-tick notes.
         const auto startFrame = [&](const auto& note) { return audioEngine.tickToFrame(note.startTick, sampleRate); };
         const auto endFrame = [&](const auto& note) { return juce::jmax(startFrame(note) + 1, audioEngine.tickToFrame(note.endTick, sampleRate)); };
-        const auto off = std::lower_bound(track.noteOffs.begin(), track.noteOffs.end(), chunkStartFrame,
-            [&](const auto& note, int64_t frame) { return endFrame(note) < frame; });
+        // Search in integer musical time. Only convert events in this buffer,
+        // avoiding repeated tempo integrals in both binary searches.
+        const auto off = std::lower_bound(track.noteOffs.begin(), track.noteOffs.end(), firstTick,
+            [](const auto& note, int64_t tick) { return note.endTick < tick; });
         for (auto it = off; it != track.noteOffs.end() && endFrame(*it) < chunkEndFrame; ++it)
             midi.addEvent(juce::MidiMessage::noteOff(it->channel, it->pitch), static_cast<int>(endFrame(*it) - chunkStartFrame));
 
-        const auto chaseFrom = bootstrapActive
-            ? chunkStartFrame - audioEngine.tickToFrame(track.longestNoteTicks, sampleRate) - 1
-            : chunkStartFrame;
+        const auto chaseFrom = bootstrapActive ? firstTick - track.longestNoteTicks : firstTick;
         auto on = std::lower_bound(track.notes.begin(), track.notes.end(), chaseFrom,
-            [&](const auto& note, int64_t frame) { return startFrame(note) < frame; });
+            [](const auto& note, int64_t tick) { return note.startTick < tick; });
         for (; on != track.notes.end() && startFrame(*on) < chunkEndFrame; ++on)
         {
             if (endFrame(*on) <= chunkStartFrame)
@@ -8197,7 +8226,7 @@ private:
         }
         if (wrapAfterChunk)
         {
-            const auto earliest = loopEndFrame - audioEngine.tickToFrame(track.longestNoteTicks, sampleRate) - 1;
+            const auto earliest = audioEngine.chaseWindow(loopEndFrame,track.longestNoteTicks,sampleRate);
             auto candidate = std::lower_bound(track.notes.begin(), track.notes.end(), earliest,
                 [&](const auto& note, int64_t frame) { return startFrame(note) < frame; });
             for (; candidate != track.notes.end() && startFrame(*candidate) < loopEndFrame; ++candidate)
@@ -8405,8 +8434,14 @@ private:
             auto& clock = enginePlayHead.current;
             clock.setTimeInSamples(chunkStartFrame);
             clock.setTimeInSeconds((double) chunkStartFrame / sampleRate);
-            clock.setBpm(audioEngine.bpm);
-            clock.setPpqPosition(audioEngine.frameToTickDouble(chunkStartFrame, sampleRate) / audioEngine.ticksPerBeat);
+            const auto musicalTick = audioEngine.frameToTickDouble(chunkStartFrame, sampleRate);
+            auto firstTick = static_cast<int64_t>(musicalTick);
+            // Resolve floating point and half-sample rounding exactly once.
+            while (firstTick > 0 && audioEngine.tickToFrame(firstTick-1, sampleRate) >= chunkStartFrame) --firstTick;
+            while (audioEngine.tickToFrame(firstTick, sampleRate) < chunkStartFrame) ++firstTick;
+            audioEngine.cachedTicks = 0;
+            clock.setBpm(PerformanceMap::at(audioEngine.timing.tempo,audioEngine.timing.warp(musicalTick),audioEngine.bpm));
+            clock.setPpqPosition(musicalTick / audioEngine.ticksPerBeat);
             clock.setIsPlaying(transportRunning);
             clock.setIsLooping(looping);
             clock.setLoopPoints(juce::AudioPlayHead::LoopPoints {
@@ -8421,6 +8456,13 @@ private:
                 busBuffer.clear();
             }
             const auto& sharedFxBusProcessOrder = audioEngine.busOrder;
+            auto& dynamics = audioEngine.dynamics;
+            dynamics.prepare(sampleRate);
+            if (audioEngine.masterFxBypassed || (bootstrapActive && !looping)) dynamics.reset();
+            const auto* key = !audioEngine.masterFxBypassed && dynamics.depth > 0
+                    && juce::isPositiveAndBelow(dynamics.key, (int)audioEngine.tracks.size())
+                    && audioEngine.tracks[(size_t)dynamics.key].busIndex == -1
+                ? &audioEngine.tracks[(size_t)dynamics.key] : nullptr;
 
             for (auto& track : audioEngine.tracks)
             {
@@ -8473,6 +8515,7 @@ private:
                             bootstrapActive || track.chasePending,
                             wrapAfterChunk,
                             loopEndFrame,
+                            firstTick,
                             zeroSampleEventOffset
                         );
                         appendAudioEngineControllerEvents(
@@ -8503,7 +8546,7 @@ private:
                     appendAudioEngineLivePreviewMessages(track, midi);
 
                     if (transportRunning)
-                        applyAudioEngineTrackParameterAutomation(track, audioEngine.frameToTickDouble(chunkStartFrame, sampleRate));
+                        applyAudioEngineTrackParameterAutomation(track, musicalTick);
                     const auto pluginProcessStartMicros = runtimeProfiler().isEnabled() ? profileNowMicroseconds() : 0;
                     plugin->processBlock(track.processBuffer, midi);
                     if (pluginProcessStartMicros > 0)
@@ -8564,7 +8607,7 @@ private:
                     sharedFxBusBuffers[static_cast<size_t>(sharedFxBusIndex)].addFrom(0, 0, track.stereoBuffer, 0, 0, chunkSamples);
                     sharedFxBusBuffers[static_cast<size_t>(sharedFxBusIndex)].addFrom(1, 0, track.stereoBuffer, 1, 0, chunkSamples);
                 }
-                else if (track.busIndex != -2)
+                else if (track.busIndex != -2 && &track != key)
                 {
                     buffer.addFrom(0, sampleOffset, track.stereoBuffer, 0, 0, chunkSamples);
                     buffer.addFrom(1, sampleOffset, track.stereoBuffer, 1, 0, chunkSamples);
@@ -8610,6 +8653,9 @@ private:
                 }
             }
 
+            if (key != nullptr)
+                dynamics.blend(buffer, sampleOffset, chunkSamples, key->stereoBuffer);
+
             if (transportRunning && audioEngine.metronomeEnabled)
                 mixAudioEngineMetronomeChunk(buffer, sampleOffset, chunkStartFrame, chunkSamples, sampleRate);
 
@@ -8621,6 +8667,8 @@ private:
                 };
                 juce::AudioBuffer<float> masterSlice(channelPointers, 2, chunkSamples);
                 processAudioEngineMasterEffectChain(masterSlice);
+                if (!audioEngine.masterFxBypassed && dynamics.threshold > 0)
+                    dynamics.compress(masterSlice);
                 const float master = juce::jmax(0.0f, audioEngine.masterVolume);
                 masterSlice.applyGainRamp(0, chunkSamples, lastMaster, master);
                 lastMaster = master;
@@ -10114,6 +10162,7 @@ namespace
                 : juce::Result::fail("Host component unavailable");
         }
 
+        void setTiming(const PerformanceMap& m) { if(component) component->setTiming(m); }
         juce::Result updateAudioEngineTransport(double bpm,
                                                 int ticksPerBeat,
                                                 bool loopEnabled,
@@ -11085,6 +11134,11 @@ AIMS_VST_HOST_API int aims_vst_host_set_audio_engine_state_json(void* handle,
     }
 
     return 0;
+}
+
+AIMS_VST_HOST_API void aims_vst_host_timing(void* handle, const PerformanceMap* map)
+{
+    if (handle && map) static_cast<LibraryHostInstance*>(handle)->setTiming(*map);
 }
 
 AIMS_VST_HOST_API int aims_vst_host_set_audio_engine_transport(void* handle,

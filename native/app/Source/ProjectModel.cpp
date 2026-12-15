@@ -419,6 +419,7 @@ juce::var serialiseTrack(const TrackState& track)
     setObjectProperty(value, "rendered_audio_path", track.renderedAudioPath);
     setObjectProperty(value, "mute", track.mute);
     setObjectProperty(value, "solo", track.solo);
+    setObjectProperty(value, "mix_key", track.mixKey);
     setObjectProperty(value, "live_armed", track.liveArmed);
     setObjectProperty(value, "color_hex", track.colorHex);
     setObjectProperty(value, "theme_track_colour", track.followThemeTrackColour);
@@ -562,6 +563,10 @@ juce::var serialiseProjectState(const ProjectState& project)
     setObjectProperty(value, "right_locator_sec", project.rightLocatorSec);
     setObjectProperty(value, "playhead_sec", project.playheadSec);
     setObjectProperty(value, "master_volume", project.masterVolume);
+    setObjectProperty(value, "performance_map", project.timing.save());
+    setObjectProperty(value, "duck_db", project.duckDb);
+    setObjectProperty(value, "duck_release_ms", project.duckReleaseMs);
+    setObjectProperty(value, "compressor_db", project.compressorDb);
     setObjectProperty(value, "master_fx_chain", makeStringArrayVar(project.masterFxChain));
     setObjectProperty(value, "master_fx_bypassed", project.masterFxBypassed);
     setObjectProperty(value, "master_fx_slot_bypassed",
@@ -894,21 +899,25 @@ void sanitiseTempoMarkers(std::vector<TempoMarker>& tempoMarkers, int fallbackBp
 
 double tickToSeconds(const ProjectState& project, int tick)
 {
+    if (project.timing.active()) return project.timing.seconds(juce::jmax(0,tick),project.bpm);
     return tickToSecondsForTempoMarkers(effectiveTempoMarkers(project), juce::jmax(0, tick));
 }
 
 int secondsToTick(const ProjectState& project, double seconds)
 {
+    if (project.timing.active()) return (int)project.timing.ticks(juce::jmax(0.,seconds),project.bpm);
     return static_cast<int>(secondsToTickDoubleForTempoMarkers(effectiveTempoMarkers(project), juce::jmax(0.0, seconds)));
 }
 
 int64_t tickToFrame(const ProjectState& project, int tick, double sampleRate)
 {
+    if (project.timing.active()) return (int64_t) std::llround(tickToSeconds(project,tick)*sampleRate);
     return tickToFrameForTempoMarkers(effectiveTempoMarkers(project), juce::jmax(0, tick), sampleRate);
 }
 
 double frameToTickDouble(const ProjectState& project, int64_t frame, double sampleRate)
 {
+    if (project.timing.active() && sampleRate>0) return project.timing.ticks(juce::jmax(0.,frame/sampleRate),project.bpm);
     return frameToTickDoubleForTempoMarkers(effectiveTempoMarkers(project), juce::jmax<int64_t>(0, frame), sampleRate);
 }
 
@@ -2034,6 +2043,8 @@ void ProjectState::recalculateTimeFields()
     timeSigDenominator = normaliseTimeSignatureDenominator(timeSigDenominator);
     defaultPatternTicks = normaliseSequenceTickLength(defaultPatternTicks, ticksPerBar(*this));
     quantizeDiv = clampValue(quantizeDiv, 1, 64);
+    timing.step = quantizeTriplet ? 0 : juce::roundToInt(4.0 * kTicksPerBeat / quantizeDiv);
+    timing.prepare();
     keyQuantizeRoot = juce::negativeAwareModulo(keyQuantizeRoot, 12);
     keyQuantizeScale = normaliseKeyQuantizeScale(keyQuantizeScale);
     pianoRollVisiblePitchMin = clampValue(pianoRollVisiblePitchMin, kEditableMidiPitchMin, kEditableMidiPitchMax);
@@ -2111,14 +2122,14 @@ void ProjectState::recalculateTimeFields()
         }
 
         section.startSec = tickToSeconds(*this, section.startTick);
-        section.durationSec = tickToSeconds(*this, juce::jmax(kMinSequenceSnapTicks, section.lengthTicks));
+        section.durationSec = tickToSeconds(*this, section.startTick + juce::jmax(kMinSequenceSnapTicks, section.lengthTicks)) - section.startSec;
     }
 
     removeUnusedPatterns(*this);
     synchronisePatternClipsToTrackNotes(*this);
-    leftLocatorSec = tickToSeconds(leftLocatorTick, bpm);
-    rightLocatorSec = tickToSeconds(rightLocatorTick, bpm);
-    playheadSec = tickToSeconds(playheadTick, bpm);
+    leftLocatorSec = tickToSeconds(*this,leftLocatorTick);
+    rightLocatorSec = tickToSeconds(*this,rightLocatorTick);
+    playheadSec = tickToSeconds(*this,playheadTick);
 }
 
 int ProjectState::getTotalNoteCount() const
@@ -2252,6 +2263,7 @@ juce::Result loadProjectFile(const juce::File& file, ProjectFileData& outProject
             track.renderedAudioPath = getStringProperty(trackVar, "rendered_audio_path");
             track.mute = getBoolProperty(trackVar, "mute", false);
             track.solo = getBoolProperty(trackVar, "solo", false);
+            track.mixKey = getBoolProperty(trackVar, "mix_key", false);
             track.liveArmed = getBoolProperty(trackVar, "live_armed", false);
             track.colorHex = getStringProperty(trackVar, "color_hex");
             track.followThemeTrackColour = getBoolProperty(trackVar,
@@ -2291,6 +2303,10 @@ juce::Result loadProjectFile(const juce::File& file, ProjectFileData& outProject
     loaded.project.vstiFolderPaths = readStringArray(getObjectProperty(projectRoot, "vsti_folder_paths"));
     loaded.project.samplePaths = readStringArray(getObjectProperty(projectRoot, "sample_paths"));
     loaded.project.masterVolume = getDoubleProperty(projectRoot, "master_volume", 1.0, 0.0, 2.0);
+    loaded.project.timing = PerformanceMap::read(projectRoot["performance_map"]);
+    loaded.project.duckDb = getDoubleProperty(projectRoot, "duck_db", 0, 0, 12);
+    loaded.project.duckReleaseMs = getDoubleProperty(projectRoot, "duck_release_ms", 120, 30, 400);
+    loaded.project.compressorDb = getDoubleProperty(projectRoot, "compressor_db", 0, -42, 0);
     loaded.project.masterFxChain = readStringArray(getObjectProperty(projectRoot, "master_fx_chain"));
     loaded.project.masterFxBypassed = getBoolProperty(projectRoot, "master_fx_bypassed", false);
     loaded.project.masterFxSlotBypassed = normaliseBoolVector(readBoolVector(getObjectProperty(projectRoot, "master_fx_slot_bypassed")),
@@ -2531,6 +2547,10 @@ juce::Result saveProjectFile(const juce::File& file, const ProjectFileData& proj
     setObjectProperty(projectVar, "right_locator_sec", normalisedProject.rightLocatorSec);
     setObjectProperty(projectVar, "playhead_sec", normalisedProject.playheadSec);
     setObjectProperty(projectVar, "master_volume", normalisedProject.masterVolume);
+    setObjectProperty(projectVar, "performance_map", normalisedProject.timing.save());
+    setObjectProperty(projectVar, "duck_db", normalisedProject.duckDb);
+    setObjectProperty(projectVar, "duck_release_ms", normalisedProject.duckReleaseMs);
+    setObjectProperty(projectVar, "compressor_db", normalisedProject.compressorDb);
     setObjectProperty(projectVar, "master_fx_chain", makeStringArrayVar(normalisedProject.masterFxChain));
     setObjectProperty(projectVar, "master_fx_bypassed", normalisedProject.masterFxBypassed);
     setObjectProperty(projectVar, "master_fx_slot_bypassed",

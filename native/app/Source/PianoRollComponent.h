@@ -70,6 +70,7 @@ public:
     bool deleteSelected();
     bool pasteClipboard();
     bool quantizeSelected();
+    bool removeDuplicateNotes();
     bool duplicateSelectedByGrid();
     bool selectAllNotes();
 

@@ -148,6 +148,7 @@ extern "C"
                                                   char* errorBuffer,
                                                   int errorBufferBytes);
 
+    void aims_vst_host_timing(void*, const PerformanceMap*);
     int aims_vst_host_set_audio_engine_transport(void* handle,
                                                  double bpm,
                                                  int ticksPerBeat,
@@ -574,6 +575,16 @@ juce::var buildAudioEngineStatePayload(const aims::ProjectState& project, double
     payload->setProperty("tracks", juce::var(tracks));
     payload->setProperty("shared_fx_buses", juce::var(sharedFxBuses));
     payload->setProperty("master_volume", juce::jlimit(0.0, 2.0, project.masterVolume));
+    auto* dynamics = new juce::DynamicObject();
+    int key = -1;
+    for (int i = 0; i < static_cast<int>(project.tracks.size()); ++i)
+        if (project.tracks[static_cast<size_t>(i)].mixKey) { key = i; break; }
+    dynamics->setProperty("timing", project.timing.save());
+    dynamics->setProperty("key", key);
+    dynamics->setProperty("depth", project.duckDb);
+    dynamics->setProperty("release", project.duckReleaseMs);
+    dynamics->setProperty("threshold", project.compressorDb);
+    payload->setProperty("mix_dynamics", juce::var(dynamics));
     payload->setProperty("master_fx_chain", juce::var(buildFxChainPayload(project,
                                                                           project.masterFxChain,
                                                                           project.masterFxSlotBypassed)));
@@ -736,6 +747,11 @@ juce::Result NativeVstHostSession::setAudioEngineState(const ProjectState& proje
 
     const auto error = juce::String::fromUTF8(errorBuffer.get()).trim();
     return juce::Result::fail(error.isNotEmpty() ? error : "Native audio engine state update failed.");
+}
+
+void NativeVstHostSession::setTiming(const PerformanceMap& timing)
+{
+    if (handle) aims_vst_host_timing(handle, &timing);
 }
 
 juce::Result NativeVstHostSession::updateAudioEngineTransport(const ProjectState& project)

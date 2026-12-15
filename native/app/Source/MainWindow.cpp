@@ -20,7 +20,7 @@ namespace
 juce::PropertiesFile::Options nativeWindowSettingsOptions()
 {
     juce::PropertiesFile::Options options;
-    options.applicationName = "Mutagen";
+    options.applicationName = juce::JUCEApplicationBase::getCommandLineParameterArray().contains("--mix-session") ? "Mutagen Mix" : "Mutagen";
     options.filenameSuffix = "settings";
     options.osxLibrarySubFolder = "Application Support";
     return options;
@@ -42,7 +42,7 @@ juce::File nativeSessionStateFile()
 {
     return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
         .getChildFile("Mutagen")
-        .getChildFile("last-session.aims");
+        .getChildFile(juce::JUCEApplicationBase::getCommandLineParameterArray().contains("--mix-session") ? "mix-session.aims" : "last-session.aims");
 }
 
 juce::File nativeTemplatesDirectory()
@@ -3511,7 +3511,12 @@ public:
         homeButton.onClick = [this] { if (jumpToStart != nullptr) jumpToStart(); };
 
         configureButton(playProjectButton, "Play Project");
-        playProjectButton.onClick = [this] { if (playProject != nullptr) playProject(); };
+        stopButton.setTriggeredOnMouseDown(true);
+        swingTitle.setText("Swing",juce::dontSendNotification);
+        addAndMakeVisible(swingTitle);
+        addChildComponent(floatingSwing);
+        playProjectButton.setTriggeredOnMouseDown(true);
+    playProjectButton.onClick = [this] { if (playProject != nullptr) playProject(); };
 
         configureButton(playTrackButton, "Play Track");
         playTrackButton.onClick = [this] { if (playTrack != nullptr) playTrack(); };
@@ -3617,6 +3622,7 @@ public:
             displayedProject.timeSigNumerator = project.timeSigNumerator;
             displayedProject.timeSigDenominator = project.timeSigDenominator;
             displayedProject.bpm = project.bpm;
+            displayedProject.timing = project.timing;
             displayedProject.loopEnabled = project.loopEnabled;
             displayedProject.metronomeEnabled = project.metronomeEnabled;
             displayedSequenceLengthTicks = juce::jmax(ticksPerBar(project),
@@ -3625,6 +3631,7 @@ public:
 
         const auto& transportDisplayProject = activeMarkerDrag == MarkerDragTarget::none ? project : displayedProject;
         syncing = true;
+        if(!floatingSwing.isMouseButtonDown()) floatingSwing.setValue(project.timing.amount,juce::dontSendNotification);
         tempoSlider.setValue(transportDisplayProject.bpm, juce::dontSendNotification);
         loopToggle.setToggleState(transportDisplayProject.loopEnabled, juce::dontSendNotification);
         metronomeToggle.setToggleState(transportDisplayProject.metronomeEnabled, juce::dontSendNotification);
@@ -3638,7 +3645,7 @@ public:
         stopButton.setEnabled(rackPlaying || projectPlaying);
         recordToggle.setEnabled(hasTrackSelection || !project.tracks.empty());
 
-        const auto playheadSec = tickToSeconds(transportDisplayProject.playheadTick, transportDisplayProject.bpm);
+        const auto playheadSec = tickToSeconds(transportDisplayProject,transportDisplayProject.playheadTick);
         playheadLabel.setText("Playhead: tick "
                                   + juce::String(transportDisplayProject.playheadTick)
                                   + "  |  "
@@ -3712,6 +3719,14 @@ public:
         setLeftButton.setBounds(controls.removeFromRight(compact ? 44 : 58));
         metronomeToggle.setBounds(controls.removeFromRight(compact ? 96 : 110));
         loopToggle.setBounds(controls.removeFromRight(compact ? 60 : 72));
+        const bool fits = floatingSwing.onValueChange != nullptr && controls.getWidth() >= 210;
+        floatingSwing.setVisible(fits);
+        swingTitle.setVisible(fits);
+        if(fits)
+        {
+            floatingSwing.setBounds(controls.removeFromRight(juce::jlimit(106,162,controls.getWidth()/2-25)));
+            swingTitle.setBounds(controls.removeFromRight(44));
+        }
         tempoSlider.setBounds(controls.reduced(3, 0));
 
         area.removeFromTop(8);
@@ -3972,6 +3987,10 @@ private:
     juce::TextButton recordToggle;
     juce::TextButton playTrackButton;
     juce::TextButton stopButton;
+public:
+    juce::Label swingTitle;
+    juce::Slider floatingSwing;
+private:
     juce::Label tempoLabel;
     juce::Slider tempoSlider;
     juce::ToggleButton loopToggle;
@@ -9772,7 +9791,7 @@ TrackEngineDiff analyseTrackEngineDiff(const ProjectState& previousProject,
     const auto currentRackPath = resolveRackPluginPath(currentProject, currentTrack);
     diff.instrumentActivationChanged = (!previousRackPath.isEmpty() || !currentRackPath.isEmpty())
         && (previousTrack.notes.empty() != currentTrack.notes.empty());
-    diff.requiresFullEngineState = diff.rackBindingChanged
+    diff.requiresFullEngineState = diff.rackBindingChanged || previousTrack.mixKey != currentTrack.mixKey
         || !previousTrack.routingTarget.equalsIgnoreCase(currentTrack.routingTarget)
         || diff.fxStateChanged
         || diff.automationContentChanged
@@ -10920,6 +10939,7 @@ StudioShellComponent::StudioShellComponent()
     aiSettingsButton.onClick = [this] { showAiSettingsDialog(); };
     aiComposeButton.onClick = [this] { composeWithAi(); };
     aceStepGenerateButton.onClick = [this] { generateAudioWithAceStep(); };
+    playProjectButton.setTriggeredOnMouseDown(true);
     playProjectButton.onClick = [this]
     {
         if (rackPreviewRunning || projectPreviewRunning)
@@ -10951,9 +10971,23 @@ StudioShellComponent::StudioShellComponent()
 
     tempoSlider.setRange(20.0, 300.0, 1.0);
     tempoSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 62, 20);
+    swingSlider.setValue(documentState.project.timing.amount,juce::dontSendNotification);
     tempoSlider.setValue(documentState.project.bpm, juce::dontSendNotification);
     tempoSlider.onValueChange = [this] { handleTempoChanged(); };
     tempoSlider.setLookAndFeel(compactHeaderLookAndFeel.get());
+    swingLabel.setText("Swing",juce::dontSendNotification);
+    swingLabel.setFont(ui::font());
+    swingSlider.setLookAndFeel(compactHeaderLookAndFeel.get());
+    addAndMakeVisible(swingLabel);
+    bindSwing(swingSlider);
+    addAndMakeVisible(swingSlider);
+    addAndMakeVisible(timingButton);
+    timingButton.setClickingTogglesState(true);
+    timingButton.setTooltip("Show tempo and swing automation tracks between the locators");
+    timingButton.onClick=[this]{timingTracks.setVisible(timingButton.getToggleState());resized();};
+    addChildComponent(timingTracks);
+    timingTracks.read=[this]() -> const ProjectState& {return documentState.project;};
+    timingTracks.edit=[this](const auto& from,const auto& to,bool commit){editTiming(from,to,commit);};
     addAndMakeVisible(tempoSlider);
 
     timeSignatureLabel.setText("Time Sig", juce::dontSendNotification);
@@ -11211,6 +11245,7 @@ StudioShellComponent::~StudioShellComponent()
     fitShortcut.setLookAndFeel(nullptr);
     detailsToggle.setLookAndFeel(nullptr);
     midiInsertToggle.setLookAndFeel(nullptr);
+    swingSlider.setLookAndFeel(nullptr);
     tempoSlider.setLookAndFeel(nullptr);
     timeSignatureNumeratorBox.setLookAndFeel(nullptr);
     timeSignatureDenominatorBox.setLookAndFeel(nullptr);
@@ -11578,6 +11613,7 @@ void StudioShellComponent::applyTheme()
     pianoRollLabel.setColour(juce::Label::textColourId, theme.primaryText);
     arrangementLabel.setColour(juce::Label::textColourId, theme.primaryText);
     tempoLabel.setColour(juce::Label::textColourId, theme.primaryText);
+    swingLabel.setColour(juce::Label::textColourId, theme.primaryText);
     patternBarsLabel.setColour(juce::Label::textColourId, theme.primaryText);
     keyQuantizeLabel.setColour(juce::Label::textColourId, theme.primaryText);
     arrangementSnapLabel.setColour(juce::Label::textColourId, theme.primaryText);
@@ -11721,7 +11757,7 @@ void StudioShellComponent::paint(juce::Graphics& g)
 void StudioShellComponent::resized()
 {
     auto bounds = getLocalBounds();
-    const bool compactBar = bounds.getWidth() < 1360;
+    const bool compactBar = bounds.getWidth() < 1580;
     auto headerArea = bounds.removeFromTop(compactBar ? 116 : 88);
     headerLogo.setBounds(8, 5, 50, 50);
 
@@ -11769,6 +11805,10 @@ void StudioShellComponent::resized()
     tempoLabel.setBounds(toolbar2.removeFromLeft(44));
     tempoSlider.setBounds(toolbar2.removeFromLeft(118));
     toolbar2.removeFromLeft(4);
+    swingLabel.setBounds(toolbar2.removeFromLeft(48));
+    swingSlider.setBounds(toolbar2.removeFromLeft(119));
+    timingButton.setBounds(toolbar2.removeFromLeft(66).reduced(2,0));
+    toolbar2.removeFromLeft(4);
     timeSignatureLabel.setBounds(toolbar2.removeFromLeft(53));
     timeSignatureNumeratorBox.setBounds(toolbar2.removeFromLeft(56));
     timeSignatureSlashLabel.setBounds(toolbar2.removeFromLeft(10));
@@ -11805,6 +11845,7 @@ void StudioShellComponent::resized()
     undoButton.setBounds({});
     redoButton.setBounds({});
 
+    if (timingTracks.isVisible()) timingTracks.setBounds(bounds.removeFromTop(164).reduced(12,2));
     auto area = bounds.reduced(12, 0);
     area.removeFromTop(2);
     pianoRollZoomLabel.setBounds({});
@@ -12293,8 +12334,9 @@ void StudioShellComponent::timerCallback()
     auto& playback = documentState.project;
     const auto oldTick = playback.playheadTick;
     playback.playheadTick = juce::jlimit(playback.leftLocatorTick, playback.rightLocatorTick,
-                                        secondsToTick((double) positionFrame / sampleRate, playback.bpm));
-    playback.playheadSec = tickToSeconds(playback.playheadTick, playback.bpm);
+                                        frameToTick(playback, positionFrame, sampleRate));
+    playback.playheadSec = (double)positionFrame / sampleRate;
+    if (timingTracks.isVisible() && shouldRefreshTrackMetersThisTick) timingTracks.repaint();
     if (headerTimecodeDisplay != nullptr)
     {
         headerTimecodeDisplay->setValues(documentState.project.playheadSec,
@@ -12372,12 +12414,15 @@ juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
     undoManager.clearUndoHistory();
     refreshUi();
     trackTable.selectRow(0);
-    scheduleSelectedTrackRackPreviewWarmup(0);
+    // Finish loading instruments before the project is advertised as ready.
+    // A queued warm-up may otherwise run on the first transport gesture.
+    const auto prepared = ensureNativeAudioEnginePrepared(false);
     if (!fitActive && getWidth() > 0
         && (file.getParentDirectory().getFileName().equalsIgnoreCase("Demos")
             || juce::JUCEApplicationBase::getCommandLineParameterArray().contains("--fit-song")))
         toggleFitSong();
-    statusLabel.setText("Loaded project: " + file.getFileName(), juce::dontSendNotification);
+    statusLabel.setText(prepared.wasOk() ? "Loaded project: " + file.getFileName()
+                                        : "Audio preparation failed: " + prepared.getErrorMessage(), juce::dontSendNotification);
     appendActivityLog("Project", "Loaded project\n" + file.getFullPathName());
     return juce::Result::ok();
 }
@@ -12387,6 +12432,7 @@ void StudioShellComponent::refreshUi()
     normaliseProject(documentState.project);
     trackMeterLevels.assign(documentState.project.tracks.size(), 0.0f);
 
+    swingSlider.setValue(documentState.project.timing.amount,juce::dontSendNotification);
     tempoSlider.setValue(documentState.project.bpm, juce::dontSendNotification);
     timeSignatureNumeratorBox.setSelectedId(documentState.project.timeSigNumerator, juce::dontSendNotification);
     timeSignatureDenominatorBox.setSelectedId(documentState.project.timeSigDenominator, juce::dontSendNotification);
@@ -13507,6 +13553,7 @@ void StudioShellComponent::setupFloatingWindows()
                                                           [this] (bool enabled) { setTransportMetronomeEnabled(enabled); },
                                                           [this] (bool enabled) { setTransportRecordEnabled(enabled); });
     transportPanel = newTransportPanel;
+    bindSwing(transportPanel->floatingSwing);
     transportWindow->setContentOwned(newTransportPanel, true);
     transportWindow->setResizeLimits(880, 164, 4096, 500);
     transportWindow->setBounds(displayArea.getX() + juce::jmax(24, (displayArea.getWidth() - 980) / 2),
@@ -14318,9 +14365,9 @@ void StudioShellComponent::applyMarkers(int left, int right, int cursor)
     state.leftLocatorTick = left;
     state.rightLocatorTick = right;
     state.playheadTick = juce::jlimit(left, right, cursor);
-    state.leftLocatorSec = tickToSeconds(left, state.bpm);
-    state.rightLocatorSec = tickToSeconds(right, state.bpm);
-    state.playheadSec = tickToSeconds(state.playheadTick, state.bpm);
+    state.leftLocatorSec = tickToSeconds(state,left);
+    state.rightLocatorSec = tickToSeconds(state,right);
+    state.playheadSec = tickToSeconds(state,state.playheadTick);
     if (audioEngineStateValid && nativeVstHost.isReady())
     {
         auto result = boundsChanged ? nativeVstHost.updateAudioEngineTransport(state) : juce::Result::ok();
@@ -14376,6 +14423,75 @@ void StudioShellComponent::setTransportRightLocatorTick(int tick)
 {
     const int left = documentState.project.leftLocatorTick;
     editLoop(left, juce::jmax(left + 1,tick), "Move Right Locator");
+}
+
+void StudioShellComponent::bindSwing(juce::Slider& control)
+{
+    control.setSliderStyle(juce::Slider::LinearHorizontal);
+    control.setRange(0.,100.,.5);
+    control.setTextBoxStyle(juce::Slider::TextBoxRight,false,55,20);
+    control.setTextValueSuffix("%");
+    control.setDoubleClickReturnValue(true,0);
+    control.setTooltip("0% straight to 100% triplet feel. Uses the piano roll grid. With automation this trims the whole lane.");
+    control.onDragStart=[this]{timingBefore=documentState.project.timing;draggingSwing=true;};
+    control.onValueChange=[this,&control]
+    {
+        auto before=documentState.project.timing, next=before;
+        next.amount=control.getValue();
+        editTiming(before,next,!draggingSwing);
+    };
+    control.onDragEnd=[this]
+    {
+        draggingSwing=false;
+        auto next=documentState.project.timing;
+        editTiming(timingBefore,next,true);
+    };
+}
+
+void StudioShellComponent::applyTiming(const PerformanceMap& map)
+{
+    auto& p=documentState.project;
+    p.timing=map;
+    p.leftLocatorSec=tickToSeconds(p,p.leftLocatorTick);
+    p.rightLocatorSec=tickToSeconds(p,p.rightLocatorTick);
+    p.playheadSec=tickToSeconds(p,p.playheadTick);
+    nativeVstHost.setTiming(p.timing);
+    swingSlider.setValue(map.amount,juce::dontSendNotification);
+    if(transportPanel)transportPanel->floatingSwing.setValue(map.amount,juce::dontSendNotification);
+    timingTracks.repaint();
+    if(headerTimecodeDisplay)
+        headerTimecodeDisplay->setValues(p.playheadSec,tickToSeconds(p,projectSequenceLengthTicks(p)),p.leftLocatorSec,p.rightLocatorSec);
+    if(pianoRoll)pianoRoll->repaint();
+    if(panelsWindowContent)panelsWindowContent->notesView().repaint();
+    if(floatingPianoRollWorkspace)floatingPianoRollWorkspace->refreshPlaybackState();
+}
+
+void StudioShellComponent::editTiming(const PerformanceMap& from,const PerformanceMap& to,bool commit)
+{
+    if(!commit){applyTiming(to);return;}
+    if(from==to)return;
+    struct Change final:juce::UndoableAction
+    {
+        StudioShellComponent& owner;
+        PerformanceMap before,after;
+        Change(StudioShellComponent& o,const PerformanceMap& a,const PerformanceMap& b):owner(o),before(a),after(b){}
+        bool perform() override{owner.applyTiming(after);return true;}
+        bool undo() override{owner.applyTiming(before);return true;}
+    };
+    markDirty();
+    undoManager.beginNewTransaction("Edit swing and tempo");
+    undoManager.perform(new Change(*this,from,to),"Edit swing and tempo");
+    undoButton.setEnabled(true);
+    redoButton.setEnabled(false);
+}
+
+void StudioShellComponent::transportFeedback()
+{
+    refreshPlaybackToggleButton();
+    if(transportPanel && transportPanel->isShowing())
+        transportPanel->refreshFromState(documentState.project,getSelectedTrack()!=nullptr,rackPreviewRunning,
+            projectPreviewRunning,transportRecordEnabled,statusLabel.getText(),transportCpuUsagePercent,
+            transportMasterPeakLeft,transportMasterPeakRight);
 }
 
 void StudioShellComponent::setTransportTempo(int bpm)
@@ -19297,7 +19413,7 @@ void StudioShellComponent::clearSelectedTrackRenderedAudioPath()
 
 void StudioShellComponent::scheduleSelectedTrackRackPreviewWarmup(int delayMs)
 {
-    if (rackPreviewWarmupPending || projectPreviewRunning || rackPreviewRunning)
+    if ((audioEngineStateValid && !audioEngineStateDirty) || rackPreviewWarmupPending || projectPreviewRunning || rackPreviewRunning)
         return;
 
     const auto selected = getSelectedTrackIndex();
@@ -19793,10 +19909,8 @@ void StudioShellComponent::playFullProjectThroughNativeEngine()
     playbackUiTickCounter = 0;
     pendingLiveRackParameterEngineSyncTrack = -1;
     refreshPollingTimerState();
-    refreshPlaybackToggleButton();
-    updateEditorState();
+    transportFeedback();
     statusLabel.setText("Playing native project preview from tick " + juce::String(documentState.project.playheadTick) + ".", juce::dontSendNotification);
-    appendActivityLog("Playback", "Started project playback\nTick: " + juce::String(documentState.project.playheadTick));
 }
 
 void StudioShellComponent::stopRackPreview()
@@ -19835,10 +19949,8 @@ void StudioShellComponent::stopRackPreview()
     if (mixerComponent != nullptr)
         mixerComponent->refreshMeters();
     repaintTrackVolumeMeters();
-    refreshPlaybackToggleButton();
-    updateEditorState();
+    transportFeedback();
     statusLabel.setText("Stopped native preview playback.", juce::dontSendNotification);
-    appendActivityLog("Playback", "Stopped playback.");
 }
 
 void StudioShellComponent::undo()
@@ -20427,6 +20539,12 @@ void StudioShellComponent::setProjectStateInternal(const ProjectState& updatedPr
     documentState.project = updatedProject;
     normaliseProject(documentState.project);
     audioEngineStateDirty = true;
+    if(previousProject.timing != documentState.project.timing)
+    {
+        nativeVstHost.setTiming(documentState.project.timing);
+        swingSlider.setValue(documentState.project.timing.amount,juce::dontSendNotification);
+        timingTracks.repaint();
+    }
 
     const bool projectHeaderStateChanged = previousProject.bpm != documentState.project.bpm
         || previousProject.timeSigNumerator != documentState.project.timeSigNumerator
@@ -20448,7 +20566,10 @@ void StudioShellComponent::setProjectStateInternal(const ProjectState& updatedPr
     const bool projectTransportPositionChanged = previousProject.playheadTick != documentState.project.playheadTick
         || previousProject.leftLocatorTick != documentState.project.leftLocatorTick
         || previousProject.rightLocatorTick != documentState.project.rightLocatorTick;
-    const bool projectMasterStateChanged = std::abs(previousProject.masterVolume - documentState.project.masterVolume) > 1.0e-6
+    const bool projectMasterStateChanged = previousProject.duckDb != documentState.project.duckDb
+        || previousProject.duckReleaseMs != documentState.project.duckReleaseMs
+        || previousProject.compressorDb != documentState.project.compressorDb
+        || std::abs(previousProject.masterVolume - documentState.project.masterVolume) > 1.0e-6
         || previousProject.masterFxBypassed != documentState.project.masterFxBypassed
         || !sameStringArray(previousProject.masterFxChain, documentState.project.masterFxChain)
         || !sameBoolVector(previousProject.masterFxSlotBypassed, documentState.project.masterFxSlotBypassed);
