@@ -1,4 +1,4 @@
-/* globals instruments, recordings */
+/* globals instruments, recordings, studioInserts */
 (() => {
   'use strict';
 
@@ -26,6 +26,8 @@
     link.classList.toggle('secondary', !match);
   }
 
+  let context;
+  let comparisonOutput;
   let selected;
   let source;
   let requested = 0;
@@ -98,6 +100,7 @@
   }
 
   async function play(item) {
+    stopComparison();
     if (item === patch) continuous = false;
     notice.hidden = true;
     const request = ++requested;
@@ -170,6 +173,9 @@
     if (Math.abs(player.volume - value / 100) > .01) volume.hidden = true;
     if (value === 0) player.muted = true;
     const silent = player.muted || !value;
+    if (comparisonOutput) {
+      comparisonOutput.gain.setTargetAtTime(silent ? 0 : value / 100, context.currentTime, .004);
+    }
     volume.style.setProperty('--fill', (silent ? 0 : value) + '%');
     for (const mute of mutes) {
       mute.title = (silent ? 'Unmute ' : 'Mute ') + (mute.closest('.volume') ? 'audio' : 'previews');
@@ -379,7 +385,130 @@
     else play(patch);
   });
 
+  // Decode each level-matched pair only on request. Both channels share one
+  // clock, so switching between them never seeks or restarts the phrase.
+  const effect = $('#effect');
+  const compare = $('#compare');
+  const sides = all('#effects .sides button');
+  const panel = $('#effects .shot');
+  let auditionPair;
+  let wet = true;
+
+  function selectSide(processed) {
+    wet = processed;
+    sides.forEach((button, i) => {
+      const active = Boolean(i) === wet;
+      button.setAttribute('aria-pressed', String(active));
+      const gain = auditionPair?.nodes[i]?.mix.gain;
+      if (gain) gain.setTargetAtTime(Number(active), context.currentTime, .004);
+    });
+  }
+
+  function stopComparison() {
+    if (!auditionPair) return;
+    const {nodes, request, frame} = auditionPair;
+    auditionPair = null;
+    request.abort();
+    cancelAnimationFrame(frame);
+    nodes.forEach(({sound, mix}) => {
+      sound.onended = null;
+      sound.stop();
+      sound.disconnect();
+      mix.disconnect();
+    });
+    compare.removeAttribute('aria-busy');
+    compare.style.removeProperty('--played');
+    icon(compare, 'play');
+    $('span', compare).textContent = 'Play';
+  }
+
+  async function playComparison() {
+    stopComparison();
+    continuous = false;
+    stop();
+    notice.hidden = true;
+    const pair = {request: new AbortController(), nodes: []};
+    auditionPair = pair;
+    compare.setAttribute('aria-busy', 'true');
+    $('span', compare).textContent = 'Cancel';
+    icon(compare, 'stop');
+    try {
+      if (!context) {
+        context = new (window.AudioContext || window.webkitAudioContext)();
+        comparisonOutput = context.createGain();
+        comparisonOutput.connect(context.destination);
+        updateVolume();
+      }
+      const prefix = 'audio/inserts/' + effect.value + '-';
+      const [dry, processed] = await Promise.all([
+        ...['dry', 'wet'].map(async name => {
+          const response = await fetch(prefix + name + '.mp3', {signal: pair.request.signal});
+          if (!response.ok) throw new Error('Missing effect sample');
+          return context.decodeAudioData(await response.arrayBuffer());
+        }),
+        context.resume()
+      ]);
+      if (pair !== auditionPair) return;
+      const length = Math.min(dry.duration, processed.duration);
+      const at = context.currentTime + .035;
+      pair.nodes = [dry, processed].map((buffer, i) => {
+        const sound = context.createBufferSource();
+        sound.buffer = buffer;
+        const mix = context.createGain();
+        mix.gain.value = Number(Boolean(i) === wet);
+        sound.connect(mix);
+        mix.connect(comparisonOutput);
+        sound.start(at, 0, length);
+        return {sound, mix};
+      });
+      pair.nodes[0].sound.onended = () => {
+        if (pair === auditionPair) stopComparison();
+      };
+      compare.removeAttribute('aria-busy');
+      $('span', compare).textContent = 'Stop';
+      function progress() {
+        if (pair !== auditionPair) return;
+        const fraction = Math.min(1, Math.max(0, (context.currentTime - at) / length));
+        compare.style.setProperty('--played', (fraction * 100) + '%');
+        pair.frame = requestAnimationFrame(progress);
+      }
+      progress();
+    } catch {
+      if (pair === auditionPair) {
+        stopComparison();
+        warn();
+      }
+    }
+  }
+
+  function showEffect() {
+    const entry = studioInserts[effect.selectedIndex];
+    const label = entry.name + ' on ' + entry.song;
+    $('#effect-title').textContent = entry.song + ' · ' + entry.part;
+    $('#effect-hint').textContent = entry.hint;
+    panel.href = 'assets/screenshots/effects/' + entry.slug + '.webp';
+    panel.setAttribute('aria-label', 'Enlarge ' + label);
+    $('img', panel).src = panel.href;
+    $('img', panel).alt = label + ' — insert settings';
+  }
+  studioInserts.forEach(item => effect.add(new Option(item.name, item.slug)));
+  effect.value = studioInserts.find(item => item.slug === query.get('fx'))?.slug || 'delay';
+  showEffect();
+  effect.addEventListener('change', () => {
+    showEffect();
+    const url = new URL(location.href);
+    url.searchParams.set('fx', effect.value);
+    url.hash = 'effects';
+    history.replaceState(null, '', url);
+    if (auditionPair) playComparison();
+  });
+  sides.forEach((button, i) => button.addEventListener('click', () => selectSide(Boolean(i))));
+  compare.addEventListener('click', () => auditionPair ? stopComparison() : playComparison());
+  window.addEventListener('pagehide', stopComparison);
+
+
   $('#studio-040').addEventListener('featurechange', () => {
+    if ($('#effects').hidden) stopComparison();
     if ($('#instruments').hidden && source === patch) stop();
   });
 
