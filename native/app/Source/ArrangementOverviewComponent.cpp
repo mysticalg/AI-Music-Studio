@@ -21,7 +21,7 @@ const juce::Colour kPlayhead = juce::Colour::fromRGB(255, 102, 102);
 const juce::Colour kLeftLocator = juce::Colour::fromRGB(120, 212, 255);
 const juce::Colour kRightLocator = juce::Colour::fromRGB(255, 209, 102);
 const char* kClipboardType = "aims.native.pattern_clip";
-constexpr float kTransportHandleWidth = 16.0f;
+
 
 int minimumArrangementVisibleBars(const ProjectState& state, int fallbackBars)
 {
@@ -35,7 +35,7 @@ int minimumArrangementVisibleBars(const ProjectState& state, int fallbackBars)
     const auto minimumVisibleBars = (minimumVisibleTick + projectBarTicks - 1) / projectBarTicks;
     return juce::jmax(fallbackBars, minimumVisibleBars);
 }
-constexpr float kTransportHandleHeight = 10.0f;
+
 
 bool isSupportedAudioSampleFile(const juce::String& path)
 {
@@ -695,6 +695,16 @@ ArrangementOverviewComponent::ArrangementOverviewComponent(ProjectGetter project
     updateContentSize();
 }
 
+void ArrangementOverviewComponent::repaintPlayhead(int previousTick)
+{
+    if (previewActive) return;
+    const int next = project().playheadTick;
+    const int previous = lastPaintedTick >= 0 ? lastPaintedTick : previousTick;
+    lastPaintedTick = next;
+    for (const int tick : { previous, previousTick, next })
+        repaint(juce::roundToInt(tickToX(tick)) - 12, 0, 25, getHeight());
+}
+
 void ArrangementOverviewComponent::refreshFromModel()
 {
     selectedSectionIndices.erase(std::remove_if(selectedSectionIndices.begin(),
@@ -737,7 +747,7 @@ float ArrangementOverviewComponent::getHorizontalZoom() const noexcept
 
 void ArrangementOverviewComponent::setLaneHeight(float laneHeightIn)
 {
-    const auto clamped = juce::jlimit(22.0f, 80.0f, laneHeightIn);
+    const auto clamped = (float)juce::roundToInt(juce::jlimit(22.0f, 80.0f, laneHeightIn));
     if (std::abs(laneHeightPixels - clamped) < 0.01f)
         return;
 
@@ -833,7 +843,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
         const auto label = track.name.isNotEmpty() ? track.name : "Track " + juce::String(trackIndex + 1);
         g.setColour(juce::Colour::fromRGB(182, 190, 201));
         g.setFont(ui::font());
-        g.drawText(label,
+        if (!hasTrackList) g.drawText(label,
                    6,
                    juce::roundToInt(currentY),
                    juce::roundToInt(headerWidth) - 8,
@@ -871,7 +881,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
 
             g.setColour(juce::Colour::fromRGB(154, 163, 179));
             g.setFont(ui::tinyFont());
-            g.drawText(laneLabel,
+            if (!hasTrackList) g.drawText(laneLabel,
                        14,
                        juce::roundToInt(currentY),
                        juce::roundToInt(headerWidth) - 18,
@@ -889,13 +899,22 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
     }
 
     const auto totalBars = displayedBarCount();
-    for (int bar = 0; bar <= totalBars; ++bar)
+    const auto visible = g.getClipBounds().toFloat().expanded(36.0f, 1.0f);
+    int rulerStep = 1;
+    while (rulerStep * pixelsPerBar < 34.0f && rulerStep < 128)
+        rulerStep *= 2;
+    const auto firstBar = juce::jmax(0, static_cast<int>((visible.getX() - headerWidth) / pixelsPerBar));
+    for (int bar = firstBar; bar <= totalBars; ++bar)
     {
         const auto barTick = bar * projectBarTicks;
         const auto x = tickToX(barTick);
-        g.setColour(kGridMajor);
+        if (x > visible.getRight())
+            break;
+        if (pixelsPerBar < 8.0f && bar % juce::jmax(1, rulerStep / 2) != 0)
+            continue;
+        g.setColour(bar % rulerStep == 0 ? kGridMajor : kGridMinor);
         g.drawVerticalLine(juce::roundToInt(x), 0.0f, static_cast<float>(getHeight()));
-        if (bar < totalBars)
+        if (bar < totalBars && pixelsPerBar >= 8.0f * state.timeSigNumerator)
         {
             for (int beat = 1; beat < state.timeSigNumerator; ++beat)
             {
@@ -905,23 +924,13 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
             }
         }
 
-        if (bar < totalBars)
-        {
-            g.setColour(juce::Colour::fromRGB(219, 224, 232));
-            g.setFont(ui::font());
-            g.drawText(juce::String(bar + 1),
-                       juce::roundToInt(x) + 3,
-                       0,
-                       28,
-                       juce::roundToInt(topHeight),
-                       juce::Justification::centredLeft);
-        }
     }
 
     for (const auto& clip : state.sampleClips)
     {
         const auto clipIndex = static_cast<int>(&clip - state.sampleClips.data());
         auto rect = clipRect(clip).reduced(1.5f, 4.0f);
+        if (!rect.intersects(visible)) continue;
         if (!juce::isPositiveAndBelow(clip.trackIndex, static_cast<int>(state.tracks.size())))
             continue;
 
@@ -1014,31 +1023,52 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
         if (!juce::isPositiveAndBelow(section.trackIndex, static_cast<int>(state.tracks.size())))
             continue;
 
+        if (tickToX(section.startTick) > visible.getRight()
+            || tickToX(section.startTick+clipLengthTicks(section,state))+14.f < visible.getX()) continue;
         auto rect = sectionRect(section, state).reduced(1.5f, 4.0f);
+        if (!rect.intersects(visible) || rect.isEmpty())
+            continue;
+        const auto radius = rect.getWidth() < 42.0f ? 2.0f : 5.0f;
         const auto baseColour = trackDisplayColour(state.tracks[static_cast<size_t>(section.trackIndex)], section.trackIndex);
         auto fill = baseColour.withAlpha(0.86f);
         if (previewActive && sectionIndex == draggedSectionIndex)
             fill = fill.brighter(0.18f);
         g.setColour(fill);
-        g.fillRoundedRectangle(rect, 5.0f);
+        g.fillRoundedRectangle(rect, radius);
 
         const auto isSelected = sectionIndex == selectedSectionIndex
             || std::find(selectedSectionIndices.begin(), selectedSectionIndices.end(), sectionIndex) != selectedSectionIndices.end();
         g.setColour(isSelected ? juce::Colours::white : baseColour.darker(0.55f));
-        g.drawRoundedRectangle(rect, 5.0f, isSelected ? 2.0f : 1.2f);
+        g.drawRoundedRectangle(rect, radius, isSelected ? 2.0f : 1.2f);
 
-        auto clipTitle = section.name.trim();
-        if (const auto* pattern = findMidiPattern(state, section.patternId))
-            clipTitle = pattern->name.trim().isNotEmpty() ? pattern->name : clipTitle;
-        if (clipTitle.isEmpty())
-            clipTitle = "Pattern";
-
-        g.setColour(trackTextColour(baseColour));
-        g.setFont(ui::font());
-        g.drawText(clipTitle,
-                   rect.toNearestInt().reduced(6, 0),
-                   juce::Justification::centredLeft,
-                   true);
+        const auto* pattern = findMidiPattern(state, section.patternId);
+        const bool showName = rect.getWidth() >= 56.0f;
+        const auto labelHeight = showName && rect.getHeight() > 36.0f ? 16.0f : 0.0f;
+        if (showName)
+        {
+            auto title = pattern && pattern->name.isNotEmpty() ? pattern->name : section.name.trim();
+            auto label = rect.toNearestInt().reduced(5, 0);
+            if (labelHeight > 0) label.setHeight(16);
+            g.setColour(trackTextColour(baseColour));
+            g.setFont(ui::font());
+            g.drawText(title.isNotEmpty() ? title : "Pattern", label, juce::Justification::centredLeft, true);
+        }
+        // Use pitch and time instead of an ellipsis when a phrase is too narrow to label.
+        if (pattern && pattern->lengthTicks > 0 && (!showName || labelHeight > 0))
+        {
+            auto body = rect.reduced(1.4f, 3.0f);
+            body.removeFromTop(labelHeight);
+            if (body.getWidth() < 2.0f || body.getHeight() < 4.0f) continue;
+            g.setColour(juce::Colours::black.withAlpha(0.62f));
+            const auto scale = body.getWidth() / static_cast<float>(pattern->lengthTicks);
+            for (const auto& note : pattern->notes)
+            {
+                const auto x = body.getX() + scale * note.startTick;
+                const auto w = juce::jmin(body.getRight() - x, juce::jmax(1.0f, scale * note.durationTick));
+                const auto y = body.getY() + (body.getHeight() - 1.6f) * juce::jlimit(0.0f, 1.0f, (89 - note.pitch) / 63.0f);
+                if (w > 0) g.fillRect(x, y, w, 1.6f);
+            }
+        }
     }
 
     for (int trackIndex = 0; trackIndex < static_cast<int>(state.tracks.size()); ++trackIndex)
@@ -1128,24 +1158,46 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
         }
     }
 
-    for (const auto& locator : { std::pair(state.leftLocatorTick, kLeftLocator),
-                                 std::pair(state.rightLocatorTick, kRightLocator),
-                                 std::pair(state.playheadTick, kPlayhead) })
+    // Draw a fixed ruler above the scrolled lanes. Rows and pointer hit tests
+    // stay in content coordinates, including when automation is expanded.
+    const float ry = (float)rulerY;
+    if (visible.getY() < ry + topHeight)
     {
-        const auto x = tickToX(locator.first);
-        g.setColour(locator.second);
-        g.drawVerticalLine(juce::roundToInt(x), 0.0f, static_cast<float>(getHeight()));
-        const auto handle = transportHandleBounds(locator.first);
-        g.fillRoundedRectangle(handle, 4.0f);
-        juce::Path pointer;
-        pointer.addTriangle(x,
-                            handle.getBottom() + 4.0f,
-                            x - 4.5f,
-                            handle.getBottom() - 1.0f,
-                            x + 4.5f,
-                            handle.getBottom() - 1.0f);
-        g.fillPath(pointer);
+        g.setColour(kHeader);
+        g.fillRect(0.f,ry,(float)getWidth(),topHeight);
+        g.setFont(ui::font());
+        for (int bar = firstBar - firstBar % rulerStep; bar <= totalBars; bar += rulerStep)
+        {
+            const int x = juce::roundToInt(tickToX(bar * projectBarTicks));
+            if (x > visible.getRight()) break;
+            g.setColour(kGridMajor);
+            g.drawVerticalLine(x,ry,ry+topHeight);
+            g.setColour(juce::Colour::fromRGB(219,224,232));
+            g.drawText(juce::String(bar+1),x+4,rulerY,30,(int)topHeight,juce::Justification::centredLeft);
+        }
     }
+    // Keep the loop flags above the playhead, so both are reachable at tick zero.
+    auto drawMarker = [&](DragMode which, int tick, juce::Colour colour)
+    {
+        if (which == dragMode && markerTick >= 0) tick = markerTick;
+        const float x = tickToX(tick);
+        if (x < visible.getX() || x > visible.getRight()) return;
+        g.setColour(colour);
+        g.drawVerticalLine(juce::roundToInt(x), 0.f, static_cast<float>(getHeight()));
+        juce::Path pointer;
+        if (which == DragMode::movePlayhead)
+            pointer.addTriangle(x - 8.f, 13.f, x + 8.f, 13.f, x, 24.f);
+        else
+            pointer.addTriangle(x, 1.f, x + (which == DragMode::moveLeftLocator ? 14.f : -14.f), 1.f, x, 12.f);
+        g.setColour(juce::Colours::black.withAlpha(.65f));
+        pointer.applyTransform(juce::AffineTransform::translation(0.f,ry));
+        g.strokePath(pointer, juce::PathStrokeType(2.f));
+        g.setColour(colour);
+        g.fillPath(pointer);
+    };
+    drawMarker(DragMode::moveLeftLocator, state.leftLocatorTick, kLeftLocator);
+    drawMarker(DragMode::moveRightLocator, state.rightLocatorTick, kRightLocator);
+    drawMarker(DragMode::movePlayhead, state.playheadTick, kPlayhead);
 
     if (dragMode == DragMode::marqueeSelect && !marqueeRect.isEmpty())
     {
@@ -1172,39 +1224,22 @@ void ArrangementOverviewComponent::mouseMove(const juce::MouseEvent& event)
 
 void ArrangementOverviewComponent::mouseDown(const juce::MouseEvent& event)
 {
-    const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::pencil;
+    const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::selection;
 
     if (event.mods.isLeftButtonDown())
         grabKeyboardFocus();
 
-    if (event.position.x > laneHeaderWidth() && event.position.y <= rulerHeight())
+    if (event.position.x >= laneHeaderWidth() - 5.f && event.position.y <= rulerY + rulerHeight())
     {
-        const auto markerDragMode = hitTestTransportMarker(event.position);
-        if (markerDragMode != DragMode::none && event.mods.isLeftButtonDown())
-        {
-            beforeProject = project();
-            previewProject = beforeProject;
-            previewActive = true;
-            previewDirty = false;
-            dragMode = markerDragMode;
-            draggedSectionIndex = -1;
-            repaint();
-            return;
-        }
-
-        auto updatedProject = project();
-        const auto snappedTick = xToSnapStartTick(event.position.x);
-
-        if (event.mods.isShiftDown())
-            updatedProject.leftLocatorTick = juce::jmax(0, snappedTick);
-        else if (event.mods.isAltDown() || event.mods.isRightButtonDown())
-            updatedProject.rightLocatorTick = juce::jmax(updatedProject.leftLocatorTick + kTicksPerBeat, snappedTick);
-        else
-            updatedProject.playheadTick = juce::jmax(0, snappedTick);
-
-        updatedProject.recalculateTimeFields();
-        projectWriter(updatedProject, false, "Move Arrangement Transport");
-        refreshFromModel();
+        const auto& state = project();
+        const auto hit = hitTestTransportMarker(event.position);
+        dragMode = event.mods.isShiftDown() ? DragMode::moveLeftLocator
+            : (event.mods.isAltDown() || event.mods.isRightButtonDown()) ? DragMode::moveRightLocator
+            : hit == DragMode::none ? DragMode::movePlayhead : hit;
+        markerTick = dragMode == DragMode::moveLeftLocator ? state.leftLocatorTick
+                   : dragMode == DragMode::moveRightLocator ? state.rightLocatorTick : state.playheadTick;
+        markerOffset = hit == dragMode ? event.position.x - tickToX(markerTick) : 0.f;
+        if (hit != dragMode) mouseDrag(event);
         return;
     }
 
@@ -1219,11 +1254,28 @@ void ArrangementOverviewComponent::mouseDown(const juce::MouseEvent& event)
     contextMenuTick = xToSnapStartTick(event.position.x);
     if (event.mods.isPopupMenu())
     {
-        if (hitSectionIndex >= 0 && sectionSelectCallback != nullptr)
-            sectionSelectCallback(hitSectionIndex, false);
+        int target = hitSectionIndex;
         if (hitSampleClipIndex >= 0)
+        {
+            selectedSectionIndices.clear();
             selectedSampleClipIndex = hitSampleClipIndex;
-        showSectionContextMenu(hitSectionIndex,
+            target = -1;
+        }
+        else
+        {
+            selectedSampleClipIndex = -1;
+            if (target < 0)
+                target = !selectedSectionIndices.empty() ? selectedSectionIndices.front()
+                         : (selectedSectionGetter ? selectedSectionGetter() : -1);
+            if (target >= 0 && std::find(selectedSectionIndices.begin(), selectedSectionIndices.end(), target)
+                                == selectedSectionIndices.end())
+            {
+                selectedSectionIndices = { target };
+                if (sectionSelectCallback) sectionSelectCallback(target, false);
+            }
+        }
+        repaint();
+        showSectionContextMenu(target,
                                hitSampleClipIndex,
                                event.getScreenPosition(),
                                contextMenuTrackIndex,
@@ -1382,9 +1434,8 @@ void ArrangementOverviewComponent::mouseDown(const juce::MouseEvent& event)
         }
 
         const auto& state = project();
-        beforeProject = state;
-        previewProject = state;
-        previewActive = true;
+        pendingSectionDrag = true;
+        previewActive = false;
         previewDirty = false;
         dragMode = DragMode::moveSection;
         draggedSectionIndex = hitSectionIndex;
@@ -1414,6 +1465,9 @@ void ArrangementOverviewComponent::mouseDown(const juce::MouseEvent& event)
 
         if (duplicateDragRequested)
         {
+            pendingSectionDrag = false;
+            previewProject = state;
+            previewActive = true;
             const auto anchorPosition = std::find(draggedSectionIndices.begin(),
                                                   draggedSectionIndices.end(),
                                                   hitSectionIndex);
@@ -1441,10 +1495,10 @@ void ArrangementOverviewComponent::mouseDown(const juce::MouseEvent& event)
             }
         }
 
-        const auto& draggedSection = previewProject.midiSections[static_cast<size_t>(draggedSectionIndex)];
+        const auto& draggedSection = sourceSection;
         dragOffsetTick = juce::jmax(0, xToSnapStartTick(event.position.x) - draggedSection.startTick);
         resizeAnchorStartTick = draggedSection.startTick;
-        resizeAnchorLengthTicks = clipLengthTicks(draggedSection, previewProject);
+        resizeAnchorLengthTicks = clipLengthTicks(draggedSection, state);
         if (hitEdge == "left")
             dragMode = DragMode::resizeLeft;
         else if (hitEdge == "right")
@@ -1455,8 +1509,6 @@ void ArrangementOverviewComponent::mouseDown(const juce::MouseEvent& event)
 
     if (toolMode == EditorToolMode::selection && event.mods.isLeftButtonDown())
     {
-        beforeProject = project();
-        previewProject = beforeProject;
         previewActive = true;
         previewDirty = false;
         dragMode = DragMode::marqueeSelect;
@@ -1532,29 +1584,34 @@ void ArrangementOverviewComponent::mouseDown(const juce::MouseEvent& event)
 
 void ArrangementOverviewComponent::mouseDrag(const juce::MouseEvent& event)
 {
-    if (!previewActive)
-        return;
-
-    if (dragMode == DragMode::moveLeftLocator
-        || dragMode == DragMode::moveRightLocator
-        || dragMode == DragMode::movePlayhead)
+    if (markerTick >= 0)
     {
-        previewProject = beforeProject;
-        const auto snappedTick = juce::jmax(0, xToSnapStartTick(event.position.x));
-        const auto minimumSpan = arrangementSnapTickLength(previewProject);
-
+        const auto& state = project();
+        const int span = arrangementSnapTickLength(state);
+        const float snapPixels = tickToX(span) - tickToX(0);
+        int tick = xToSnapStartTick(event.position.x - markerOffset + snapPixels * .5f);
         if (dragMode == DragMode::moveLeftLocator)
-            previewProject.leftLocatorTick = juce::jmin(snappedTick, juce::jmax(0, previewProject.rightLocatorTick - minimumSpan));
+            tick = juce::jmin(tick, juce::jmax(0, state.rightLocatorTick - span));
         else if (dragMode == DragMode::moveRightLocator)
-            previewProject.rightLocatorTick = juce::jmax(previewProject.leftLocatorTick + minimumSpan, snappedTick);
+            tick = juce::jmax(state.leftLocatorTick + span, tick);
         else
-            previewProject.playheadTick = snappedTick;
-
-        previewProject.recalculateTimeFields();
-        previewDirty = true;
-        repaint();
+            tick = juce::jlimit(state.leftLocatorTick, state.rightLocatorTick, tick);
+        if (tick != markerTick)
+        {
+            invalidateMarker(markerTick);
+            markerTick = tick;
+            invalidateMarker(tick);
+        }
         return;
     }
+    if (pendingSectionDrag)
+    {
+        if (!juce::isPositiveAndBelow(draggedSectionIndex, (int) project().midiSections.size())) return;
+        previewProject = project();
+        pendingSectionDrag = false;
+        previewActive = true;
+    }
+    if (!previewActive) return;
 
     if (dragMode == DragMode::eraseSections)
     {
@@ -1582,9 +1639,9 @@ void ArrangementOverviewComponent::mouseDrag(const juce::MouseEvent& event)
                                                                  juce::jmax(marqueeStart.x, current.x),
                                                                  juce::jmax(marqueeStart.y, current.y));
         selectedSectionIndices.clear();
-        for (int sectionIndex = 0; sectionIndex < static_cast<int>(beforeProject.midiSections.size()); ++sectionIndex)
+        for (int sectionIndex = 0; sectionIndex < static_cast<int>(project().midiSections.size()); ++sectionIndex)
         {
-            if (sectionRect(beforeProject.midiSections[static_cast<size_t>(sectionIndex)], beforeProject).intersects(marqueeRect))
+            if (sectionRect(project().midiSections[static_cast<size_t>(sectionIndex)], project()).intersects(marqueeRect))
                 selectedSectionIndices.push_back(sectionIndex);
         }
         repaint();
@@ -1684,8 +1741,7 @@ void ArrangementOverviewComponent::mouseDrag(const juce::MouseEvent& event)
     if (!juce::isPositiveAndBelow(draggedSectionIndex, static_cast<int>(previewProject.midiSections.size())))
         return;
 
-    if (dragMode != DragMode::createSection && !dragCreatesCopy)
-        previewProject = beforeProject;
+
 
     if (dragMode == DragMode::moveSection)
     {
@@ -1785,6 +1841,25 @@ void ArrangementOverviewComponent::mouseDrag(const juce::MouseEvent& event)
 
 void ArrangementOverviewComponent::mouseUp(const juce::MouseEvent&)
 {
+    if (markerTick >= 0)
+    {
+        const int tick = markerTick;
+        const auto which = dragMode;
+        dragMode = DragMode::none;
+        markerTick = -1;
+        invalidateMarker(tick);
+        if (which == DragMode::movePlayhead && seek) seek(tick);
+        if (which == DragMode::moveLeftLocator && moveLeft) moveLeft(tick);
+        if (which == DragMode::moveRightLocator && moveRight) moveRight(tick);
+        return;
+    }
+    if (pendingSectionDrag)
+    {
+        pendingSectionDrag = false;
+        dragMode = DragMode::none;
+        draggedSectionIndex = -1;
+        return;
+    }
     if (!previewActive)
         return;
 
@@ -1847,6 +1922,9 @@ void ArrangementOverviewComponent::mouseUp(const juce::MouseEvent&)
                                                          : (erasedSectionIndices.empty() ? "Erase Sample Clips"
                                                                                          : "Erase Clips");
         }
+        // A drag can span many playback callbacks. Never seek back to its initial frame.
+        previewProject.playheadTick = project().playheadTick;
+        previewProject.playheadSec = project().playheadSec;
         projectWriter(previewProject, undoable, actionName);
         if ((dragMode == DragMode::moveSampleClip
              || dragMode == DragMode::resizeSampleLeft
@@ -2092,7 +2170,22 @@ const ProjectState& ArrangementOverviewComponent::project() const
 
 const ProjectState& ArrangementOverviewComponent::displayedProject() const
 {
-    return previewActive ? previewProject : project();
+    return previewActive && dragMode != DragMode::marqueeSelect ? previewProject : project();
+}
+
+void ArrangementOverviewComponent::setRulerY(int y)
+{
+    if (rulerY == y) return;
+    repaint(0,rulerY,getWidth(),26);
+    rulerY = y;
+    repaint(0,rulerY,getWidth(),26);
+}
+
+void ArrangementOverviewComponent::setBottomPadding(int px)
+{
+    if (px == bottomPadding) return;
+    bottomPadding = px;
+    updateContentSize();
 }
 
 void ArrangementOverviewComponent::updateContentSize()
@@ -2110,13 +2203,14 @@ void ArrangementOverviewComponent::updateContentSize()
             totalHeight += trackTotalHeight(trackIndex, state);
     }
 
+    if (hasTrackList) totalHeight += laneHeight() + (float) bottomPadding; // table's Add Track row
     const auto height = juce::roundToInt(totalHeight);
     setSize(juce::jmax(width, 900), juce::jmax(height, 180));
 }
 
 float ArrangementOverviewComponent::laneHeaderWidth() const
 {
-    return 132.0f;
+    return hasTrackList ? 12.f : 132.f;
 }
 
 float ArrangementOverviewComponent::rulerHeight() const
@@ -2143,7 +2237,9 @@ float ArrangementOverviewComponent::trackTotalHeight(int trackIndex, const Proje
     if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(state.tracks.size())))
         return laneHeight();
 
-    const auto visibleTargets = visibleArrangementAutomationTargets(state.tracks[static_cast<size_t>(trackIndex)]);
+    const auto& track = state.tracks[static_cast<size_t>(trackIndex)];
+    if (track.arrangementVisibleAutomationTargets.isEmpty()) return laneHeight();
+    const auto visibleTargets = visibleArrangementAutomationTargets(track);
     return laneHeight() * static_cast<float>(1 + visibleTargets.size());
 }
 
@@ -2238,35 +2334,26 @@ void ArrangementOverviewComponent::filesDropped(const juce::StringArray& files, 
     ignoreUnused(sampleFileDropCallback(files, targetTrackIndex, targetStartTick));
 }
 
-juce::Rectangle<float> ArrangementOverviewComponent::transportHandleBounds(int tick) const
+void ArrangementOverviewComponent::invalidateMarker(int tick)
 {
-    const auto x = tickToX(tick);
-    return { x - (kTransportHandleWidth * 0.5f),
-             2.0f,
-             kTransportHandleWidth,
-             kTransportHandleHeight };
+    repaint(juce::roundToInt(tickToX(tick)) - 17, 0, 35, getHeight());
 }
 
 ArrangementOverviewComponent::DragMode ArrangementOverviewComponent::hitTestTransportMarker(juce::Point<float> position) const
 {
-    if (position.y < 0.0f || position.y > (rulerHeight() + 6.0f) || position.x <= laneHeaderWidth())
+    position.y -= (float)rulerY;
+    if (position.y < 0 || position.y > rulerHeight() || position.x < laneHeaderWidth() - 5.f)
         return DragMode::none;
-
-    const auto& state = displayedProject();
-    const auto matchesMarker = [this, position] (int tick)
-    {
-        const auto handle = transportHandleBounds(tick).expanded(4.0f, 4.0f);
-        const auto x = tickToX(tick);
-        return handle.contains(position) || (position.y <= rulerHeight() && std::abs(position.x - x) <= 5.0f);
-    };
-
-    if (matchesMarker(state.leftLocatorTick))
-        return DragMode::moveLeftLocator;
-    if (matchesMarker(state.rightLocatorTick))
-        return DragMode::moveRightLocator;
-    if (matchesMarker(state.playheadTick))
-        return DragMode::movePlayhead;
-    return DragMode::none;
+    const auto& state = project();
+    const float left = position.x - tickToX(state.leftLocatorTick);
+    const float right = position.x - tickToX(state.rightLocatorTick);
+    const bool play = std::abs(position.x - tickToX(state.playheadTick)) <= 10.f;
+    if (play && position.y >= 12) return DragMode::movePlayhead;
+    const bool l = left >= -5 && left <= 17;
+    const bool r = right >= -17 && right <= 5;
+    if (l && (!r || std::abs(left) < std::abs(right))) return DragMode::moveLeftLocator;
+    if (r) return DragMode::moveRightLocator;
+    return play ? DragMode::movePlayhead : DragMode::none;
 }
 
 float ArrangementOverviewComponent::tickToX(int tick) const
@@ -2407,7 +2494,11 @@ int ArrangementOverviewComponent::hitTestMidiSection(const ProjectState& state, 
     edgeOut.clear();
     for (int sectionIndex = static_cast<int>(state.midiSections.size()) - 1; sectionIndex >= 0; --sectionIndex)
     {
-        auto rect = sectionRect(state.midiSections[static_cast<size_t>(sectionIndex)], state).reduced(1.5f, 4.0f);
+        const auto& section = state.midiSections[(size_t)sectionIndex];
+        const auto left = tickToX(section.startTick);
+        if (position.x < left || position.x >= juce::jmax(left + 14.f, tickToX(section.startTick + clipLengthTicks(section, state))))
+            continue;
+        auto rect = sectionRect(section, state).reduced(1.5f, 4.0f);
         if (rect.contains(position))
         {
             constexpr float edgeWidth = 8.0f;
@@ -2454,7 +2545,7 @@ void ArrangementOverviewComponent::updateCursorForPosition(juce::Point<float> po
     const auto hitSampleClipIndex = hitTestSampleClip(position, hitEdge);
     if (hitSampleClipIndex >= 0)
     {
-        const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::pencil;
+        const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::selection;
         if (toolMode == EditorToolMode::eraser)
         {
             setMouseCursor(juce::MouseCursor::CrosshairCursor);
@@ -2477,7 +2568,7 @@ void ArrangementOverviewComponent::updateCursorForPosition(juce::Point<float> po
     const auto hitSectionIndex = hitTestMidiSection(position, hitEdge);
     if (hitSectionIndex >= 0)
     {
-        const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::pencil;
+        const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::selection;
         if (toolMode == EditorToolMode::eraser)
         {
             setMouseCursor(juce::MouseCursor::CrosshairCursor);
@@ -2511,7 +2602,7 @@ void ArrangementOverviewComponent::updateCursorForPosition(juce::Point<float> po
         return;
     }
 
-    const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::pencil;
+    const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::selection;
     setMouseCursor((toolMode == EditorToolMode::pencil || toolMode == EditorToolMode::eraser)
                        ? juce::MouseCursor::CrosshairCursor
                        : juce::MouseCursor::NormalCursor);
@@ -2909,6 +3000,65 @@ bool ArrangementOverviewComponent::glueSectionsAtIndex(int sectionIndex)
     return true;
 }
 
+void ArrangementOverviewComponent::quantizeSelectedSections()
+{
+    const auto selection = selectedSectionIndices;
+    auto updated = project();
+    constexpr int grid = kTicksPerBeat / 4;
+    bool changed = false;
+    for (int index : selection)
+    {
+        if (!juce::isPositiveAndBelow(index, (int) updated.midiSections.size())) continue;
+        auto& clip = updated.midiSections[(size_t) index];
+        auto* original = findMidiPattern(updated, clip.patternId);
+        if (!original || original->notes.empty()) continue;
+        auto pattern = *original;
+        const auto length = juce::jmax(1, juce::jmin(clip.lengthTicks, pattern.lengthTicks));
+        bool edited = false;
+        for (auto& note : pattern.notes)
+        {
+            const int start = juce::jlimit(0, (length - 1) / grid,
+                                           (note.startTick + grid / 2) / grid) * grid;
+            const int duration = juce::jlimit(1, length - start, note.durationTick);
+            edited |= note.startTick != start || note.durationTick != duration;
+            note.startTick = start;
+            note.durationTick = duration;
+        }
+        if (!edited) continue;
+        changed = true;
+        auto& notes = pattern.notes;
+        std::sort(notes.begin(), notes.end(), [](const auto& a, const auto& b)
+        {
+            return a.startTick != b.startTick ? a.startTick < b.startTick : a.pitch < b.pitch;
+        });
+        size_t count = 0;
+        for (const auto& note : notes)
+        {
+            if (count && notes[count-1].pitch == note.pitch && notes[count-1].startTick == note.startTick)
+            {
+                notes[count-1].velocity = juce::jmax(notes[count-1].velocity, note.velocity);
+                notes[count-1].durationTick = juce::jmax(notes[count-1].durationTick, note.durationTick);
+            }
+            else notes[count++] = note;
+        }
+        notes.resize(count);
+        // Split linked patterns only when this edit would affect another instance.
+        if (std::any_of(updated.midiSections.begin(), updated.midiSections.end(),
+                        [&clip](const auto& other) { return &other != &clip && other.patternId == clip.patternId; }))
+        {
+            clip.patternId = pattern.id = juce::Uuid().toString();
+            updated.midiPatterns.push_back(std::move(pattern));
+        }
+        else *original = std::move(pattern);
+    }
+    if (!changed) return;
+    synchronisePatternClipsToTrackNotes(updated);
+    projectWriter(updated, true, "Quantize Clips");
+    selectedSectionIndices = selection;
+    refreshFromModel();
+    repaint();
+}
+
 void ArrangementOverviewComponent::showSectionContextMenu(int sectionIndex,
                                                           int sampleClipIndex,
                                                           juce::Point<int> screenPosition,
@@ -2937,24 +3087,32 @@ void ArrangementOverviewComponent::showSectionContextMenu(int sectionIndex,
         menuPaste,
         menuDelete,
         menuDuplicate,
+        menuQuantize,
         menuSeparateStems
     };
 
     juce::PopupMenu menu;
-    const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::pencil;
+    const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::selection;
     juce::PopupMenu audioMenu;
 
-    menu.addSectionHeader("Tools");
-    menu.addItem(menuToolPencil, "Pencil", true, toolMode == EditorToolMode::pencil, createToolMenuIcon(EditorToolMode::pencil));
     menu.addItem(menuToolSelect, "Select", true, toolMode == EditorToolMode::selection, createToolMenuIcon(EditorToolMode::selection));
+    menu.addItem(menuToolPencil, "Pencil", true, toolMode == EditorToolMode::pencil, createToolMenuIcon(EditorToolMode::pencil));
     menu.addItem(menuToolScissors, "Scissors", true, toolMode == EditorToolMode::scissors, createToolMenuIcon(EditorToolMode::scissors));
     menu.addItem(menuToolGlue, "Glue", true, toolMode == EditorToolMode::glue, createToolMenuIcon(EditorToolMode::glue));
     menu.addItem(menuToolEraser, "Eraser", true, toolMode == EditorToolMode::eraser, createToolMenuIcon(EditorToolMode::eraser));
     menu.addSeparator();
     menu.addSectionHeader("Clips");
-    menu.addItem(menuOpen, "Open Pattern", hasSection);
-    menu.addItem(menuCut, "Cut", hasSection);
-    menu.addItem(menuCopy, "Copy", hasSection);
+    const bool multi = selectedSectionIndices.size() > 1;
+    const bool canQuantize = std::any_of(selectedSectionIndices.begin(), selectedSectionIndices.end(), [this](int i)
+    {
+        if (!juce::isPositiveAndBelow(i, (int) project().midiSections.size())) return false;
+        const auto* p = findMidiPattern(project(), project().midiSections[(size_t) i].patternId);
+        return p && !p->notes.empty();
+    });
+    menu.addItem(menuQuantize, "Quantize (1/16)", hasSection && canQuantize);
+    menu.addItem(menuOpen, "Open Pattern", hasSection && !multi);
+    menu.addItem(menuCut, "Cut", hasSection && !multi);
+    menu.addItem(menuCopy, "Copy", hasSection && !multi);
     menu.addItem(menuPaste, "Paste", canPaste);
     menu.addItem(menuDelete, "Delete", hasSection);
     menu.addItem(menuDuplicate, "Duplicate", hasSection);
@@ -3039,6 +3197,21 @@ void ArrangementOverviewComponent::showSectionContextMenu(int sectionIndex,
                            if (!sectionAvailable)
                                return;
 
+                           if (result == menuQuantize)
+                           {
+                               safeThis->quantizeSelectedSections();
+                               return;
+                           }
+                           if (result == menuDuplicate)
+                           {
+                               safeThis->duplicateSelectedSections();
+                               return;
+                           }
+                           if (result == menuDelete)
+                           {
+                               safeThis->keyPressed(juce::KeyPress(juce::KeyPress::deleteKey));
+                               return;
+                           }
                            if (result == menuOpen)
                            {
                                if (safeThis->sectionSelectCallback != nullptr)
@@ -3053,7 +3226,7 @@ void ArrangementOverviewComponent::showSectionContextMenu(int sectionIndex,
                            }
 
                            auto updatedProject = safeThis->project();
-                           const auto section = updatedProject.midiSections[static_cast<size_t>(sectionIndex)];
+
 
                            if (result == menuCut)
                            {
@@ -3061,6 +3234,7 @@ void ArrangementOverviewComponent::showSectionContextMenu(int sectionIndex,
                                    return;
 
                                updatedProject.midiSections.erase(updatedProject.midiSections.begin() + sectionIndex);
+                               safeThis->selectedSectionIndices.clear();
                                safeThis->projectWriter(updatedProject, true, "Cut Pattern Clip");
                                if (safeThis->sectionSelectCallback != nullptr)
                                {
@@ -3071,32 +3245,6 @@ void ArrangementOverviewComponent::showSectionContextMenu(int sectionIndex,
                                return;
                            }
 
-                           if (result == menuDuplicate)
-                           {
-                               auto duplicate = section;
-                               duplicate.startTick = juce::jmax(0,
-                                                                section.startTick
-                                                                    + safeThis->clipLengthTicks(section, updatedProject));
-                               updatedProject.midiSections.insert(updatedProject.midiSections.begin() + sectionIndex + 1,
-                                                                  std::move(duplicate));
-                               safeThis->projectWriter(updatedProject, true, "Duplicate Pattern Clip");
-                               if (safeThis->sectionSelectCallback != nullptr)
-                                   safeThis->sectionSelectCallback(sectionIndex + 1, false);
-                               return;
-                           }
-
-                           if (result == menuDelete)
-                           {
-                               updatedProject.midiSections.erase(updatedProject.midiSections.begin() + sectionIndex);
-                               safeThis->projectWriter(updatedProject, true, "Delete Pattern Clip");
-                               if (safeThis->sectionSelectCallback != nullptr)
-                               {
-                                   const auto nextIndex = juce::jmin(sectionIndex,
-                                                                     static_cast<int>(updatedProject.midiSections.size()) - 1);
-                                   safeThis->sectionSelectCallback(nextIndex, false);
-                               }
-                               return;
-                           }
                        });
 }
 

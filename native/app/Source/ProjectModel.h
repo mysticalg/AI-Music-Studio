@@ -108,6 +108,7 @@ struct TrackState
     juce::Array<juce::var> vstiOutputBusRoutes;
     juce::Array<juce::var> vstiInputBusRoutes;
     juce::StringArray vstFxChain;
+    juce::var vstFxParameters; // Optional per-effect startup values, indexed by rack reference.
     bool vstFxBypassed = false;
     std::vector<bool> vstFxSlotBypassed;
     int midiProgram = 0;
@@ -291,6 +292,7 @@ MidiPattern* findMidiPattern(ProjectState& project, const juce::String& patternI
 const MidiPattern* findMidiPattern(const ProjectState& project, const juce::String& patternId);
 std::vector<MidiControllerEvent> collectTrackControllerEvents(const ProjectState& project, int trackIndex);
 void synchronisePatternClipsToTrackNotes(ProjectState& project);
+void synchroniseEditedPattern(ProjectState&, MidiPattern&, const juce::Array<int>& affectedTracks);
 int defaultMidiProgramForInstrumentName(const juce::String& instrumentName);
 juce::String inferSynthProfile(const juce::String& instrumentName, int midiProgram);
 int findRackInstrumentIndexByReference(const ProjectState& project, const juce::String& reference);

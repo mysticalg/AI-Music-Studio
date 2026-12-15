@@ -4,11 +4,11 @@
 
 namespace aims::ui
 {
-constexpr float kBodyTextSize = 10.4f;
-constexpr float kTinyTextSize = kBodyTextSize;
-constexpr float kStrongTextSize = kBodyTextSize;
-constexpr float kSectionTextSize = kBodyTextSize;
-constexpr float kTitleTextSize = kBodyTextSize;
+constexpr float kBodyTextSize = 12.0f;
+constexpr float kTinyTextSize = 10.5f;
+constexpr float kStrongTextSize = 12.2f;
+constexpr float kSectionTextSize = 12.5f;
+constexpr float kTitleTextSize = 14.0f;
 
 inline float& fontScaleStorage() noexcept
 {

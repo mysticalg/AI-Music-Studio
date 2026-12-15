@@ -51,7 +51,8 @@ public:
     explicit NativeVstHostSession(bool bridgeModeEnabled = false) noexcept;
     ~NativeVstHostSession();
 
-    juce::Result ensureCreated();
+    juce::Result ensureCreated(double offlineRate = 0.0, int offlineBlock = 0);
+    juce::Result renderBridgeBlock(float* left, float* right, int frames);
     void destroy();
 
     bool isReady() const noexcept;
@@ -66,7 +67,7 @@ public:
     juce::Result updateAudioEngineTransport(const ProjectState& project);
     juce::Result setAudioEngineTrackParameters(int trackIndex, const TrackState& track);
     juce::Result setAudioEngineTrackNotes(int trackIndex, const ProjectState& project, const TrackState& track);
-    juce::Result setAudioEngineTrackMixState(const ProjectState& project, int trackIndex, const TrackState& track);
+    juce::Result setProjectMix(const ProjectState& project, int isolatedTrack = -1);
     juce::Result noteOnAudioEngineTrack(int trackIndex, int note, int channel, float velocity = 1.0f);
     juce::Result noteOffAudioEngineTrack(int trackIndex, int note, int channel, float velocity = 0.0f);
     juce::Result allNotesOffAudioEngineTrack(int trackIndex, int channel = 0);
@@ -83,6 +84,7 @@ public:
     juce::Result queryTransportSnapshot(TransportSnapshot& snapshot, bool includeTrackPeakLevels = true) const;
     juce::Result queryAudioEngineTrackParameterSnapshot(int trackIndex, RackParameterSnapshot& snapshot) const;
     juce::Result queryAudioDeviceSnapshot(AudioDeviceSnapshot& snapshot) const;
+    juce::String captureInstrumentState(int trackIndex) const;
     juce::Result saveAudioEngineTrackPluginState(int trackIndex, const juce::String& statePath);
 
 private:

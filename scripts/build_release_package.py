@@ -82,6 +82,8 @@ def stage_release_tree(repo_root: Path, stage_dir: Path, app_artifact: Path, rel
     if bundled_vsti_dir.exists():
         copy_tree_filtered(bundled_vsti_dir, stage_dir / "vsti")
 
+    from stage_studio_content import stage_studio_content
+    stage_studio_content(repo_root, stage_dir)
     support_dir = stage_dir / "support"
     support_dir.mkdir(parents=True, exist_ok=True)
     ace_step_installer_script = repo_root / "scripts" / "install_ace_step_backend.ps1"

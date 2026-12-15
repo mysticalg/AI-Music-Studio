@@ -10,6 +10,20 @@
 namespace aims
 {
 
+class MixerViewport final : public juce::Viewport
+{
+public:
+    void resized() override
+    {
+        juce::Viewport::resized();
+        if(auto* mixer=getViewedComponent())
+        {
+            const int height=getHeight()-(mixer->getWidth()>getWidth()?getScrollBarThickness():0);
+            mixer->setSize(mixer->getWidth(),juce::jmax(372,height));
+        }
+    }
+};
+
 class MixerComponent final : public juce::Component
 {
 public:
@@ -31,6 +45,8 @@ public:
     ~MixerComponent() override = default;
 
     void refreshFromModel();
+    void refreshSwitches(int index);
+    void refreshGain(int index);
     void refreshMeters();
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -65,6 +81,8 @@ private:
                      TrackEffectEditorOpener trackEffectEditorOpenerIn);
 
         void applyTrack(const TrackState& track);
+        void refreshSwitches(const TrackState&);
+        void refreshGain(const TrackState&);
         void refreshMeter();
         void paint(juce::Graphics& g) override;
         void resized() override;
@@ -145,6 +163,7 @@ private:
                     MasterEffectEditorOpener masterEffectEditorOpenerIn);
 
         void applyProject(const ProjectState& project);
+        void refreshGain(double gain);
         void refreshMeter();
         void paint(juce::Graphics& g) override;
         void resized() override;

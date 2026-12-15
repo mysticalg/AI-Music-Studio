@@ -57,20 +57,19 @@
             </div>
           </div>
           <p class="lede">
-            Mutagen is a native C++ music production app for MIDI-first workflows. It combines a desktop
-            sequencer, piano roll editor, live VST3 hosting, bundled synths and instruments, sample tools,
-            automation, and AI-assisted composition in a standalone Windows-ready workstation.
+            Keep the groove going! Draw the next phrase while the last chord rings, shape a pad and jump back into the mix. Mutagen brings 18 playable instruments,
+            live VST3 hosting, a pattern sequencer and AI-assisted composition together in a native Windows studio.
           </p>
           <div class="hero-actions">
-            <a class="button button-primary" href="https://github.com/mysticalg/AI-Music-Studio/releases">Download latest release</a>
+            <a class="button button-primary" href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0">Download Mutagen 0.4.0</a>
             <a class="button button-secondary" href="https://github.com/mysticalg/AI-Music-Studio">View source on GitHub</a>
             <a class="button button-secondary" href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">Open help guide</a>
-            <a class="button button-secondary" href="virus-synth.html">Read Virus Synth manual</a>
+            <a class="button button-secondary" href="virus-synth.html">Earlier Virus Synth manual</a>
           </div>
           <ul class="hero-points">
-            <li>Desktop AI music studio workflow with sequencer, piano roll, controller lanes, mixer, and arrangement tools.</li>
-            <li>Live VST3 engine with shared playback and editor state, so sound design changes hit the running session immediately.</li>
-            <li>Current supported path is the native app. The deprecated Python shell is no longer part of the shipping workflow.</li>
+            <li><a href="#studio-040">Explore Mutagen 0.4.0</a> with hands-on synth controls and a faster piano roll.</li>
+            <li>Play drum pads with the transport stopped. Open the mixer with F3 and stretch it to see more effects.</li>
+            <li>Explore four editable songs, from a slow night drive to 180 BPM drum and bass.</li>
           </ul>
         </div>
         <div class="hero-card">
@@ -85,6 +84,40 @@
       </header>
 
       <main>
+        <section class="section" id="studio-040">
+          <div class="section-heading">
+            <p class="eyebrow">Out now &middot; Mutagen 0.4.0 &middot; Windows x64</p>
+            <h2>Keep the music running while you write</h2>
+          </div>
+          <div class="shot-grid">
+            <figure class="shot shot-wide">
+              <img src="assets/screenshots/studio7/arrangement.png" alt="Afterimage with nine aligned tracks and the selected instrument on the left" />
+              <figcaption>From the opening pulse to the last chord of Afterimage. Follow each track straight across the grid, shape several clips with one Quantize command and undo them together.</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="assets/screenshots/studio7/pad.png" alt="Pad Synth controls for tone, attack, output and automation" />
+              <figcaption>Give a pad more body, open up the filter or bypass automation while you find a new sound. Switch the lane back on to return to the arrangement.</figcaption>
+            </figure>
+            <figure class="shot">
+              <img src="assets/screenshots/studio7/mixer.png" alt="Expandable insert rows and level meters in the nine-channel mixer" />
+              <figcaption>See the quiet parts of your mix with 60 dB meters. Expand the mixer for more inserts or bring it forward with F3.</figcaption>
+            </figure>
+          </div>
+          <div class="note-grid">
+            <div class="note-card">
+              <h3>Draw straight into playback</h3>
+              <p>Edit a future chord without restarting the notes you’re hearing now. Only the tracks using the pattern need an update. In a nine-track Afterimage test, 48 pencil gestures averaged 4.2 ms each while the engine rendered 128-sample blocks at 48 kHz. This measures editor work on one PC. Device latency varies.</p>
+            </div>
+            <div class="note-card">
+              <h3>Jump to the next phrase</h3>
+              <p>Drag the triangular playhead right in the piano roll. The ruler stays in sight while you scroll through octaves. Shift-click and Alt-click set the loop boundaries.</p>
+            </div>
+            <div class="note-card">
+              <h3>Take the songs apart</h3>
+              <p>Try the breaks in Slipstream, the chords in Night Bus, the pulse of Tidal Glass and the sweeping synths of Afterimage. Open File &gt; Demo Songs in Mutagen and make a copy to remix.</p>
+            </div>
+          </div>
+        </section>
         <section class="section">
           <div class="section-heading">
             <p class="eyebrow">Features</p>
@@ -121,7 +154,7 @@
         <section class="section">
           <div class="section-heading">
             <p class="eyebrow">Screenshots</p>
-            <h2>Mutagen screenshots</h2>
+            <h2>Earlier studio layouts</h2>
           </div>
           <div class="shot-grid">
             <figure class="shot shot-wide">
@@ -179,26 +212,25 @@
         <section class="section">
           <div class="section-heading">
             <p class="eyebrow">Flagship Instrument</p>
-            <h2>Virus Synth manual</h2>
+            <h2>Inside Virus Synth</h2>
           </div>
           <div class="feature-split">
             <figure class="shot">
-              <img src="assets/screenshots/virus/virus-synth-overview.png" alt="Virus Synth bundled VST3 instrument in Mutagen with TI-style panel and LCD editor workflow" />
-              <figcaption>Virus Synth is Mutagen’s flagship bundled VST3 instrument, with a TI-style panel, LCD workflow, preview keyboard, and hardware-inspired modulation pages.</figcaption>
+              <img src="assets/screenshots/studio7/virus.png" alt="Virus Synth with dedicated oscillator and modulation pages" />
+              <figcaption>Explore the new instrument pages and audition patches from the keyboard.</figcaption>
             </figure>
             <div class="feature-copy">
               <p>
-                Virus Synth is the most detailed bundled instrument in the rack. It includes shared oscillator controls,
-                modulation and matrix pages, dual filters, FX pages, a shift layer, and preset browsing through the LCD and OSD workflow.
+                Start with an oscillator, layer a second voice and route modulation to both filters.
+                The new panel puts each stage on its own page and keeps the audition controls in reach.
               </p>
               <ul class="feature-list">
-                <li>LCD-based preset browsing and page navigation</li>
-                <li>Shared oscillator editing with per-oscillator focus</li>
-                <li>Filter, FX, LFO, and matrix pages through the value controls</li>
-                <li>Preview keyboard and background toggle inside the editor</li>
+                <li>Browse patches from the header</li>
+                <li>Shape a sound with dual filters and effects</li>
+                <li>Build movement with six modulation routes</li>
               </ul>
               <div class="hero-actions">
-                <a class="button button-primary" href="virus-synth.html">Read the full manual</a>
+                <a class="button button-primary" href="virus-synth.html">Older LCD editor manual</a>
               </div>
             </div>
           </div>
@@ -212,13 +244,13 @@
           <div class="release-grid">
             <div class="release-card">
               <h3>Local Windows package</h3>
-              <pre><code>powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.3.2</code></pre>
+              <pre><code>powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.0</code></pre>
               <p>The packaging script builds the native app, copies the bundled VST3 instruments, and creates a portable ZIP containing <code>Mutagen.exe</code>.</p>
             </div>
             <div class="release-card">
               <h3>GitHub release automation</h3>
-              <pre><code>git tag v0.3.2
-git push origin main --tags</code></pre>
+              <pre><code>git tag v0.4.0
+git push origin v0.4.0</code></pre>
               <p>Pushing a <code>v*</code> tag triggers the native Windows release workflow and publishes the ZIP, installer, and SHA256 checksums to GitHub Releases.</p>
             </div>
           </div>
@@ -236,7 +268,7 @@ git push origin main --tags</code></pre>
             </div>
             <div class="note-card">
               <h3>Release target</h3>
-              <p>The automated release pipeline currently ships the native Windows build and installer for desktop music production use.</p>
+              <p>The Windows x64 installer and portable ZIP have been tested with all four demos. Check GitHub Releases for other platform builds.</p>
             </div>
             <div class="note-card">
               <h3>Bundled instruments</h3>

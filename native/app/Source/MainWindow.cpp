@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "StudioHardware.h"
 #include "AudioExport.h"
 #include "UiStyle.h"
 #include <BinaryData.h>
@@ -2162,7 +2163,7 @@ void applyThemeToComponentTree(juce::Component& component, const ThemeSpec& them
         applyThemeToComponentTree(*child, theme);
 }
 
-class CompactHeaderLookAndFeel final : public juce::LookAndFeel_V4
+class CompactHeaderLookAndFeel final : public mutagenConsole::Feel
 {
 public:
     juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override
@@ -3607,7 +3608,16 @@ public:
     {
         if (activeMarkerDrag == MarkerDragTarget::none)
         {
-            displayedProject = project;
+            // Transport repaint needs only timeline scalars, never a deep copy of tracks and plugin state.
+            displayedProject.playheadTick = project.playheadTick;
+            displayedProject.leftLocatorTick = project.leftLocatorTick;
+            displayedProject.rightLocatorTick = project.rightLocatorTick;
+            displayedProject.arrangementSnapTicks = project.arrangementSnapTicks;
+            displayedProject.timeSigNumerator = project.timeSigNumerator;
+            displayedProject.timeSigDenominator = project.timeSigDenominator;
+            displayedProject.bpm = project.bpm;
+            displayedProject.loopEnabled = project.loopEnabled;
+            displayedProject.metronomeEnabled = project.metronomeEnabled;
             displayedSequenceLengthTicks = juce::jmax(ticksPerBar(project),
                                                       projectSequenceLengthTicks(project) + ticksPerBar(project));
         }
@@ -3653,6 +3663,7 @@ public:
             transportState << "  |  " << statusText.trim();
         statusLabel.setText(transportState, juce::dontSendNotification);
         repaint(locatorStripBounds.expanded(4));
+        repaint(masterMeterBounds);
     }
 
     void paint(juce::Graphics& g) override
@@ -3666,8 +3677,9 @@ public:
         g.setColour(juce::Colour::fromRGB(66, 72, 86));
         g.drawRoundedRectangle(masterMeterBounds.toFloat(), 6.0f, 1.0f);
 
-        auto leftBounds = masterMeterBounds.removeFromLeft(masterMeterBounds.getWidth() / 2).reduced(4, 4);
-        auto rightBounds = masterMeterBounds.reduced(4, 4);
+        auto meter = masterMeterBounds;
+        auto leftBounds = meter.removeFromLeft(meter.getWidth() / 2).reduced(3, 3);
+        auto rightBounds = meter.reduced(3, 3);
         paintMeterBar(g, leftBounds, masterPeakLeft);
         paintMeterBar(g, rightBounds, masterPeakRight);
 
@@ -3679,30 +3691,27 @@ public:
     {
         auto area = getLocalBounds().reduced(12);
         auto controls = area.removeFromTop(30);
-        homeButton.setBounds(controls.removeFromLeft(72));
-        controls.removeFromLeft(6);
-        playProjectButton.setBounds(controls.removeFromLeft(116));
-        controls.removeFromLeft(6);
-        recordToggle.setBounds(controls.removeFromLeft(60));
-        controls.removeFromLeft(6);
-        playTrackButton.setBounds(controls.removeFromLeft(96));
-        controls.removeFromLeft(6);
-        stopButton.setBounds(controls.removeFromLeft(72));
-        controls.removeFromLeft(14);
-        tempoLabel.setBounds(controls.removeFromLeft(44));
-        tempoSlider.setBounds(controls.removeFromLeft(220));
-        controls.removeFromLeft(10);
-        loopToggle.setBounds(controls.removeFromLeft(72));
-        controls.removeFromLeft(6);
-        metronomeToggle.setBounds(controls.removeFromLeft(110));
-        controls.removeFromLeft(10);
-        setLeftButton.setBounds(controls.removeFromLeft(58));
-        controls.removeFromLeft(6);
-        setRightButton.setBounds(controls.removeFromLeft(58));
-        controls.removeFromLeft(10);
-        cpuUsageLabel.setBounds(controls.removeFromLeft(60));
-        controls.removeFromLeft(8);
-        masterMeterBounds = controls.removeFromLeft(40).reduced(0, 2);
+        // Reserve the right-hand controls before distributing space to the tempo slider.
+        masterMeterBounds = controls.removeFromRight(36).reduced(0, 2);
+        cpuUsageLabel.setBounds(controls.removeFromRight(46));
+        const bool compact = controls.getWidth() < 1050;
+        const auto place = [&](juce::Component& c, int normal, int small)
+        {
+            c.setBounds(controls.removeFromLeft(compact ? small : normal));
+            controls.removeFromLeft(compact ? 3 : 6);
+        };
+        place(homeButton, 72, 50);
+        place(playProjectButton, 116, 90);
+        place(recordToggle, 60, 42);
+        place(playTrackButton, 96, 74);
+        place(stopButton, 72, 48);
+        place(tempoLabel, 44, 40);
+        setRightButton.setBounds(controls.removeFromRight(compact ? 44 : 58));
+        controls.removeFromRight(4);
+        setLeftButton.setBounds(controls.removeFromRight(compact ? 44 : 58));
+        metronomeToggle.setBounds(controls.removeFromRight(compact ? 96 : 110));
+        loopToggle.setBounds(controls.removeFromRight(compact ? 60 : 72));
+        tempoSlider.setBounds(controls.reduced(3, 0));
 
         area.removeFromTop(8);
         playheadLabel.setBounds(area.removeFromTop(22));
@@ -3838,21 +3847,12 @@ private:
         g.setColour(colour);
         g.drawVerticalLine(juce::roundToInt(x), strip.getY() + 3.0f, strip.getBottom() - 4.0f);
 
-        auto cap = juce::Rectangle<float>(x - 10.0f, strip.getY() + 2.0f, 20.0f, 12.0f);
-        g.fillRoundedRectangle(cap, 4.0f);
-        g.setColour(juce::Colours::black.withAlpha(0.85f));
-        g.setFont(ui::strongFont());
-        g.drawText(label, cap.toNearestInt(), juce::Justification::centred);
-
-        juce::Path pointer;
-        pointer.addTriangle(x,
-                            strip.getBottom() - 2.0f,
-                            x - 4.0f,
-                            strip.getBottom() - 9.0f,
-                            x + 4.0f,
-                            strip.getBottom() - 9.0f);
-        g.setColour(colour);
-        g.fillPath(pointer);
+        juce::Path flag;
+        if (label == "P")
+            flag.addTriangle(x - 8.f,strip.getY()+2.f,x + 8.f,strip.getY()+2.f,x,strip.getY()+14.f);
+        else
+            flag.addTriangle(x,strip.getBottom()-2.f,x+(label == "L" ? 13.f : -13.f),strip.getBottom()-2.f,x,strip.getBottom()-15.f);
+        g.fillPath(flag);
     }
 
     float locatorXForTick(int tick) const
@@ -3893,6 +3893,8 @@ private:
             return std::abs(position.x - markerX) <= threshold;
         };
 
+        if (distanceTo(locatorXForTick(displayedProject.playheadTick)) && position.y < locatorStripBounds.getY() + 16)
+            return MarkerDragTarget::playhead;
         if (distanceTo(locatorXForTick(displayedProject.leftLocatorTick)))
             return MarkerDragTarget::leftLocator;
         if (distanceTo(locatorXForTick(displayedProject.rightLocatorTick)))
@@ -4076,7 +4078,8 @@ public:
         summaryLabel.setText("Driver: " + (driverType.isNotEmpty() ? driverType : "Default")
                                  + "\nDevice: " + (outputDevice.isNotEmpty() ? outputDevice : "Unavailable")
                                  + "\nFormat: " + juce::String(juce::jmax(1, sampleRate)) + " Hz"
-                                 + "  |  " + juce::String(juce::jmax(1, bufferSize)) + " samples",
+                                 + "  |  " + juce::String(juce::jmax(1, bufferSize)) + " samples"
+                                 + "  (" + juce::String(1000.0 * bufferSize / juce::jmax(1, sampleRate), 2) + " ms per block)",
                              juce::dontSendNotification);
 
         syncing = true;
@@ -4114,7 +4117,8 @@ public:
         summaryLabel.setText("Driver: " + (snapshot.audioDeviceType.isNotEmpty() ? snapshot.audioDeviceType : "Default")
                                  + "\nDevice: " + (snapshot.audioDeviceName.isNotEmpty() ? snapshot.audioDeviceName : "Unavailable")
                                  + "\nFormat: " + juce::String(juce::jmax(1, sampleRate)) + " Hz"
-                                 + "  |  " + juce::String(juce::jmax(1, bufferSize)) + " samples",
+                                 + "  |  " + juce::String(juce::jmax(1, bufferSize)) + " samples"
+                                 + "  (" + juce::String(1000.0 * bufferSize / juce::jmax(1, sampleRate), 2) + " ms per block)",
                              juce::dontSendNotification);
 
         syncing = true;
@@ -4378,7 +4382,11 @@ private:
         if (applySettings == nullptr)
             return;
 
-        const auto requestedType = selectedDriverType();
+        auto requestedType = selectedDriverType();
+       #if JUCE_WINDOWS
+        if (requestedType.isEmpty())
+            requestedType = "Windows Audio";
+       #endif
         if (requestedType.isEmpty() || requestedType.equalsIgnoreCase(appliedDriverType))
             return;
 
@@ -4613,7 +4621,7 @@ public:
                                                  std::move(meterGetterIn),
                                                  std::move(masterMeterGetterIn));
         mixerViewport.setViewedComponent(mixer.get(), false);
-        mixerViewport.setScrollBarsShown(true, false);
+        mixerViewport.setScrollBarsShown(true, true);
         addAndMakeVisible(mixerViewport);
     }
 
@@ -4703,7 +4711,7 @@ private:
     juce::TextButton exportStemsButton;
     juce::Label audioSummaryLabel;
     std::unique_ptr<TransportPanelComponent> transportPanel;
-    juce::Viewport mixerViewport;
+    MixerViewport mixerViewport;
     std::unique_ptr<MixerComponent> mixer;
 };
 
@@ -4817,7 +4825,7 @@ public:
                                                              arrangementProjectWriter,
                                                              arrangementSelectedSectionGetter,
                                                              arrangementSectionSelectCallback,
-                                                             [this] { return toolModeGetter != nullptr ? toolModeGetter() : EditorToolMode::pencil; },
+                                                             [this] { return toolModeGetter != nullptr ? toolModeGetter() : EditorToolMode::selection; },
                                                              [this] (EditorToolMode mode)
                                                              {
                                                                  if (setToolMode != nullptr)
@@ -4888,6 +4896,8 @@ public:
                     &pianoRollViewport,
                     false);
     }
+
+    PianoRollComponent& notesView() { return *pianoRollView; }
 
     void setNotePreviewCallbacks(PianoRollComponent::NotePreviewCallback noteOnCallback,
                                  PianoRollComponent::NotePreviewCallback noteOffCallback,
@@ -5426,7 +5436,7 @@ public:
         zoomSlider.setRange(12.0, 96.0, 1.0);
         zoomSlider.setChangeNotificationOnlyOnRelease(false);
         zoomSlider.setTextBoxStyle(juce::Slider::TextBoxRight, false, 52, 22);
-        zoomSlider.setTextValueSuffix(" px/beat");
+        zoomSlider.setTextValueSuffix(" px");
         zoomSlider.setValue(initialPixelsPerBeat, juce::dontSendNotification);
         zoomSlider.onValueChange = [this]
         {
@@ -5599,6 +5609,8 @@ public:
         controllerViewport.getHorizontalScrollBar().removeListener(this);
     }
 
+    PianoRollComponent& notesView() { return *noteEditor; }
+
     void setNotePreviewCallbacks(PianoRollComponent::NotePreviewCallback noteOnCallback,
                                  PianoRollComponent::NotePreviewCallback noteOffCallback,
                                  PianoRollComponent::PreviewStopCallback stopPreviewCallback = {})
@@ -5649,7 +5661,7 @@ public:
 
     void refreshFromModel()
     {
-        const auto mode = toolModeGetter != nullptr ? toolModeGetter() : EditorToolMode::pencil;
+        const auto mode = toolModeGetter != nullptr ? toolModeGetter() : EditorToolMode::selection;
         if (showHeader)
         {
             toolHintLabel.setText("Tool: " + editorToolModeLabel(mode) + "  |  Right-click for tools",
@@ -5806,11 +5818,20 @@ private:
 
     void focusInitialNoteViewportIfNeeded()
     {
-        if (!initialNoteViewPending || noteEditor == nullptr || noteViewport.getHeight() <= 0)
+        if (noteEditor == nullptr || noteViewport.getHeight() <= 0) return;
+        auto* pattern = noteEditor->viewPattern();
+        if (!pattern || (!initialNoteViewPending && pattern->id == viewedPatternId))
             return;
 
-        noteViewport.setViewPosition(noteViewport.getViewPositionX(),
-                                     noteEditor->viewPositionYForPitch(60, noteViewport.getHeight()));
+        viewedPatternId = pattern->id;
+        int low = 127, high = 0;
+        for (const auto& note : pattern->notes)
+        {
+            low = juce::jmin(low, note.pitch);
+            high = juce::jmax(high, note.pitch);
+        }
+        noteViewport.setViewPosition(0, noteEditor->viewPositionYForPitch(
+            low > high ? 60 : (low + high) / 2, noteViewport.getHeight()));
         initialNoteViewPending = false;
     }
 
@@ -5849,6 +5870,7 @@ private:
     bool showHeader = true;
     bool syncingScroll = false;
     bool syncingControls = false;
+    juce::String viewedPatternId;
     bool initialNoteViewPending = true;
 
     juce::Label titleLabel;
@@ -9148,7 +9170,7 @@ void discoverBundledVstEntriesRecursive(const juce::File& directory, std::vector
         if (child.isDirectory())
         {
             const auto name = child.getFileName();
-            if (name.endsWithIgnoreCase(".disabled"))
+            if (name.endsWithIgnoreCase(".disabled") || (name == "Resources" && directory.getFileName() == "vsti"))
                 continue;
 
             if (name.endsWithIgnoreCase(".vst3"))
@@ -9171,8 +9193,8 @@ void discoverBundledVstEntriesRecursive(const juce::File& directory, std::vector
 juce::File findBundledVstDirectory()
 {
     juce::Array<juce::File> baseDirectories;
-    baseDirectories.add(juce::File::getCurrentWorkingDirectory());
     baseDirectories.add(juce::File::getSpecialLocation(juce::File::currentApplicationFile).getParentDirectory());
+    baseDirectories.add(juce::File::getCurrentWorkingDirectory());
 
     for (const auto& baseDirectory : baseDirectories)
     {
@@ -9929,7 +9951,56 @@ StudioShellComponent::TrackTableModel::TrackTableModel(StudioShellComponent& own
 
 int StudioShellComponent::TrackTableModel::getNumRows()
 {
-    return static_cast<int>(owner.documentState.project.tracks.size()) + 1;
+    return displayRow((int)owner.documentState.project.tracks.size()) + 1;
+}
+
+int StudioShellComponent::TrackTableModel::displayRow(int track) const
+{
+    int row = track;
+    const auto& tracks = owner.documentState.project.tracks;
+    for (int i = 0; i < track && i < (int)tracks.size(); ++i)
+        if (!tracks[(size_t)i].arrangementVisibleAutomationTargets.isEmpty())
+            row += visibleArrangementAutomationTargets(tracks[(size_t)i]).size();
+    return row;
+}
+
+int StudioShellComponent::TrackTableModel::trackAt(int row, juce::String* target) const
+{
+    if (row < 0) return -1;
+    int index = 0;
+    for (const auto& track : owner.documentState.project.tracks)
+    {
+        if (row-- == 0) return index;
+        if (!track.arrangementVisibleAutomationTargets.isEmpty())
+        {
+            const auto lanes = visibleArrangementAutomationTargets(track);
+            if (row < lanes.size())
+            {
+                if (target) *target = lanes[row];
+                return index;
+            }
+            row -= lanes.size();
+        }
+        ++index;
+    }
+    return index;
+}
+
+void StudioShellComponent::TrackTableModel::listWasScrolled()
+{
+    owner.syncTrackScroll(true);
+}
+
+void StudioShellComponent::syncTrackScroll(bool fromList)
+{
+    if (syncingScroll || !arrangementViewport.onScroll || !arrangementOverview) return;
+    const juce::ScopedValueSetter<bool> guard(syncingScroll,true);
+    auto* table = trackTable.getViewport();
+    auto& dest = fromList ? (juce::Viewport&)arrangementViewport : *table;
+    const int y = fromList ? table->getViewPositionY() : arrangementViewport.getViewPositionY();
+    if (dest.getViewPositionY() != y)
+        dest.setViewPosition(dest.getViewPositionX(), y);
+    arrangementOverview->setRulerY(arrangementViewport.getViewPositionY());
 }
 
 void StudioShellComponent::TrackTableModel::backgroundClicked(const juce::MouseEvent& event)
@@ -9944,6 +10015,13 @@ void StudioShellComponent::TrackTableModel::paintRowBackground(juce::Graphics& g
                                                                int height,
                                                                bool rowIsSelected)
 {
+    juce::String target;
+    rowNumber = trackAt(rowNumber, &target);
+    if (target.isNotEmpty())
+    {
+        g.fillAll(juce::Colour(0xff171c23));
+        return;
+    }
     juce::ignoreUnused(height);
 
     const auto background = (rowNumber % 2) == 0 ? juce::Colour::fromRGB(26, 29, 36)
@@ -9958,7 +10036,7 @@ void StudioShellComponent::TrackTableModel::paintRowBackground(juce::Graphics& g
     }
 
     const auto trackColour = trackDisplayColour(owner.documentState.project.tracks[static_cast<size_t>(rowNumber)], rowNumber);
-    g.setColour(trackColour.withAlpha(rowIsSelected ? 0.78f : 0.16f));
+    g.setColour(trackColour.withAlpha(rowIsSelected ? 0.38f : 0.065f));
     g.fillRect(0, 0, width, height);
     g.setColour(trackColour);
     g.fillRect(0, 0, 5, height);
@@ -9971,6 +10049,19 @@ void StudioShellComponent::TrackTableModel::paintCell(juce::Graphics& g,
                                                       int height,
                                                       bool rowIsSelected)
 {
+    juce::String target;
+    rowNumber = trackAt(rowNumber, &target);
+    if (target.isNotEmpty())
+    {
+        if (columnId == kColumnName)
+        {
+            g.setColour(juce::Colour(0xffa7bdce));
+            g.setFont(ui::font());
+            g.drawText(automationTargetLabel(owner.documentState.project.tracks[(size_t)rowNumber], target),
+                       12,0,width-16,height,juce::Justification::centredLeft,true);
+        }
+        return;
+    }
     juce::ignoreUnused(height);
     if (rowNumber < 0)
         return;
@@ -9981,7 +10072,7 @@ void StudioShellComponent::TrackTableModel::paintCell(juce::Graphics& g,
         {
             g.setColour(rowIsSelected ? juce::Colours::white : juce::Colour::fromRGB(144, 154, 171));
             g.setFont(columnId == kColumnName ? ui::sectionFont() : ui::font());
-            const auto text = columnId == kColumnName ? "Double-click to add track" : "New Track";
+            const auto text = columnId == kColumnName ? "+ Add track" : "New Track";
             g.drawText(text, 8, 0, width - 12, height, juce::Justification::centredLeft, true);
         }
         return;
@@ -10019,7 +10110,8 @@ void StudioShellComponent::TrackTableModel::paintCell(juce::Graphics& g,
         const auto inactiveChipColour = disabled
             ? juce::Colour::fromRGB(30, 34, 42)
             : juce::Colour::fromRGB(38, 43, 52).interpolatedWith(accentColour, rowIsSelected ? 0.14f : 0.09f);
-        g.setColour(active ? accentColour : inactiveChipColour);
+        mutagenConsole::press(g,chipBounds,accentColour,active,false,false);
+        g.setColour(active ? accentColour : inactiveChipColour.withAlpha(.45f));
         g.fillRoundedRectangle(chipBounds.toFloat(), 6.0f);
         g.setColour(active ? accentColour.brighter(0.12f)
                            : (disabled
@@ -10032,7 +10124,13 @@ void StudioShellComponent::TrackTableModel::paintCell(juce::Graphics& g,
                                ? juce::Colour::fromRGB(112, 120, 134)
                                : juce::Colour::fromRGB(222, 228, 236)));
         g.setFont(ui::strongFont());
-        g.drawText(label, chipBounds, juce::Justification::centred, false);
+       #if MUTAGEN_HARDWARE_ART
+        if (isVstColumn)
+            mutagenIcons::draw(g,mutagenIcons::Symbol::keys,chipBounds.withSizeKeepingCentre(17,17).toFloat(),
+                               disabled ? juce::Colour(0xff666a73) : active ? juce::Colour(0xff10161f) : accentColour);
+        else
+       #endif
+            g.drawText(label, chipBounds, juce::Justification::centred, false);
 
         g.setColour(juce::Colour::fromRGB(45, 50, 62));
         g.fillRect(width - 1, 0, 1, height);
@@ -10071,7 +10169,7 @@ void StudioShellComponent::TrackTableModel::paintCell(juce::Graphics& g,
     auto textColour = rowIsSelected ? trackTextColour(trackColour)
                                     : juce::Colour::fromRGB(227, 233, 241);
     if (!rowIsSelected && columnId == kColumnName)
-        textColour = trackColour.brighter(0.18f);
+        textColour = trackColour.interpolatedWith(juce::Colours::white, 0.66f);
 
     g.setColour(textColour);
     g.setFont(columnId == kColumnName ? ui::sectionFont() : ui::font());
@@ -10083,18 +10181,54 @@ void StudioShellComponent::TrackTableModel::paintCell(juce::Graphics& g,
 
 void StudioShellComponent::TrackTableModel::selectedRowsChanged(int)
 {
-    if (!juce::isPositiveAndBelow(owner.trackTable.getSelectedRow(),
+    if (!juce::isPositiveAndBelow(owner.getSelectedTrackIndex(),
                                   static_cast<int>(owner.documentState.project.tracks.size())))
         return;
 
     owner.ensureSelectedMidiSectionForTrack(owner.getSelectedTrackIndex());
     owner.refreshInspector();
-    owner.updateEditorState();
+    owner.refreshSelection();
     owner.scheduleSelectedTrackRackPreviewWarmup();
+}
+
+// Use a transparent hit target so toggling a switch does not select a different
+// track, rebuild the inspector or schedule a rack warm-up before the mix changes.
+juce::Component* StudioShellComponent::TrackTableModel::refreshComponentForCell(int row, int column, bool selected, juce::Component* existing)
+{
+    struct SwitchTarget final : juce::Component
+    {
+        TrackTableModel* model = nullptr;
+        int index = 0, id = 0;
+        bool selected = false;
+        void paint(juce::Graphics& g) override { model->paintCell(g, index, id, getWidth(), getHeight(), selected); }
+        void mouseDown(const juce::MouseEvent& event) override { model->cellClicked(index, id, event); }
+    };
+    juce::String lane;
+    trackAt(row,&lane);
+    if (lane.isNotEmpty() || (column != kColumnMute && column != kColumnSolo))
+    {
+        delete existing;
+        return nullptr;
+    }
+    auto* target = existing ? static_cast<SwitchTarget*>(existing) : new SwitchTarget();
+    target->selected = selected;
+    target->model = this;
+    target->index = row;
+    target->id = column;
+    target->setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    return target;
 }
 
 void StudioShellComponent::TrackTableModel::cellClicked(int rowNumber, int columnId, const juce::MouseEvent& event)
 {
+    juce::String target;
+    rowNumber = trackAt(rowNumber, &target);
+    if (target.isNotEmpty())
+    {
+        owner.setSelectedTrackIndex(rowNumber);
+        if (event.mods.isPopupMenu()) owner.showTrackContextMenu(rowNumber,event.getScreenPosition().roundToInt());
+        return;
+    }
     if (!juce::isPositiveAndBelow(rowNumber, static_cast<int>(owner.documentState.project.tracks.size())))
     {
         if (event.mods.isLeftButtonDown() && event.getNumberOfClicks() >= 2)
@@ -10102,67 +10236,51 @@ void StudioShellComponent::TrackTableModel::cellClicked(int rowNumber, int colum
         return;
     }
 
-    owner.setSelectedTrackIndex(rowNumber);
-    if (!event.mods.isRightButtonDown()
-        && (columnId == kColumnMute || columnId == kColumnSolo || columnId == kColumnVstView || columnId == kColumnVolume))
+    if (!event.mods.isPopupMenu() && (columnId == kColumnMute || columnId == kColumnSolo))
     {
-        auto updatedTrack = owner.documentState.project.tracks[static_cast<size_t>(rowNumber)];
-        if (columnId == kColumnMute)
+        owner.toggleTrackSwitch(rowNumber, columnId == kColumnSolo);
+        return;
+    }
+    owner.setSelectedTrackIndex(rowNumber);
+    if (!event.mods.isPopupMenu() && (columnId == kColumnVstView || columnId == kColumnVolume))
+    {
+        const auto& updatedTrack = owner.documentState.project.tracks[(size_t) rowNumber];
+        if (columnId == kColumnVolume)
         {
-            updatedTrack.mute = !updatedTrack.mute;
-            owner.applyTrackStateEdit(rowNumber, updatedTrack, "Toggle Mute");
-            owner.trackTable.repaint(owner.trackTable.getRowPosition(rowNumber, true));
+            if (owner.isMixerWindowVisible())
+                owner.setMixerWindowVisible(false);
+            else
+                owner.focusMixerPanel();
         }
         else
         {
-            if (columnId == kColumnSolo)
+            const bool canToggleVstView = updatedTrack.trackType != "sample"
+                && updatedTrack.instrumentMode.containsIgnoreCase("VST");
+            if (!canToggleVstView)
+                return;
+            if (auto* session = owner.findRackEditorSession(rowNumber);
+                session != nullptr && session->editorOpen)
             {
-                updatedTrack.solo = !updatedTrack.solo;
-                owner.applyTrackStateEdit(rowNumber, updatedTrack, "Toggle Solo");
-                owner.trackTable.repaint(owner.trackTable.getRowPosition(rowNumber, true));
-            }
-            else
-            {
-                if (columnId == kColumnVolume)
+                const auto closeResult = owner.nativeVstHost.closeAudioEngineTrackEditor(rowNumber);
+                if (closeResult.failed())
                 {
-                    if (owner.isMixerWindowVisible())
-                        owner.setMixerWindowVisible(false);
-                    else
-                        owner.focusMixerPanel();
+                    juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
+                                                           "Editor Close Failed",
+                                                           closeResult.getErrorMessage());
                 }
                 else
                 {
-                    const bool canToggleVstView = updatedTrack.trackType != "sample"
-                        && updatedTrack.instrumentMode.containsIgnoreCase("VST");
-                    if (!canToggleVstView)
-                        return;
-
-                    if (auto* session = owner.findRackEditorSession(rowNumber);
-                        session != nullptr && session->editorOpen)
-                    {
-                        const auto closeResult = owner.nativeVstHost.closeAudioEngineTrackEditor(rowNumber);
-                        if (closeResult.failed())
-                        {
-                            juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
-                                                                   "Editor Close Failed",
-                                                                   closeResult.getErrorMessage());
-                        }
-                        else
-                        {
-                            owner.closeRackEditorSession(rowNumber);
-                            owner.refreshPollingTimerState();
-                            owner.updateEditorState();
-                            owner.statusLabel.setText("Hid VST editor for " + updatedTrack.name + ".", juce::dontSendNotification);
-                        }
-                    }
-                    else
-                    {
-                        owner.openSelectedTrackRackEditor();
-                    }
-
-                    owner.trackTable.repaint();
+                    owner.closeRackEditorSession(rowNumber);
+                    owner.refreshPollingTimerState();
+                    owner.updateEditorState();
+                    owner.statusLabel.setText("Hid VST editor for " + updatedTrack.name + ".", juce::dontSendNotification);
                 }
             }
+            else
+            {
+                owner.openSelectedTrackRackEditor();
+            }
+            owner.trackTable.repaint();
         }
         return;
     }
@@ -10573,7 +10691,7 @@ StudioShellComponent::StudioShellComponent()
             return { transportMasterPeakLeft, transportMasterPeakRight };
         });
     mixerViewport.setViewedComponent(mixerComponent.get(), false);
-    mixerViewport.setScrollBarsShown(true, false);
+    mixerViewport.setScrollBarsShown(true, true);
     addAndMakeVisible(mixerViewport);
 
     samplesLabel.setText("Samples", juce::dontSendNotification);
@@ -10661,6 +10779,10 @@ StudioShellComponent::StudioShellComponent()
         {
             setEditorToolMode(mode);
         });
+    arrangementOverview->hasTrackList = true;
+    arrangementOverview->seek = [this](int tick){ setTransportPlayheadTick(tick); };
+    arrangementOverview->moveLeft = [this](int tick){ setTransportLeftLocatorTick(tick); };
+    arrangementOverview->moveRight = [this](int tick){ setTransportRightLocatorTick(tick); };
     arrangementOverview->setZoomChangedCallback([this] (float pixelsPerBar)
                                                 {
                                                     if (std::abs(arrangementZoomPixelsPerBar - pixelsPerBar) < 0.01f)
@@ -10738,6 +10860,7 @@ StudioShellComponent::StudioShellComponent()
                                                pianoRollRowHeightPixels = rowHeightPixels;
                                                applyEditorViewScaleState();
                                            });
+    connectRoll(*pianoRoll);
     pianoRoll->setNotePreviewCallbacks([this] (int pitch, int velocity)
                                        {
                                            previewSelectedTrackMidiNoteOn(pitch, velocity);
@@ -10954,6 +11077,35 @@ StudioShellComponent::StudioShellComponent()
     metronomeToggle.setLookAndFeel(compactHeaderLookAndFeel.get());
     metronomeToggle.onClick = [this] { setTransportMetronomeEnabled(metronomeToggle.getToggleState()); };
 
+    activeToolLabel.setText(editorToolModeLabel(editorToolMode), juce::dontSendNotification);
+    activeToolLabel.setFont(ui::strongFont());
+    activeToolLabel.setTooltip("Active tool. Right-click the arrangement to change tools.");
+    addAndMakeVisible(activeToolLabel);
+    createToolbarButton(transportShortcut, "Transport  F2");
+    createToolbarButton(mixerShortcut, "Mixer  F3");
+    createToolbarButton(fitShortcut, "Fit Song  F4");
+    fitShortcut.setTooltip("Fit the song to the window. Press F4 again to restore your layout.");
+    fitShortcut.onClick = [this] { toggleFitSong(); };
+    createToolbarButton(detailsToggle, "Details");
+    addAndMakeVisible(inspectorInstrument);
+    addAndMakeVisible(inspectorMix);
+    addAndMakeVisible(inspectorChain);
+    inspectorChain.setJustificationType(juce::Justification::topLeft);
+    inspectorChain.setFont(ui::font());
+    inspectorInstrument.onClick = [this]{ openSelectedTrackRackEditor(); };
+    inspectorMix.onClick = [this]{ setMixerWindowVisible(true); };
+    detailsToggle.setClickingTogglesState(true);
+    detailsToggle.onClick = [this] { refreshInspector(); resized(); };
+    for (auto* label : { &trackSummary, &volumeCaption, &panCaption, &instrumentCaption })
+    {
+        label->setFont(ui::font());
+        addAndMakeVisible(label);
+    }
+    instrumentCaption.setText("Instrument", juce::dontSendNotification);
+    volumeCaption.setText("Volume", juce::dontSendNotification);
+    panCaption.setText("Pan", juce::dontSendNotification);
+    transportShortcut.onClick = [this]{ setTransportWindowVisible(true); };
+    mixerShortcut.onClick = [this]{ setMixerWindowVisible(true); };
     createToolbarButton(midiInsertToggle, "MIDI In");
     midiInsertToggle.setClickingTogglesState(true);
     midiInsertToggle.setToggleState(midiInsertEnabled, juce::dontSendNotification);
@@ -10965,12 +11117,13 @@ StudioShellComponent::StudioShellComponent()
         persistSessionState();
     };
 
-    trackTable.getHeader().addColumn("Mute", kColumnMute, 58, 52, 72);
-    trackTable.getHeader().addColumn("Solo", kColumnSolo, 58, 52, 72);
-    trackTable.getHeader().addColumn("VST", kColumnVstView, 54, 48, 68);
-    trackTable.getHeader().addColumn("Rack / Instrument", kColumnRack, 220, 140, 340);
-    trackTable.getHeader().addColumn("Track", kColumnName, 180, 80, 320);
-    trackTable.getHeader().addColumn("Vol", kColumnVolume, 52, 42, 72);
+    trackTable.getHeader().addColumn("Mute", kColumnMute, 44, 40, 72);
+    trackTable.getHeader().addColumn("Solo", kColumnSolo, 44, 40, 72);
+    trackTable.getHeader().addColumn("VST", kColumnVstView, 44, 40, 68);
+    trackTable.getHeader().addColumn("Track", kColumnName, 156, 80, 320);
+    trackTable.getHeader().addColumn("Vol", kColumnVolume, 46, 42, 72);
+    trackTable.getHeader().addColumn("Instrument", kColumnRack, 128, 120, 340);
+
     trackTable.getHeader().addColumn("Type", kColumnType, 90, 60, 140);
     trackTable.getHeader().addColumn("Mode", kColumnMode, 140, 100, 220);
     trackTable.getHeader().addColumn("Notes", kColumnNotes, 70, 50, 100);
@@ -10978,9 +11131,16 @@ StudioShellComponent::StudioShellComponent()
     trackTable.getHeader().addColumn("Pan", kColumnPan, 70, 50, 90);
     trackTable.getHeader().addColumn("Arm", kColumnFlags, 72, 56, 120);
     trackTable.setHeaderHeight(24);
-    trackTable.setRowHeight(juce::roundToInt(arrangementLaneHeightPixels));
+    trackTable.setRowHeight(juce::jlimit(22, 80, juce::roundToInt(arrangementLaneHeightPixels)));
     trackTable.setColour(juce::ListBox::backgroundColourId, juce::Colour::fromRGB(20, 22, 28));
-    trackTable.setOutlineThickness(1);
+    trackTable.setOutlineThickness(0);
+    trackTable.getViewport()->setScrollBarThickness(11);
+    arrangementViewport.setScrollBarThickness(11);
+    arrangementViewport.onScroll = [this](int y)
+    {
+        if (arrangementOverview) arrangementOverview->setRulerY(y);
+        syncTrackScroll(false);
+    };
     addAndMakeVisible(trackTable);
 
     midiInputDeviceConnection = juce::MidiDeviceListConnection::make(
@@ -11015,6 +11175,22 @@ StudioShellComponent::StudioShellComponent()
 
 StudioShellComponent::~StudioShellComponent()
 {
+    arrangementViewport.onScroll = nullptr;
+    trackTable.setModel(nullptr);
+    for (const auto& session : rackEditorSessions)
+    {
+        if (!session || !session->editorOpen || !juce::isPositiveAndBelow(session->trackIndex, static_cast<int>(documentState.project.tracks.size())))
+            continue;
+        auto& track = documentState.project.tracks[static_cast<size_t>(session->trackIndex)];
+        const auto state = nativeVstHost.captureInstrumentState(session->trackIndex);
+        if (state.isNotEmpty())
+        {
+            track.vstiStateBase64 = state;
+            NativeVstHostSession::RackParameterSnapshot snapshot;
+            if (nativeVstHost.queryAudioEngineTrackParameterSnapshot(session->trackIndex, snapshot).wasOk())
+                track.vstiParameters = snapshot.parameterValues;
+        }
+    }
     persistSessionState();
     cancelPendingUpdate();
     midiInputDeviceConnection.reset();
@@ -11025,6 +11201,10 @@ StudioShellComponent::~StudioShellComponent()
     aceStepGenerateButton.setLookAndFeel(nullptr);
     loopToggle.setLookAndFeel(nullptr);
     metronomeToggle.setLookAndFeel(nullptr);
+    transportShortcut.setLookAndFeel(nullptr);
+    mixerShortcut.setLookAndFeel(nullptr);
+    fitShortcut.setLookAndFeel(nullptr);
+    detailsToggle.setLookAndFeel(nullptr);
     midiInsertToggle.setLookAndFeel(nullptr);
     tempoSlider.setLookAndFeel(nullptr);
     timeSignatureNumeratorBox.setLookAndFeel(nullptr);
@@ -11178,12 +11358,12 @@ void StudioShellComponent::persistSessionState() const
 
     windowStateSettings->setValue("session_project_file", currentProjectFile.getFullPathName());
     windowStateSettings->setValue("session_dirty", dirty);
-    windowStateSettings->setValue("session_arrangement_zoom_pixels_per_bar", arrangementZoomPixelsPerBar);
-    windowStateSettings->setValue("session_arrangement_lane_height_pixels", arrangementLaneHeightPixels);
+    windowStateSettings->setValue("session_arrangement_zoom_pixels_per_bar", fitActive ? savedZoom : arrangementZoomPixelsPerBar);
+    windowStateSettings->setValue("session_arrangement_lane_height_pixels", fitActive ? savedLaneHeight : arrangementLaneHeightPixels);
     windowStateSettings->setValue("session_piano_roll_zoom_pixels_per_beat", pianoRollZoomPixelsPerBeat);
     windowStateSettings->setValue("session_piano_roll_row_height_pixels", pianoRollRowHeightPixels);
-    windowStateSettings->setValue("session_left_pane_width_pixels", leftPaneWidthPixels);
-    windowStateSettings->setValue("session_left_pane_track_list_height_pixels", leftPaneTrackListHeightPixels);
+    windowStateSettings->setValue("session_left_pane_width_pixels", fitActive ? savedSplitWidth : leftPaneWidthPixels);
+    windowStateSettings->setValue("session_left_pane_track_list_height_pixels", fitActive ? savedSplitHeight : leftPaneTrackListHeightPixels);
     windowStateSettings->setValue("session_midi_insert_enabled", midiInsertEnabled);
     windowStateSettings->setValue("session_transport_record_enabled", transportRecordEnabled);
     windowStateSettings->setValue("session_midi_input_identifier", preferredMidiInputIdentifier);
@@ -11513,6 +11693,11 @@ void StudioShellComponent::paint(juce::Graphics& g)
     g.setGradientFill(background);
     g.fillRect(getLocalBounds());
 
+    g.setColour(theme.surface);
+    g.fillRoundedRectangle(trackInspectorBounds.toFloat(),6.f);
+    mutagenConsole::panel(g,trackInspectorBounds,.43f);
+    g.setColour(theme.outline);
+    g.drawRoundedRectangle(trackInspectorBounds.toFloat(),6.f,1.f);
     if (!leftPaneResizeHandleBounds.isEmpty())
     {
         auto handle = leftPaneResizeHandleBounds.toFloat();
@@ -11531,58 +11716,72 @@ void StudioShellComponent::paint(juce::Graphics& g)
 void StudioShellComponent::resized()
 {
     auto bounds = getLocalBounds();
-    auto headerArea = bounds.removeFromTop(68);
+    const bool compactBar = bounds.getWidth() < 1360;
+    auto headerArea = bounds.removeFromTop(compactBar ? 116 : 88);
     headerLogo.setBounds(8, 5, 50, 50);
 
     auto headerContent = headerArea.reduced(10, 4);
     headerContent.removeFromLeft(56);
     headerContent.removeFromLeft(8);
 
-    auto lcdArea = headerContent.removeFromRight(juce::jlimit(152, 196, headerContent.getWidth() / 7));
+    auto lcdArea = headerContent.removeFromRight(juce::jlimit(188, 196, headerContent.getWidth() / 7));
     headerContent.removeFromRight(8);
     if (headerTimecodeDisplay != nullptr)
         headerTimecodeDisplay->setBounds(lcdArea.reduced(0, 1));
 
-    auto fileArea = headerContent.removeFromTop(12);
+    auto fileArea = headerContent.removeFromTop(18);
     auto fileTextArea = fileArea;
     aiStatusSummaryLabel.setBounds(fileTextArea.removeFromRight(juce::jlimit(140, 280, fileArea.getWidth() / 5)));
     fileTextArea.removeFromRight(6);
     fileLabel.setBounds(fileTextArea);
 
     headerContent.removeFromTop(2);
-    auto toolbar1 = headerContent.removeFromTop(20);
+    auto toolbar1 = headerContent.removeFromTop(26);
     playProjectButton.setBounds(toolbar1.removeFromLeft(64));
     toolbar1.removeFromLeft(3);
-    recordToggle.setBounds(toolbar1.removeFromLeft(46));
+    recordToggle.setBounds(toolbar1.removeFromLeft(52));
     toolbar1.removeFromLeft(3);
     aiComposeButton.setBounds(toolbar1.removeFromLeft(76));
     toolbar1.removeFromLeft(6);
     aceStepGenerateButton.setBounds(toolbar1.removeFromLeft(112));
     toolbar1.removeFromLeft(6);
-    loopToggle.setBounds(toolbar1.removeFromLeft(48));
+    loopToggle.setBounds(toolbar1.removeFromLeft(56));
     toolbar1.removeFromLeft(4);
-    metronomeToggle.setBounds(toolbar1.removeFromLeft(52));
+    metronomeToggle.setBounds(toolbar1.removeFromLeft(61));
     toolbar1.removeFromLeft(4);
-    midiInsertToggle.setBounds(toolbar1.removeFromLeft(60));
+    midiInsertToggle.setBounds(toolbar1.removeFromLeft(68));
+    toolbar1.removeFromLeft(12);
+    transportShortcut.setBounds(toolbar1.removeFromLeft(98));
+    toolbar1.removeFromLeft(4);
+    mixerShortcut.setBounds(toolbar1.removeFromLeft(78));
+    toolbar1.removeFromLeft(8);
+    fitShortcut.setBounds(toolbar1.removeFromLeft(94));
+    toolbar1.removeFromLeft(4);
+    activeToolLabel.setBounds(toolbar1.removeFromLeft(78));
 
     headerContent.removeFromTop(2);
-    auto toolbar2 = headerContent.removeFromTop(20);
-    tempoLabel.setBounds(toolbar2.removeFromLeft(36));
+    auto toolbar2 = headerContent.removeFromTop(24);
+    tempoLabel.setBounds(toolbar2.removeFromLeft(44));
     tempoSlider.setBounds(toolbar2.removeFromLeft(118));
     toolbar2.removeFromLeft(4);
-    timeSignatureLabel.setBounds(toolbar2.removeFromLeft(42));
-    timeSignatureNumeratorBox.setBounds(toolbar2.removeFromLeft(36));
+    timeSignatureLabel.setBounds(toolbar2.removeFromLeft(53));
+    timeSignatureNumeratorBox.setBounds(toolbar2.removeFromLeft(56));
     timeSignatureSlashLabel.setBounds(toolbar2.removeFromLeft(10));
-    timeSignatureDenominatorBox.setBounds(toolbar2.removeFromLeft(36));
+    timeSignatureDenominatorBox.setBounds(toolbar2.removeFromLeft(56));
     toolbar2.removeFromLeft(4);
     patternBarsLabel.setBounds(toolbar2.removeFromLeft(64));
-    patternBarsBox.setBounds(toolbar2.removeFromLeft(84));
+    patternBarsBox.setBounds(toolbar2.removeFromLeft(79));
     toolbar2.removeFromLeft(4);
     keyQuantizeLabel.setBounds(toolbar2.removeFromLeft(66));
-    keyQuantizeBox.setBounds(toolbar2.removeFromLeft(138));
+    keyQuantizeBox.setBounds(toolbar2.removeFromLeft(136));
     toolbar2.removeFromLeft(4);
-    arrangementSnapLabel.setBounds(toolbar2.removeFromLeft(50));
-    arrangementSnapBox.setBounds(toolbar2.removeFromLeft(82));
+    if (compactBar)
+    {
+        headerContent.removeFromTop(4);
+        toolbar2 = headerContent.removeFromTop(24);
+    }
+    arrangementSnapLabel.setBounds(toolbar2.removeFromLeft(52));
+    arrangementSnapBox.setBounds(toolbar2.removeFromLeft(97));
     toolbar2.removeFromLeft(4);
     arrangementZoomLabel.setBounds(toolbar2.removeFromLeft(50));
     arrangementZoomSlider.setBounds(toolbar2.removeFromLeft(102));
@@ -11613,89 +11812,84 @@ void StudioShellComponent::resized()
     area.removeFromTop(5);
 
     auto workspaceArea = area;
-    const auto minLeftWidth = 300;
-    const auto maxLeftWidth = juce::jmax(minLeftWidth, workspaceArea.getWidth() - 420);
+    // A persistent inspector, row-aligned track list and timeline share one canvas height.
+    const int inspectorWidth = juce::jlimit(218,282,workspaceArea.getWidth()/6);
+    trackInspectorBounds = workspaceArea.removeFromLeft(inspectorWidth);
+    workspaceArea.removeFromLeft(8);
+    auto inspectorArea = trackInspectorBounds.reduced(10,8);
+    const int minLeftWidth = 268;
+    const int maxLeftWidth = juce::jmax(minLeftWidth,workspaceArea.getWidth() - 358);
     if (leftPaneWidthPixels <= 0)
-        leftPaneWidthPixels = juce::jlimit(minLeftWidth,
-                                           juce::jmax(minLeftWidth, 520),
-                                           juce::roundToInt(static_cast<float>(workspaceArea.getWidth()) * 0.34f));
-    leftPaneWidthPixels = juce::jlimit(minLeftWidth, maxLeftWidth, leftPaneWidthPixels);
-
-    auto leftColumn = workspaceArea.removeFromLeft(leftPaneWidthPixels);
-    leftPaneResizeHandleBounds = workspaceArea.removeFromLeft(14);
+        leftPaneWidthPixels = juce::jlimit(298,388,workspaceArea.getWidth()/3);
+    const int listWidth = juce::jlimit(minLeftWidth,maxLeftWidth,leftPaneWidthPixels);
+    auto listArea = workspaceArea.removeFromLeft(listWidth);
+    leftPaneResizeHandleBounds = workspaceArea.removeFromLeft(9);
     auto sequenceArea = workspaceArea;
-
-    const auto leftHeight = leftColumn.getHeight();
-    const auto trackCount = juce::jmax(1, static_cast<int>(documentState.project.tracks.size()));
-    const auto resizeHandleHeight = 12;
-    const auto minimumInspectorAreaHeight = 170;
-    const auto minimumTrackTableHeight = trackTable.getHeaderHeight()
-                                         + (juce::jmax(2, juce::jmin(trackCount, 2)) * trackTable.getRowHeight())
-                                         + 2;
-    const auto desiredTrackTableHeight = trackTable.getHeaderHeight() + (trackCount * trackTable.getRowHeight()) + 2;
-    const auto maximumTrackTableHeight = juce::jmax(minimumTrackTableHeight,
-                                                    leftHeight - minimumInspectorAreaHeight - resizeHandleHeight - 10);
-    if (leftPaneTrackListHeightPixels <= 0)
-        leftPaneTrackListHeightPixels = juce::jmin(desiredTrackTableHeight, maximumTrackTableHeight);
-    leftPaneTrackListHeightPixels = juce::jlimit(minimumTrackTableHeight,
-                                                 maximumTrackTableHeight,
-                                                 leftPaneTrackListHeightPixels);
-
-    trackTable.setBounds(leftColumn.removeFromTop(leftPaneTrackListHeightPixels));
-    leftColumn.removeFromTop(6);
-    leftPaneTrackListResizeHandleBounds = leftColumn.removeFromTop(resizeHandleHeight);
-    leftColumn.removeFromTop(6);
+    leftPaneTrackListResizeHandleBounds = {};
+    trackTable.setBounds(listArea);
+    const auto compactNameWidth = juce::jlimit(80,260,listWidth - 178);
+    if (listWidth < 435 && trackTable.getHeader().getColumnWidth(kColumnName) != compactNameWidth)
+        trackTable.getHeader().setColumnWidth(kColumnName,compactNameWidth);
     inspectorViewport.setBounds({});
-    inspectorContent.setSize(0, 0);
+    inspectorContent.setSize(0,0);
 
-    const auto controlHeight = 22;
-    const auto smallGap = 4;
-    const auto sectionGap = 6;
-    auto inspectorArea = leftColumn;
-
-    inspectorLabel.setBounds(inspectorArea.removeFromTop(20));
-    inspectorArea.removeFromTop(smallGap);
-
-    trackNameEditor.setBounds(inspectorArea.removeFromTop(controlHeight));
-    inspectorArea.removeFromTop(smallGap);
-
-    auto typeRow = inspectorArea.removeFromTop(controlHeight);
-    auto typeWidth = juce::roundToInt(static_cast<float>(typeRow.getWidth()) * 0.44f);
-    trackTypeEditor.setBounds(typeRow.removeFromLeft(typeWidth));
-    typeRow.removeFromLeft(smallGap);
-    instrumentModeEditor.setBounds(typeRow);
-    inspectorArea.removeFromTop(smallGap);
-
-    instrumentEditor.setBounds(inspectorArea.removeFromTop(controlHeight));
-    inspectorArea.removeFromTop(smallGap);
-    rackVstEditor.setBounds(inspectorArea.removeFromTop(controlHeight));
-    inspectorArea.removeFromTop(smallGap);
-
-    auto midiRow = inspectorArea.removeFromTop(controlHeight);
-    auto halfWidth = juce::roundToInt(static_cast<float>(midiRow.getWidth()) * 0.5f) - (smallGap / 2);
-    midiChannelSlider.setBounds(midiRow.removeFromLeft(halfWidth));
-    midiRow.removeFromLeft(smallGap);
-    midiProgramSlider.setBounds(midiRow);
-    inspectorArea.removeFromTop(smallGap);
-
-    auto mixRow = inspectorArea.removeFromTop(controlHeight);
-    volumeSlider.setBounds(mixRow.removeFromLeft(halfWidth));
-    mixRow.removeFromLeft(smallGap);
-    panSlider.setBounds(mixRow);
-    inspectorArea.removeFromTop(smallGap);
-
-    auto toggleRow = inspectorArea.removeFromTop(controlHeight);
-    muteToggle.setBounds(toggleRow.removeFromLeft(56));
-    toggleRow.removeFromLeft(6);
-    soloToggle.setBounds(toggleRow.removeFromLeft(56));
-    toggleRow.removeFromLeft(6);
-    liveArmToggle.setBounds(toggleRow.removeFromLeft(64));
-    inspectorArea.removeFromTop(sectionGap);
-
-    inspectorEditor.setBounds(inspectorArea);
+    const int controlHeight = 25;
+    const int smallGap = 5;
+    const bool details = detailsToggle.getToggleState();
+    auto heading = inspectorArea.removeFromTop(26);
+    detailsToggle.setBounds(heading.removeFromRight(68));
+    inspectorLabel.setBounds(heading);
+    inspectorArea.removeFromTop(10);
+    trackNameEditor.setBounds(inspectorArea.removeFromTop(29));
+    inspectorArea.removeFromTop(8);
+    instrumentCaption.setBounds(inspectorArea.removeFromTop(20));
+    rackVstEditor.setBounds(inspectorArea.removeFromTop(27));
+    inspectorArea.removeFromTop(6);
+    auto quick = inspectorArea.removeFromTop(27);
+    inspectorMix.setBounds(quick.removeFromRight(65));
+    quick.removeFromRight(5);
+    inspectorInstrument.setBounds(quick);
+    inspectorArea.removeFromTop(14);
+    auto volume = inspectorArea.removeFromTop(30);
+    volumeCaption.setBounds(volume.removeFromLeft(51));
+    volumeSlider.setBounds(volume);
+    auto pan = inspectorArea.removeFromTop(30);
+    panCaption.setBounds(pan.removeFromLeft(51));
+    panSlider.setBounds(pan);
+    inspectorArea.removeFromTop(10);
+    auto toggles = inspectorArea.removeFromTop(25);
+    muteToggle.setBounds(toggles.removeFromLeft(65));
+    soloToggle.setBounds(toggles.removeFromLeft(59));
+    liveArmToggle.setBounds(toggles);
+    inspectorArea.removeFromTop(12);
+    trackSummary.setBounds(inspectorArea.removeFromTop(27));
+    inspectorChain.setBounds(details ? juce::Rectangle<int>() : inspectorArea.reduced(4,10));
+    inspectorArea.removeFromTop(9);
+    for (juce::Component* c : std::initializer_list<juce::Component*> {
+            &trackTypeEditor, &instrumentModeEditor, &instrumentEditor,
+            &midiChannelSlider, &midiProgramSlider, &inspectorEditor })
+        c->setVisible(details);
+    if (details)
+    {
+        auto type = inspectorArea.removeFromTop(controlHeight);
+        trackTypeEditor.setBounds(type.removeFromLeft(type.getWidth()/2).reduced(2,0));
+        instrumentModeEditor.setBounds(type.reduced(2,0));
+        inspectorArea.removeFromTop(smallGap);
+        instrumentEditor.setBounds(inspectorArea.removeFromTop(controlHeight));
+        auto midi = inspectorArea.removeFromTop(26);
+        midiChannelSlider.setBounds(midi.removeFromLeft(midi.getWidth()/2));
+        midiProgramSlider.setBounds(midi);
+        inspectorEditor.setBounds(inspectorArea);
+    }
 
     arrangementLabel.setBounds({});
     arrangementViewport.setBounds(sequenceArea);
+    if (arrangementOverview)
+    {
+        arrangementOverview->setBottomPadding(arrangementViewport.getMaximumVisibleHeight() -
+            trackTable.getViewport()->getMaximumVisibleHeight() - trackTable.getHeaderHeight());
+        syncTrackScroll(false);
+    }
 
     pianoRollLabel.setBounds({});
     pianoRollViewport.setBounds({});
@@ -11724,10 +11918,11 @@ bool StudioShellComponent::keyPressed(const juce::KeyPress& key)
         }
     }
 
-    if (key.getKeyCode() == juce::KeyPress::F2Key)
+    if (!key.getModifiers().isAnyModifierKeyDown())
     {
-        setTransportWindowVisible(!isTransportWindowVisible());
-        return true;
+        if (key.getKeyCode() == juce::KeyPress::F2Key) { setTransportWindowVisible(true); return true; }
+        if (key.getKeyCode() == juce::KeyPress::F3Key) { setMixerWindowVisible(true); return true; }
+        if (key.getKeyCode() == juce::KeyPress::F4Key) { toggleFitSong(); return true; }
     }
 
     if (key.getKeyCode() == juce::KeyPress::spaceKey && !key.getModifiers().isAnyModifierKeyDown())
@@ -11916,7 +12111,7 @@ void StudioShellComponent::mouseDown(const juce::MouseEvent& event)
         return;
 
     leftPaneResizeDragging = true;
-    leftPaneDragStartWidth = leftPaneWidthPixels;
+    leftPaneDragStartWidth = trackTable.getWidth();
     setMouseCursor(juce::MouseCursor::LeftRightResizeCursor);
 }
 
@@ -11973,8 +12168,18 @@ void StudioShellComponent::timerCallback()
 
     if (!rackPreviewRunning && !projectPreviewRunning && hasAnyOpenRackEditorWindow)
     {
+        NativeVstHostSession::TransportSnapshot idle;
+        if (hasSharedRackHost && nativeVstHost.queryTransportSnapshot(idle,true).wasOk())
+        {
+            transportMasterPeakLeft=idle.masterPeakLeft;
+            transportMasterPeakRight=idle.masterPeakRight;
+            for(int i=0;i<(int)trackMeterLevels.size();++i)
+                trackMeterLevels[(size_t)i]=idle.audioEngineTrackPeakLevels[i];
+            if(mixerComponent)mixerComponent->refreshMeters();
+            repaintTrackVolumeMeters();
+        }
         syncOpenRackEditorSessions(false);
-        refreshFloatingWindows(false);
+        refreshFloatingWindows(false,false);
         return;
     }
 
@@ -12001,11 +12206,10 @@ void StudioShellComponent::timerCallback()
         && pianoRollWindow->isVisible();
     const bool shouldThrottleForRackEditor = hasAnyOpenRackEditorWindow;
     const bool shouldThrottleForPianoRoll = hasVisibleFloatingPianoRoll;
-    const bool hasVisibleTrackMeterConsumers = trackTable.isShowing()
+    const bool hasVisibleTrackMeterConsumers = projectPreviewRunning || rackPreviewRunning || trackTable.isShowing()
         || (mixerComponent != nullptr && mixerComponent->isShowing())
         || (floatingMixerComponent != nullptr && mixerWindow != nullptr && mixerWindow->isVisible());
-    const bool shouldRefreshTrackMetersThisTick = hasVisibleTrackMeterConsumers
-        && (rackPreviewRunning || ((playbackUiTickCounter % 3) == 0));
+    const bool shouldRefreshTrackMetersThisTick = hasVisibleTrackMeterConsumers;
     NativeVstHostSession::TransportSnapshot transportSnapshot;
     const auto snapshotResult = hasSharedRackHost
         ? nativeVstHost.queryTransportSnapshot(transportSnapshot, shouldRefreshTrackMetersThisTick)
@@ -12079,9 +12283,13 @@ void StudioShellComponent::timerCallback()
         }
     }
 
-    documentState.project.playheadTick = juce::jmax(0, secondsToTick(static_cast<double>(positionFrame) / sampleRate,
-                                                                     documentState.project.bpm));
-    documentState.project.recalculateTimeFields();
+    // Advancing the cursor never changes the pattern graph. Full normalisation
+    // sorts and rebuilds every track, starving mouse and keyboard dispatch.
+    auto& playback = documentState.project;
+    const auto oldTick = playback.playheadTick;
+    playback.playheadTick = juce::jlimit(playback.leftLocatorTick, playback.rightLocatorTick,
+                                        secondsToTick((double) positionFrame / sampleRate, playback.bpm));
+    playback.playheadSec = tickToSeconds(playback.playheadTick, playback.bpm);
     if (headerTimecodeDisplay != nullptr)
     {
         headerTimecodeDisplay->setValues(documentState.project.playheadSec,
@@ -12094,7 +12302,7 @@ void StudioShellComponent::timerCallback()
         if (pianoRoll != nullptr && !pianoRollViewport.getBounds().isEmpty())
             pianoRoll->repaint();
         if (arrangementOverview != nullptr && !arrangementViewport.getBounds().isEmpty())
-            arrangementOverview->repaint();
+            arrangementOverview->repaintPlayhead(oldTick);
         if (sampleTimeline != nullptr && !sampleTimelineViewport.getBounds().isEmpty())
             sampleTimeline->repaint();
         if (automationEditor != nullptr && !automationEditor->getBounds().isEmpty())
@@ -12111,6 +12319,8 @@ void StudioShellComponent::timerCallback()
     {
         if (!activeRealtimeRecordedNotes.empty())
             finishActiveRealtimeRecordedNotes(documentState.project.playheadTick);
+        if (rackPreviewRunning)
+            audioEngineStateDirty = true;
         rackPreviewRunning = false;
         projectPreviewRunning = false;
         playbackUiTickCounter = 0;
@@ -12125,7 +12335,7 @@ void StudioShellComponent::timerCallback()
         statusLabel.setText("Native preview finished.", juce::dontSendNotification);
     }
 
-    refreshFloatingWindows(shouldRefreshEditorsThisTick);
+    refreshFloatingWindows(shouldRefreshEditorsThisTick, false);
 }
 
 juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
@@ -12151,11 +12361,17 @@ juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
     documentState = std::move(loaded);
     syncBundledRackCatalogInProject();
     currentProjectFile = file;
+    setEditorToolMode(EditorToolMode::selection);
+    if (fitActive) toggleFitSong();
     clearDirty();
     undoManager.clearUndoHistory();
     refreshUi();
     trackTable.selectRow(0);
     scheduleSelectedTrackRackPreviewWarmup(0);
+    if (!fitActive && getWidth() > 0
+        && (file.getParentDirectory().getFileName().equalsIgnoreCase("Demos")
+            || juce::JUCEApplicationBase::getCommandLineParameterArray().contains("--fit-song")))
+        toggleFitSong();
     statusLabel.setText("Loaded project: " + file.getFileName(), juce::dontSendNotification);
     appendActivityLog("Project", "Loaded project\n" + file.getFullPathName());
     return juce::Result::ok();
@@ -12185,7 +12401,7 @@ void StudioShellComponent::refreshUi()
     trackTable.updateContent();
     sampleAssetList.updateContent();
     if (trackCount > 0)
-        trackTable.selectRow(juce::jlimit(0, trackCount - 1, selectedRow >= 0 ? selectedRow : 0), juce::dontSendNotification);
+        trackTable.selectRow(tableModel.displayRow(juce::jlimit(0, trackCount - 1, selectedRow >= 0 ? selectedRow : 0)), juce::dontSendNotification);
     if (!documentState.project.sampleAssets.empty())
         sampleAssetList.selectRow(juce::jlimit(0,
                                                static_cast<int>(documentState.project.sampleAssets.size()) - 1,
@@ -12238,8 +12454,9 @@ void StudioShellComponent::refreshProjectSummaryLabels()
     }
 
     auto displayPath = currentProjectFile.existsAsFile()
-        ? currentProjectFile.getFullPathName()
-        : juce::String("Unsaved native project");
+        ? currentProjectFile.getFileNameWithoutExtension()
+        : juce::String("Untitled project");
+    fileLabel.setTooltip(currentProjectFile.getFullPathName());
     if (dirty)
         displayPath << " *";
     fileLabel.setText(displayPath, juce::dontSendNotification);
@@ -12251,7 +12468,7 @@ void StudioShellComponent::applyEditorViewScaleState()
     if (trackTable.getHeaderHeight() != desiredTrackTableHeaderHeight)
         trackTable.setHeaderHeight(desiredTrackTableHeaderHeight);
 
-    const auto desiredTrackRowHeight = juce::roundToInt(arrangementLaneHeightPixels);
+    const auto desiredTrackRowHeight = juce::jlimit(22, 80, juce::roundToInt(arrangementLaneHeightPixels));
     if (trackTable.getRowHeight() != desiredTrackRowHeight)
         trackTable.setRowHeight(desiredTrackRowHeight);
 
@@ -12291,7 +12508,7 @@ void StudioShellComponent::repaintTrackVolumeMeters()
     const auto rowCount = static_cast<int>(documentState.project.tracks.size());
     for (int row = 0; row < rowCount; ++row)
     {
-        const auto cellBounds = trackTable.getCellPosition(kColumnVolume, row, true);
+        const auto cellBounds = trackTable.getCellPosition(kColumnVolume, tableModel.displayRow(row), true);
         if (!cellBounds.isEmpty())
             trackTable.repaint(cellBounds);
     }
@@ -12328,7 +12545,21 @@ void StudioShellComponent::refreshInspector()
         muteToggle.setEnabled(true);
         soloToggle.setEnabled(true);
         liveArmToggle.setEnabled(true);
-        inspectorEditor.setText(describeTrack(documentState.project, *track), false);
+        inspectorInstrument.setEnabled(track->trackType != "sample" && track->instrumentMode.containsIgnoreCase("VST"));
+        juce::String chain;
+        if (track->vstFxChain.size() > 0) chain << "INSERTS\n";
+        int slot = 0;
+        for (const auto& fx : track->vstFxChain)
+        {
+            const auto label = juce::File::isAbsolutePath(fx) ? juce::File(fx).getFileNameWithoutExtension() : fx.upToFirstOccurrenceOf("|", false, false);
+            chain << "\n" << juce::String(++slot) << "    " << label.substring(0,32);
+        }
+        inspectorChain.setText(chain,juce::dontSendNotification);
+        trackSummary.setText(juce::String((int) track->notes.size()) + " notes   /   "
+                             + juce::String((int) track->automationLanes.size()) + (track->automationLanes.size() == 1 ? " lane   /   " : " lanes   /   ")
+                             + juce::String(track->vstFxChain.size()) + (track->vstFxChain.size() == 1 ? " insert" : " inserts"), juce::dontSendNotification);
+        if (detailsToggle.getToggleState())
+            inspectorEditor.setText(describeTrack(documentState.project, *track), false);
     }
     else
     {
@@ -12359,6 +12590,9 @@ void StudioShellComponent::refreshInspector()
         muteToggle.setEnabled(false);
         soloToggle.setEnabled(false);
         liveArmToggle.setEnabled(false);
+        inspectorInstrument.setEnabled(false);
+        inspectorChain.setText({},juce::dontSendNotification);
+        trackSummary.setText({}, juce::dontSendNotification);
         inspectorEditor.setText("No track selected.", false);
     }
 }
@@ -13269,6 +13503,7 @@ void StudioShellComponent::setupFloatingWindows()
                                                           [this] (bool enabled) { setTransportRecordEnabled(enabled); });
     transportPanel = newTransportPanel;
     transportWindow->setContentOwned(newTransportPanel, true);
+    transportWindow->setResizeLimits(880, 164, 4096, 500);
     transportWindow->setBounds(displayArea.getX() + juce::jmax(24, (displayArea.getWidth() - 980) / 2),
                                displayArea.getY() + 18,
                                juce::jmin(980, displayArea.getWidth() - 48),
@@ -13352,13 +13587,14 @@ void StudioShellComponent::setupFloatingWindows()
                                                                         });
     floatingAudioWorkspace = newFloatingAudioWorkspace;
     audioWindow->setContentOwned(newFloatingAudioWorkspace, true);
+    audioWindow->setResizeLimits(920, 350, 4096, 2400);
     audioWindow->setBounds(displayArea.getRight() - juce::jmin(1160, displayArea.getWidth() - 80) - 36,
                            displayArea.getY() + 154,
                            juce::jmin(1160, displayArea.getWidth() - 80),
                            juce::jmin(520, displayArea.getHeight() - 230));
     audioWindow->setVisible(audioWindowVisible);
 
-    mixerWindow = std::make_unique<FloatingPanelWindow>("Mixer");
+    mixerWindow = std::make_unique<FloatingPanelWindow>("Mixer", true);
     attachVirtualPianoShortcutHandler(mixerWindow.get());
     mixerWindow->onClosePressed = [this]
     {
@@ -13404,11 +13640,14 @@ void StudioShellComponent::setupFloatingWindows()
                                                     openMasterEffectEditorFromMixer(effectIndex);
                                                 });
     floatingMixerComponent = newFloatingMixer;
-    mixerWindow->setContentOwned(newFloatingMixer, true);
-    mixerWindow->setBounds(displayArea.getX() + 30,
-                           displayArea.getY() + 150,
-                           juce::jmin(1180, displayArea.getWidth() - 60),
-                           juce::jmin(420, displayArea.getHeight() - 220));
+    auto* mixerScroll = new MixerViewport();
+    mixerScroll->setScrollBarsShown(true, true);
+    mixerScroll->setViewedComponent(newFloatingMixer, true);
+    mixerWindow->setContentOwned(mixerScroll, false);
+    mixerWindow->setResizeLimits(520, 420, 6000, 2400);
+    const auto mixerWidth = juce::jmin(1400, displayArea.getWidth() - 48);
+    const auto mixerHeight = juce::jmin(558, displayArea.getHeight() - 64);
+    mixerWindow->setBounds(displayArea.withSizeKeepingCentre(mixerWidth, mixerHeight));
     mixerWindow->setVisible(mixerWindowVisible);
 
     tracksWindow = std::make_unique<FloatingPanelWindow>("Tracks");
@@ -13528,6 +13767,9 @@ void StudioShellComponent::setupFloatingWindows()
                                                                     {
                                                                         setEditorToolMode(mode);
                                                                     });
+    newFloatingArrangement->seek = arrangementOverview->seek;
+    newFloatingArrangement->moveLeft = arrangementOverview->moveLeft;
+    newFloatingArrangement->moveRight = arrangementOverview->moveRight;
     newFloatingArrangement->setZoomChangedCallback([this] (float pixelsPerBar)
                                                    {
                                                        if (std::abs(arrangementZoomPixelsPerBar - pixelsPerBar) < 0.01f)
@@ -13653,6 +13895,7 @@ void StudioShellComponent::setupFloatingWindows()
                                                                    pianoRollRowHeightPixels = rowHeight;
                                                                    applyEditorViewScaleState();
                                                                });
+    connectRoll(newFloatingPianoRoll->notesView());
     newFloatingPianoRoll->setNotePreviewCallbacks([this] (int pitch, int velocity)
                                                   {
                                                       previewSelectedTrackMidiNoteOn(pitch, velocity);
@@ -13764,6 +14007,7 @@ void StudioShellComponent::setupFloatingWindows()
                                                               },
                                                               [this] { return editorToolMode; },
                                                               [this] (EditorToolMode mode) { setEditorToolMode(mode); });
+    connectRoll(newPanelsWindowContent->notesView());
     newPanelsWindowContent->setNotePreviewCallbacks([this] (int pitch, int velocity)
                                                     {
                                                         previewSelectedTrackMidiNoteOn(pitch, velocity);
@@ -13878,7 +14122,7 @@ void StudioShellComponent::setupFloatingWindows()
     refreshFloatingWindows();
 }
 
-void StudioShellComponent::refreshFloatingWindows(bool includeEditorRefresh)
+void StudioShellComponent::refreshFloatingWindows(bool includeEditorRefresh, bool refreshMixer)
 {
     const ScopedAppProfileSample profileSample(AppProfileSection::refreshFloatingWindows);
     const bool deferHostUiQueries = (loadedRackEditorOpen || hasOpenRackEditorSessions())
@@ -13914,7 +14158,7 @@ void StudioShellComponent::refreshFloatingWindows(bool includeEditorRefresh)
 
     if (floatingMixerComponent != nullptr && mixerWindow != nullptr && mixerWindow->isVisible())
     {
-        if (includeEditorRefresh)
+        if (includeEditorRefresh && refreshMixer)
             floatingMixerComponent->refreshFromModel();
         floatingMixerComponent->refreshMeters();
     }
@@ -13980,56 +14224,153 @@ void StudioShellComponent::refreshFloatingWindowsForMidiEdit()
 
 void StudioShellComponent::jumpPlayheadToStart()
 {
-    if (documentState.project.playheadTick == 0)
-        return;
+    setTransportPlayheadTick(documentState.project.leftLocatorTick);
+}
 
-    auto updatedProject = documentState.project;
-    updatedProject.playheadTick = 0;
-    updatedProject.recalculateTimeFields();
-    applyProjectStateEdit(updatedProject, "Go To Start");
-    statusLabel.setText("Moved playhead to start.", juce::dontSendNotification);
+void StudioShellComponent::connectRoll(PianoRollComponent& roll)
+{
+    roll.seek=[this](int tick){setTransportPlayheadTick(tick);};
+    roll.moveLeft=[this](int tick){setTransportLeftLocatorTick(tick);};
+    roll.moveRight=[this](int tick){setTransportRightLocatorTick(tick);};
+    roll.patternEdit=[this](const MidiPattern& pattern,const juce::String& name){commitPatternNotes(pattern,name);};
+}
+
+void StudioShellComponent::commitPatternNotes(const MidiPattern& edit,const juce::String& title)
+{
+    auto& song=documentState.project;
+    auto* pattern=findMidiPattern(song,edit.id);
+    if (!pattern) return;
+    if (title.isEmpty())
+    {
+        if (pattern->notes.size()==edit.notes.size())
+            for (size_t i=0;i<edit.notes.size();++i)
+                pattern->notes[i].selected=edit.notes[i].selected;
+        refreshSelection();
+        return;
+    }
+    struct Notes final : juce::UndoableAction
+    {
+        StudioShellComponent& shell;
+        juce::String id;
+        std::vector<MidiNote> before,after;
+        Notes(StudioShellComponent& s,const MidiPattern& old,const MidiPattern& next)
+         : shell(s),id(old.id),before(old.notes),after(next.notes) {}
+        bool apply(const std::vector<MidiNote>& notes)
+        {
+            auto& project=shell.documentState.project;
+            auto* target=findMidiPattern(project,id);
+            if(!target)return false;
+            target->notes=notes;
+            juce::Array<int> tracks;
+            for(const auto& part:project.midiSections)
+                if(part.patternId==id && juce::isPositiveAndBelow(part.trackIndex,(int)project.tracks.size()))
+                    tracks.addIfNotAlreadyThere(part.trackIndex);
+            synchroniseEditedPattern(project, *target, tracks);
+            if(shell.audioEngineStateValid && shell.nativeVstHost.isReady())
+            {
+                for (int index:tracks)
+                {
+                    auto result=shell.nativeVstHost.setAudioEngineTrackNotes(index,project,project.tracks[(size_t)index]);
+                    if(result.failed())
+                    {
+                        shell.audioEngineStateDirty=true;
+                        shell.statusLabel.setText(result.getErrorMessage(),juce::dontSendNotification);
+                    }
+                }
+            }
+            else shell.audioEngineStateDirty=true;
+            shell.refreshInspector();
+            shell.refreshMidiEditState();
+            shell.trackTable.repaint();
+            return true;
+        }
+        bool perform() override {return apply(after);}
+        bool undo() override {return apply(before);}
+    };
+    markDirty();
+    undoManager.beginNewTransaction(title);
+    undoManager.perform(new Notes(*this,*pattern,edit),title);
 }
 
 void StudioShellComponent::setTransportPlayheadTick(int tick)
 {
-    auto updatedProject = documentState.project;
-    updatedProject.playheadTick = juce::jmax(0, tick);
-    updatedProject.recalculateTimeFields();
-    if (updatedProject.playheadTick == documentState.project.playheadTick)
-        return;
+    auto& state = documentState.project;
+    const int next = juce::jlimit(state.leftLocatorTick, state.rightLocatorTick, tick);
+    if (state.playheadTick != next)
+        applyMarkers(state.leftLocatorTick, state.rightLocatorTick, next);
+}
 
-    applyProjectStateEdit(updatedProject, "Move Playhead");
-    statusLabel.setText("Moved playhead to tick " + juce::String(documentState.project.playheadTick) + ".", juce::dontSendNotification);
+void StudioShellComponent::applyMarkers(int left, int right, int cursor)
+{
+    auto& state = documentState.project;
+    const int oldCursor = state.playheadTick;
+    const bool boundsChanged = left != state.leftLocatorTick || right != state.rightLocatorTick;
+    if (arrangementOverview)
+    {
+        for (int tick : {state.leftLocatorTick, state.rightLocatorTick, left, right})
+            if (boundsChanged) arrangementOverview->invalidateMarker(tick);
+    }
+    state.leftLocatorTick = left;
+    state.rightLocatorTick = right;
+    state.playheadTick = juce::jlimit(left, right, cursor);
+    state.leftLocatorSec = tickToSeconds(left, state.bpm);
+    state.rightLocatorSec = tickToSeconds(right, state.bpm);
+    state.playheadSec = tickToSeconds(state.playheadTick, state.bpm);
+    if (audioEngineStateValid && nativeVstHost.isReady())
+    {
+        auto result = boundsChanged ? nativeVstHost.updateAudioEngineTransport(state) : juce::Result::ok();
+        if (result.wasOk() && oldCursor != state.playheadTick && (projectPreviewRunning || rackPreviewRunning))
+            result = nativeVstHost.seekAudioEngine(state.playheadTick);
+        if (result.failed())
+        {
+            audioEngineStateDirty = true;
+            statusLabel.setText(result.getErrorMessage(), juce::dontSendNotification);
+        }
+    }
+    if (arrangementOverview) arrangementOverview->repaintPlayhead(oldCursor);
+    if (floatingArrangementOverview && floatingArrangementOverview->isShowing()) floatingArrangementOverview->repaint();
+    if (headerTimecodeDisplay)
+        headerTimecodeDisplay->setValues(state.playheadSec, projectSequenceLengthSeconds(state),state.leftLocatorSec,state.rightLocatorSec);
+    if (transportPanel && transportWindow && transportWindow->isVisible())
+        transportPanel->refreshFromState(state, getSelectedTrack() != nullptr, rackPreviewRunning, projectPreviewRunning,
+                                        transportRecordEnabled, statusLabel.getText(), transportCpuUsagePercent,
+                                        transportMasterPeakLeft, transportMasterPeakRight);
+    if (pianoRoll && pianoRoll->isShowing()) pianoRoll->repaint();
+    if (panelsWindowContent && panelsWindowContent->isShowing()) panelsWindowContent->notesView().repaint();
+    if (sampleTimeline && sampleTimeline->isShowing()) sampleTimeline->repaint();
+    if (floatingPianoRollWorkspace && floatingPianoRollWorkspace->isShowing())
+        floatingPianoRollWorkspace->refreshPlaybackState();
+}
+
+void StudioShellComponent::editLoop(int left, int right, const juce::String& name)
+{
+    auto& state = documentState.project;
+    if (left == state.leftLocatorTick && right == state.rightLocatorTick) return;
+    struct Move final : juce::UndoableAction
+    {
+        StudioShellComponent& shell;
+        int l, r, oldL, oldR, oldTick;
+        Move(StudioShellComponent& owner, int a, int b, const ProjectState& p)
+          : shell(owner),l(a),r(b),oldL(p.leftLocatorTick),oldR(p.rightLocatorTick),oldTick(p.playheadTick) {}
+        bool perform() override { shell.applyMarkers(l,r,shell.documentState.project.playheadTick); return true; }
+        bool undo() override { shell.applyMarkers(oldL,oldR,shell.projectPreviewRunning ? shell.documentState.project.playheadTick : oldTick); return true; }
+    };
+    markDirty();
+    undoManager.beginNewTransaction(name);
+    undoManager.perform(new Move(*this,left,right,state),name);
 }
 
 void StudioShellComponent::setTransportLeftLocatorTick(int tick)
 {
-    auto updatedProject = documentState.project;
-    const auto minimumSpan = juce::jmax(1, ticksPerTimeSignatureBeat(updatedProject));
-    updatedProject.leftLocatorTick = juce::jmax(0, tick);
-    updatedProject.rightLocatorTick = juce::jmax(updatedProject.leftLocatorTick + minimumSpan, updatedProject.rightLocatorTick);
-    updatedProject.recalculateTimeFields();
-    if (updatedProject.leftLocatorTick == documentState.project.leftLocatorTick
-        && updatedProject.rightLocatorTick == documentState.project.rightLocatorTick)
-    {
-        return;
-    }
-
-    applyProjectStateEdit(updatedProject, "Move Left Locator");
-    statusLabel.setText("Moved left locator to tick " + juce::String(documentState.project.leftLocatorTick) + ".", juce::dontSendNotification);
+    const auto& state = documentState.project;
+    const int left = juce::jmax(0,tick);
+    editLoop(left, juce::jmax(left + 1,state.rightLocatorTick), "Move Left Locator");
 }
 
 void StudioShellComponent::setTransportRightLocatorTick(int tick)
 {
-    auto updatedProject = documentState.project;
-    const auto minimumSpan = juce::jmax(1, ticksPerTimeSignatureBeat(updatedProject));
-    updatedProject.rightLocatorTick = juce::jmax(updatedProject.leftLocatorTick + minimumSpan, tick);
-    updatedProject.recalculateTimeFields();
-    if (updatedProject.rightLocatorTick == documentState.project.rightLocatorTick)
-        return;
-
-    applyProjectStateEdit(updatedProject, "Move Right Locator");
-    statusLabel.setText("Moved right locator to tick " + juce::String(documentState.project.rightLocatorTick) + ".", juce::dontSendNotification);
+    const int left = documentState.project.leftLocatorTick;
+    editLoop(left, juce::jmax(left + 1,tick), "Move Right Locator");
 }
 
 void StudioShellComponent::setTransportTempo(int bpm)
@@ -14822,6 +15163,10 @@ void StudioShellComponent::refreshAudioSettingsFromHost(bool forceCreate)
     if (!forceCreate && (audioSettingsWindow == nullptr || !audioSettingsWindow->isVisible()))
         return;
 
+    const auto now = juce::Time::getMillisecondCounter();
+    if (!forceCreate && now - lastAudioPanelUpdateMs < 1500)
+        return;
+    lastAudioPanelUpdateMs = now;
     audioSettingsPanel->applyMidiInputSnapshot(juce::MidiInput::getAvailableDevices(),
                                                preferredMidiInputIdentifier);
 
@@ -14840,7 +15185,14 @@ void StudioShellComponent::refreshAudioSettingsFromHost(bool forceCreate)
         return;
     }
 
-    audioSettingsPanel->applyAudioDeviceSnapshot(snapshot);
+    const auto signature = snapshot.audioDeviceType + "|" + snapshot.audioDeviceName + "|"
+        + juce::String(snapshot.sampleRate) + "|" + juce::String(snapshot.bufferSize) + "|"
+        + snapshot.availableAudioDeviceTypes.joinIntoString("|") + "|" + snapshot.availableAudioOutputDevices.joinIntoString("|");
+    if (forceCreate || signature != lastAudioPanelSignature)
+    {
+        audioSettingsPanel->applyAudioDeviceSnapshot(snapshot);
+        lastAudioPanelSignature = signature;
+    }
 }
 
 juce::Result StudioShellComponent::applyAudioDeviceSettings(const juce::String& audioDeviceType,
@@ -14920,7 +15272,10 @@ void StudioShellComponent::setTransportWindowVisible(bool shouldBeVisible)
     if (shouldBeVisible)
     {
         refreshFloatingWindows();
+        transportWindow->setMinimised(false);
+        transportWindow->setAlwaysOnTop(true);
         transportWindow->toFront(true);
+        transportWindow->grabKeyboardFocus();
     }
 }
 
@@ -14940,7 +15295,10 @@ void StudioShellComponent::setMixerWindowVisible(bool shouldBeVisible)
     if (shouldBeVisible)
     {
         refreshFloatingWindows();
+        mixerWindow->setMinimised(false);
+        mixerWindow->setAlwaysOnTop(true);
         mixerWindow->toFront(true);
+        mixerWindow->grabKeyboardFocus();
     }
 }
 
@@ -15332,7 +15690,7 @@ void StudioShellComponent::addTrack()
     track.colorHex = defaultTrackColour(track.themeColourSlot).toDisplayString(false);
     updatedProject.tracks.push_back(std::move(track));
     applyProjectStateEdit(updatedProject, "Add Track");
-    trackTable.selectRow(static_cast<int>(documentState.project.tracks.size()) - 1);
+    trackTable.selectRow(tableModel.displayRow(static_cast<int>(documentState.project.tracks.size()) - 1));
     statusLabel.setText("Added native track.", juce::dontSendNotification);
 }
 
@@ -15350,7 +15708,7 @@ void StudioShellComponent::addSampleTrack()
     track.colorHex = defaultTrackColour(track.themeColourSlot).toDisplayString(false);
     updatedProject.tracks.push_back(std::move(track));
     applyProjectStateEdit(updatedProject, "Add Sample Track");
-    trackTable.selectRow(static_cast<int>(documentState.project.tracks.size()) - 1);
+    trackTable.selectRow(tableModel.displayRow(static_cast<int>(documentState.project.tracks.size()) - 1));
     statusLabel.setText("Added sample track.", juce::dontSendNotification);
 }
 
@@ -15378,7 +15736,7 @@ void StudioShellComponent::addInstrumentTrackFromReference(const juce::String& r
     updatedProject.tracks.push_back(std::move(track));
     updatedProject.recalculateTimeFields();
     applyProjectStateEdit(updatedProject, "Add Instrument Track");
-    trackTable.selectRow(static_cast<int>(documentState.project.tracks.size()) - 1);
+    trackTable.selectRow(tableModel.displayRow(static_cast<int>(documentState.project.tracks.size()) - 1));
     statusLabel.setText("Added instrument track: " + (entryLabel.isNotEmpty() ? entryLabel : "Instrument") + ".", juce::dontSendNotification);
 }
 
@@ -15772,7 +16130,7 @@ void StudioShellComponent::duplicateSelectedTrack()
                                       duplicatedClips.begin(),
                                       duplicatedClips.end());
     applyProjectStateEdit(updatedProject, "Duplicate Track");
-    trackTable.selectRow(selected + 1);
+    trackTable.selectRow(tableModel.displayRow(selected + 1));
     statusLabel.setText("Duplicated track.", juce::dontSendNotification);
 }
 
@@ -15813,7 +16171,7 @@ void StudioShellComponent::removeSelectedTrack()
     }
 
     applyProjectStateEdit(updatedProject, "Remove Track");
-    trackTable.selectRow(juce::jlimit(0, static_cast<int>(documentState.project.tracks.size()) - 1, selected));
+    trackTable.selectRow(tableModel.displayRow(juce::jlimit(0, static_cast<int>(documentState.project.tracks.size()) - 1, selected)));
     statusLabel.setText("Removed track.", juce::dontSendNotification);
 }
 
@@ -15899,6 +16257,40 @@ void StudioShellComponent::handleArrangementSnapChanged()
 
     updatedProject.recalculateTimeFields();
     applyProjectStateEdit(updatedProject, "Change Sequencer Snap");
+}
+
+void StudioShellComponent::toggleFitSong()
+{
+    if (!fitActive)
+    {
+        savedSplitWidth = leftPaneWidthPixels;
+        savedSplitHeight = leftPaneTrackListHeightPixels;
+        savedZoom = arrangementZoomPixelsPerBar;
+        savedLaneHeight = arrangementLaneHeightPixels;
+        leftPaneWidthPixels = juce::jlimit(288, 364, getWidth() / 4);
+        const auto& song = documentState.project;
+        const auto bars = juce::jmax(1.0, (double) projectSequenceLengthTicks(song) / ticksPerBar(song));
+        arrangementZoomPixelsPerBar = juce::jlimit(kArrangementMinPixelsPerBar, kArrangementMaxPixelsPerBar,
+            (float) std::floor((getWidth() - leftPaneWidthPixels - trackInspectorBounds.getWidth() - 80) / bars));
+        const int count = juce::jmax(1,tableModel.getNumRows());
+        arrangementLaneHeightPixels = (float) juce::jlimit(22, 76, (arrangementViewport.getHeight() - 38) / count);
+        leftPaneTrackListHeightPixels = 0;
+        arrangementViewport.setViewPosition(0,0);
+    }
+    else
+    {
+        leftPaneWidthPixels = savedSplitWidth;
+        leftPaneTrackListHeightPixels = savedSplitHeight;
+        arrangementZoomPixelsPerBar = savedZoom;
+        arrangementLaneHeightPixels = savedLaneHeight;
+    }
+    fitActive = !fitActive;
+    fitShortcut.setButtonText(fitActive ? "Restore  F4" : "Fit Song  F4");
+    arrangementZoomSlider.setValue(arrangementZoomPixelsPerBar, juce::dontSendNotification);
+    arrangementLaneHeightSlider.setValue(arrangementLaneHeightPixels, juce::dontSendNotification);
+    applyEditorViewScaleState();
+    resized();
+    repaint();
 }
 
 void StudioShellComponent::handleArrangementZoomChanged()
@@ -18100,7 +18492,7 @@ void StudioShellComponent::refreshPollingTimerState()
     const bool hasVisibleFloatingPianoRoll = floatingPianoRollWorkspace != nullptr
         && pianoRollWindow != nullptr
         && pianoRollWindow->isVisible();
-    const bool shouldPauseForRackEditor = loadedRackEditorOpen
+    const bool shouldPauseForRackEditor = !nativeVstHost.isReady() && loadedRackEditorOpen
         && !hasOpenRackEditors
         && !rackPreviewRunning
         && !projectPreviewRunning
@@ -18127,7 +18519,7 @@ void StudioShellComponent::refreshPollingTimerState()
     }
     else if (loadedRackEditorOpen || hasOpenRackEditors)
     {
-        targetHz = kIdleRefreshRateWithOpenEditorHz;
+        targetHz = mixerWindow && mixerWindow->isVisible() ? 24 : kIdleRefreshRateWithOpenEditorHz;
     }
 
     if (targetHz <= 0)
@@ -18395,9 +18787,9 @@ void StudioShellComponent::pollStemSeparationFuture()
         }
 
         applyProjectStateEdit(updatedProject, "Separate Sample Clip To Stems");
-        trackTable.selectRow(juce::jlimit(0,
+        trackTable.selectRow(tableModel.displayRow(juce::jlimit(0,
                                           juce::jmax(0, static_cast<int>(documentState.project.tracks.size()) - 1),
-                                          insertionTrackIndex));
+                                          insertionTrackIndex)));
 
         statusLabel.setText("Separated stems into " + juce::String(stemCount) + " audio track"
                                 + (stemCount == 1 ? "" : "s") + ".",
@@ -18681,6 +19073,9 @@ void StudioShellComponent::syncBundledRackCatalogInProject()
         scanFolderPaths.add(normalisedFolder);
     };
 
+    const auto bundled = findBundledVstDirectory();
+    if (bundled.isDirectory())
+        addScanFolder(bundled.getFullPathName());
     addScanFolder(defaultVstFolderPath());
     for (const auto& folderPath : userManagedVstFolderPaths())
         addScanFolder(folderPath);
@@ -18711,6 +19106,12 @@ void StudioShellComponent::syncBundledRackCatalogInProject()
     };
 
     dedupeEntriesByPath(discoveredEntries);
+    int bundledInstruments = 0;
+    for (const auto& entry : discoveredEntries)
+        if (entry.isInstrument && entry.hostSupported && juce::File(entry.path).getParentDirectory() == bundled)
+            ++bundledInstruments;
+    appendActivityLog("VST scan", juce::String(bundledInstruments) + " bundled instruments in "
+                      + bundled.getFullPathName() + ", " + juce::String(static_cast<int>(discoveredEntries.size())) + " rack entries total.");
 
     std::vector<VstInstrument> mergedEntries = discoveredEntries;
     std::sort(mergedEntries.begin(),
@@ -18831,7 +19232,7 @@ void StudioShellComponent::assignSelectedTrackRackByReference(const juce::String
 
     applyTrackStateEdit(selected, updatedTrack, "Assign Rack Plugin");
     trackTable.updateContent();
-    trackTable.repaint(trackTable.getRowPosition(selected, true));
+    trackTable.repaint(trackTable.getRowPosition(tableModel.displayRow(selected), true));
     refreshInspector();
     refreshFloatingWindows(false);
     statusLabel.setText("Assigned native rack: " + entryLabel + ".", juce::dontSendNotification);
@@ -19324,6 +19725,7 @@ void StudioShellComponent::playSelectedTrackThroughRack()
         return;
     }
 
+    rackPreviewTrack = selected;
     rackPreviewRunning = true;
     projectPreviewRunning = false;
     pendingLiveRackParameterEngineSyncTrack = -1;
@@ -19409,9 +19811,12 @@ void StudioShellComponent::stopRackPreview()
         return;
     }
 
+    // The temporary one-track preview must never become the project mix.
+    const bool restoreProjectMix = rackPreviewRunning || audioEngineStateDirty;
     rackPreviewRunning = false;
     projectPreviewRunning = false;
     playbackUiTickCounter = 0;
+    transportMasterPeakLeft = transportMasterPeakRight = 0.0f;
     pendingLiveRackParameterEngineSyncTrack = -1;
     activeRealtimeRecordedNotes.clear();
     activeMidiInsertHeldPitches.clear();
@@ -19419,7 +19824,7 @@ void StudioShellComponent::stopRackPreview()
     activeMidiInsertTrackIndex = -1;
     activeMidiInsertChordStartTick = -1;
     audioEngineStateValid = nativeVstHost.isReady();
-    audioEngineStateDirty = false;
+    audioEngineStateDirty = restoreProjectMix;
     refreshPollingTimerState();
     std::fill(trackMeterLevels.begin(), trackMeterLevels.end(), 0.0f);
     if (mixerComponent != nullptr)
@@ -19536,6 +19941,7 @@ void StudioShellComponent::setEditorToolMode(EditorToolMode mode)
         return;
 
     editorToolMode = mode;
+    activeToolLabel.setText(editorToolModeLabel(mode), juce::dontSendNotification);
     if (arrangementOverview != nullptr)
         arrangementOverview->refreshFromModel();
     if (floatingArrangementOverview != nullptr)
@@ -19574,6 +19980,9 @@ bool StudioShellComponent::syncTrackRackParametersFromValues(int trackIndex,
         return false;
 
     updatedTrack.vstiParameters = hostParameters;
+    const auto state = nativeVstHost.captureInstrumentState(trackIndex);
+    if (state.isNotEmpty())
+        updatedTrack.vstiStateBase64 = state;
     applyTrackStateSyncNoUndo(trackIndex,
                               updatedTrack,
                               isTrackBeingLiveEdited(trackIndex) && projectPreviewRunning && !skipParameterEnginePush,
@@ -19594,7 +20003,7 @@ void StudioShellComponent::applyTrackStateSyncNoUndo(int trackIndex,
     if (trackIndex < 0 || trackIndex >= static_cast<int>(documentState.project.tracks.size()))
         return;
 
-    auto before = documentState.project.tracks[static_cast<size_t>(trackIndex)];
+    auto before = documentState.project.tracks[(size_t) trackIndex];
     auto after = updatedTrack;
     normaliseTrack(before);
     normaliseTrack(after);
@@ -19606,11 +20015,118 @@ void StudioShellComponent::applyTrackStateSyncNoUndo(int trackIndex,
     setTrackStateInternal(trackIndex, after, deferParameterEnginePush, skipParameterEnginePush);
 }
 
+void StudioShellComponent::editGain(int index, bool pan, double value, const juce::String& action)
+{
+    auto& song = documentState.project;
+    if (index < -1 || index >= (int) song.tracks.size()) return;
+    if (!action.startsWith("Drag "))
+        undoManager.beginNewTransaction(index < 0 ? "Master Volume" : pan ? "Track Pan" : "Track Volume");
+    if (action.startsWith("Begin ")) return;
+    auto previous = index < 0 ? song.masterVolume : pan ? song.tracks[(size_t)index].pan : song.tracks[(size_t)index].volume;
+    if (std::abs(previous - value) < 1.e-7) return;
+    struct GainAction final : juce::UndoableAction
+    {
+        std::function<bool(double)> set;
+        int index;
+        bool pan;
+        double before, after;
+        bool perform() override { return set(after); }
+        bool undo() override { return set(before); }
+        juce::UndoableAction* createCoalescedAction(juce::UndoableAction* next) override
+        {
+            if (auto* edit = dynamic_cast<GainAction*>(next); edit && edit->index == index && edit->pan == pan)
+            {
+                auto combined = std::make_unique<GainAction>();
+                combined->index = index; combined->pan = pan; combined->set = set;
+                combined->before = before; combined->after = edit->after;
+                return combined.release();
+            }
+            return nullptr;
+        }
+    };
+    auto edit = std::make_unique<GainAction>();
+    edit->index = index; edit->pan = pan; edit->before = previous; edit->after = value;
+    edit->set = [this,index,pan](double gain)
+    {
+        auto& state = documentState.project;
+        if (index >= (int) state.tracks.size()) return false;
+        if (index < 0) state.masterVolume = gain;
+        else (pan ? state.tracks[(size_t)index].pan : state.tracks[(size_t)index].volume) = gain;
+        if (!nativeVstHost.isReady() || nativeVstHost.setProjectMix(state, rackPreviewRunning ? rackPreviewTrack : -1).failed())
+            audioEngineStateDirty = true;
+        markDirty();
+        if (mixerComponent) mixerComponent->refreshGain(index);
+        if (floatingMixerComponent) floatingMixerComponent->refreshGain(index);
+        if (index >= 0)
+        {
+            trackTable.repaintRow(tableModel.displayRow(index));
+            if (index == getSelectedTrackIndex())
+                (pan ? panSlider : volumeSlider).setValue(gain, juce::dontSendNotification);
+        }
+        return true;
+    };
+    undoManager.perform(edit.release());
+}
+
+void StudioShellComponent::toggleTrackSwitch(int index, bool solo)
+{
+    if (!juce::isPositiveAndBelow(index, (int) documentState.project.tracks.size()))
+        return;
+
+    // The inverse of this edit is the same toggle. Retain no MIDI or plug-in snapshots.
+    struct SwitchAction final : juce::UndoableAction
+    {
+        std::function<bool()> toggle;
+        bool perform() override { return toggle(); }
+        bool undo() override { return toggle(); }
+    };
+    auto action = std::make_unique<SwitchAction>();
+    action->toggle = [this, index, solo]
+    {
+        auto& project = documentState.project;
+        if (!juce::isPositiveAndBelow(index, (int) project.tracks.size()))
+            return false;
+        auto& track = project.tracks[(size_t) index];
+        auto& flag = solo ? track.solo : track.mute;
+        flag = !flag;
+        if (!nativeVstHost.isReady()
+            || nativeVstHost.setProjectMix(project, rackPreviewRunning ? rackPreviewTrack : -1).failed())
+            audioEngineStateDirty = true;
+        markDirty();
+        trackTable.repaintRow(tableModel.displayRow(index));
+        if (mixerComponent) mixerComponent->refreshSwitches(index);
+        if (floatingMixerComponent) floatingMixerComponent->refreshSwitches(index);
+        if (index == getSelectedTrackIndex())
+        {
+            soloToggle.setToggleState(track.solo, juce::dontSendNotification);
+            muteToggle.setToggleState(track.mute, juce::dontSendNotification);
+        }
+        return true;
+    };
+    undoManager.beginNewTransaction(solo ? "Toggle Solo" : "Toggle Mute");
+    undoManager.perform(action.release());
+}
+
 void StudioShellComponent::applyTrackStateEdit(int trackIndex, const TrackState& updatedTrack, const juce::String& actionName)
 {
     if (trackIndex < 0 || trackIndex >= static_cast<int>(documentState.project.tracks.size()))
         return;
 
+    if (actionName.endsWith("Mixer Volume") || actionName == "Change Track Volume")
+        return editGain(trackIndex, false, updatedTrack.volume, actionName);
+    if (actionName.endsWith("Mixer Pan") || actionName == "Change Track Pan")
+        return editGain(trackIndex, true, updatedTrack.pan, actionName);
+    const auto& original = documentState.project.tracks[(size_t) trackIndex];
+    if (actionName == "Toggle Mixer Solo" || actionName == "Toggle Solo")
+    {
+        if (original.solo != updatedTrack.solo) toggleTrackSwitch(trackIndex, true);
+        return;
+    }
+    if (actionName == "Toggle Mixer Mute" || actionName == "Toggle Mute")
+    {
+        if (original.mute != updatedTrack.mute) toggleTrackSwitch(trackIndex, false);
+        return;
+    }
     auto before = documentState.project.tracks[static_cast<size_t>(trackIndex)];
     auto after = updatedTrack;
     normaliseTrack(before);
@@ -19647,6 +20163,86 @@ void StudioShellComponent::applySelectedTrackMutation(std::function<void(TrackSt
 
 void StudioShellComponent::applyProjectStateEdit(const ProjectState& updatedProject, const juce::String& actionName)
 {
+    if (actionName.endsWith("Master Volume"))
+        return editGain(-1, false, updatedProject.masterVolume, actionName);
+    if (actionName == "Move Pattern Clip" && updatedProject.midiSections.size() == documentState.project.midiSections.size())
+    {
+        // Store only changed positions. In particular, undo must not rewind transport
+        // or replace instrument changes made during the gesture.
+        struct Position { size_t index; int oldTrack, oldStart, track, start; };
+        struct Move final : juce::UndoableAction
+        {
+            StudioShellComponent& owner;
+            std::vector<Position> changes;
+            explicit Move(StudioShellComponent& shell) : owner(shell) {}
+            bool apply(bool forward)
+            {
+                auto& state = owner.documentState.project;
+                juce::Array<int> tracks;
+                for (const auto& item : changes)
+                {
+                    if (item.index >= state.midiSections.size() ||
+                        !juce::isPositiveAndBelow(item.track,(int)state.tracks.size()) ||
+                        !juce::isPositiveAndBelow(item.oldTrack,(int)state.tracks.size())) return false;
+                    tracks.addIfNotAlreadyThere(item.track);
+                    tracks.addIfNotAlreadyThere(item.oldTrack);
+                }
+                for (const auto& item : changes)
+                {
+                    auto& section = state.midiSections[item.index];
+                    section.trackIndex = forward ? item.track : item.oldTrack;
+                    section.startTick = forward ? item.start : item.oldStart;
+                    section.startSec = tickToSeconds(state,section.startTick);
+                }
+                synchronisePatternClipsToTrackNotes(state);
+                if (owner.audioEngineStateValid && owner.nativeVstHost.isReady() && (owner.projectPreviewRunning || owner.rackPreviewRunning))
+                {
+                    for (int track : tracks)
+                    {
+                        auto r = owner.nativeVstHost.setAudioEngineTrackNotes(track,state,state.tracks[(size_t)track]);
+                        if (r.failed())
+                        {
+                            owner.audioEngineStateDirty = true;
+                            owner.statusLabel.setText(r.getErrorMessage(),juce::dontSendNotification);
+                        }
+                    }
+                }
+                else owner.audioEngineStateDirty = true;
+                owner.refreshProjectSummaryLabels();
+                owner.refreshInspector();
+                owner.refreshMidiEditState();
+                owner.trackTable.repaint();
+                return true;
+            }
+            bool perform() override { return apply(true); }
+            bool undo() override { return apply(false); }
+        };
+        auto move = std::make_unique<Move>(*this);
+        for (size_t i=0; i<updatedProject.midiSections.size(); ++i)
+        {
+            const auto& from = documentState.project.midiSections[i];
+            const auto& to = updatedProject.midiSections[i];
+            if (from.trackIndex != to.trackIndex || from.startTick != to.startTick)
+                move->changes.push_back({i, from.trackIndex, from.startTick, to.trackIndex, to.startTick});
+        }
+        if (move->changes.empty()) return;
+        markDirty();
+        undoManager.beginNewTransaction(actionName);
+        undoManager.perform(move.release(),actionName);
+        return;
+    }
+    // Arrangement operations already identify the edit. The normal state setter validates
+    // once on perform/undo. Serialising every instrument twice just to detect a move stalls input.
+    if (actionName == "Move Pattern Clip" || actionName == "Resize Pattern Clip" ||
+        actionName == "Move Sample Clip" || actionName == "Resize Sample Clip" ||
+        actionName == "Duplicate Pattern Clip" || actionName == "Duplicate Sample Clip")
+    {
+        markDirty();
+        undoManager.beginNewTransaction(actionName);
+        undoManager.perform(new ProjectEditAction([this](const ProjectState& p){ setProjectStateInternal(p); },
+                                                 documentState.project, updatedProject),actionName);
+        return;
+    }
     auto before = documentState.project;
     auto after = updatedProject;
     normaliseProject(before);
@@ -19764,7 +20360,7 @@ void StudioShellComponent::setTrackStateInternal(int trackIndex,
         {
             if (mixStateChanged)
             {
-                result = nativeVstHost.setAudioEngineTrackMixState(documentState.project, trackIndex, currentTrack);
+                result = nativeVstHost.setProjectMix(documentState.project, rackPreviewRunning ? rackPreviewTrack : -1);
                 usedIncrementalUpdate = true;
             }
 
@@ -19946,16 +20542,15 @@ void StudioShellComponent::setProjectStateInternal(const ProjectState& updatedPr
         }
         else
         {
+            if (std::any_of(trackDiffs.begin(), trackDiffs.end(), [](const auto& diff) { return diff.mixStateChanged; }))
+            {
+                result = nativeVstHost.setProjectMix(documentState.project, rackPreviewRunning ? rackPreviewTrack : -1);
+                usedIncrementalUpdate = true;
+            }
             for (int trackIndex = 0; trackIndex < static_cast<int>(trackDiffs.size()) && result.wasOk(); ++trackIndex)
             {
                 const auto& diff = trackDiffs[static_cast<size_t>(trackIndex)];
                 const auto& track = documentState.project.tracks[static_cast<size_t>(trackIndex)];
-
-                if (diff.mixStateChanged)
-                {
-                    result = nativeVstHost.setAudioEngineTrackMixState(documentState.project, trackIndex, track);
-                    usedIncrementalUpdate = true;
-                }
 
                 if (result.wasOk() && (diff.noteContentChanged || diff.controllerContentChanged))
                 {
@@ -20042,7 +20637,7 @@ int StudioShellComponent::findPreferredSampleTrackIndex() const
 
 int StudioShellComponent::getSelectedTrackIndex() const
 {
-    const auto row = trackTable.getSelectedRow();
+    const auto row = tableModel.trackAt(trackTable.getSelectedRow());
     return juce::isPositiveAndBelow(row, static_cast<int>(documentState.project.tracks.size()))
         ? row
         : -1;
@@ -20052,15 +20647,15 @@ void StudioShellComponent::setSelectedTrackIndex(int row)
 {
     if (row < 0 || row >= static_cast<int>(documentState.project.tracks.size()))
     {
-        if (trackTable.getSelectedRow() >= 0)
+        if (tableModel.trackAt(trackTable.getSelectedRow()) >= 0)
             trackTable.deselectAllRows();
         return;
     }
 
-    if (trackTable.getSelectedRow() == row)
+    if (tableModel.trackAt(trackTable.getSelectedRow()) == row)
         return;
 
-    trackTable.selectRow(row);
+    trackTable.selectRow(tableModel.displayRow(row));
 }
 
 int StudioShellComponent::getSelectedMidiSectionIndex() const noexcept
@@ -20084,7 +20679,28 @@ void StudioShellComponent::setSelectedMidiSectionIndex(int sectionIndex, bool br
     }
 
     if (previousSection != selectedMidiSectionIndex)
-        updateEditorState();
+        refreshSelection();
+}
+
+void StudioShellComponent::refreshSelection()
+{
+    int length = defaultPatternLengthTicks(documentState.project);
+    if (juce::isPositiveAndBelow(selectedMidiSectionIndex, (int)documentState.project.midiSections.size()))
+    {
+        const auto& section = documentState.project.midiSections[(size_t)selectedMidiSectionIndex];
+        if (const auto* pattern = findMidiPattern(documentState.project, section.patternId))
+            length = patternLengthTicks(*pattern);
+    }
+    patternBarsBox.setSelectedId(length,juce::dontSendNotification);
+    if (patternBarsBox.getSelectedId() != length)
+        patternBarsBox.setText(sequenceTickLabel(length,documentState.project),juce::dontSendNotification);
+    const auto* track = getSelectedTrack();
+    aceStepGenerateButton.setEnabled(!aiComposeBusy && !aceStepGenerationBusy && track && track->trackType.equalsIgnoreCase("sample"));
+    if (arrangementOverview) arrangementOverview->repaint();
+    if (pianoRoll && pianoRoll->isShowing()) pianoRoll->refreshFromModel();
+    if (automationEditor && automationEditor->isShowing()) automationEditor->refreshFromModel();
+    if (sampleTimeline && sampleTimeline->isShowing()) sampleTimeline->refreshFromModel();
+    refreshFloatingWindowsForMidiEdit();
 }
 
 void StudioShellComponent::ensureSelectedMidiSectionForTrack(int trackIndex)
@@ -20168,7 +20784,14 @@ MainWindow::MainWindow(const juce::File& startupProject)
 
     shell = new StudioShellComponent();
     setContentOwned(shell, true);
-    centreWithSize(kDefaultWindowWidth, kDefaultWindowHeight);
+    if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+    {
+        const auto area = display->userBounds.toNearestInt().reduced(12, 28);
+        setBounds(area.withSizeKeepingCentre(juce::jmin(kDefaultWindowWidth, area.getWidth()),
+                                             juce::jmin(kDefaultWindowHeight, area.getHeight())));
+    }
+    else
+        centreWithSize(kDefaultWindowWidth, kDefaultWindowHeight);
     setVisible(true);
 
     if (startupProject.existsAsFile())
@@ -20198,6 +20821,17 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
         case 0:
             menu.addItem(menuFileNew, "New Project");
             menu.addItem(menuFileOpen, "Open Project...");
+            {
+                const auto app = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+                juce::PopupMenu demos;
+                for (auto demo : app.getSiblingFile("Demos").findChildFiles(juce::File::findFiles, false, "*.aims"))
+                    demos.addItem(demo.getFileNameWithoutExtension(), [app, demo]
+                    {
+                        app.startAsProcess("--project " + demo.getFullPathName().quoted());
+                    });
+                if (demos.getNumItems() > 0)
+                    menu.addSubMenu("Demo Songs", demos);
+            }
             menu.addItem(menuFileSave, "Save Project");
             menu.addItem(menuFileSaveAs, "Save Project As...");
             menu.addSeparator();
@@ -20273,8 +20907,8 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
 
         case 3:
             menu.addItem(menuWindowsPanels, "Show Panels Window", true, shell->isPanelsWindowVisible());
-            menu.addItem(menuWindowsTransport, "Show Transport Window", true, shell->isTransportWindowVisible());
-            menu.addItem(menuWindowsMixer, "Show Mixer Window", true, shell->isMixerWindowVisible());
+            menu.addItem(menuWindowsTransport, "Transport    F2", true, shell->isTransportWindowVisible());
+            menu.addItem(menuWindowsMixer, "Mixer    F3", true, shell->isMixerWindowVisible());
             menu.addItem(menuWindowsAudio, "Show Audio Window", true, shell->isAudioWindowVisible());
             menu.addItem(menuWindowsTracks, "Show Tracks Window", true, shell->isTracksWindowVisible());
             menu.addItem(menuWindowsModulationMatrix, "Show Modulation Matrix", true, shell->isModulationMatrixWindowVisible());

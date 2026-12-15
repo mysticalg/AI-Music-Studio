@@ -62,6 +62,7 @@ public:
     void setKeyHandlerCallback(KeyHandlerCallback keyHandlerCallbackIn);
     void setZoomChangedCallback(ZoomChangedCallback zoomChangedCallbackIn);
     void setRowHeightChangedCallback(RowHeightChangedCallback rowHeightChangedCallbackIn);
+    const MidiPattern* viewPattern() const { return currentPattern(); }
     int viewPositionYForPitch(int pitch, int viewportHeight) const;
 
     bool copySelected() const;
@@ -77,6 +78,9 @@ public:
     void mouseMove(const juce::MouseEvent& event) override;
     void mouseDown(const juce::MouseEvent& event) override;
     void mouseDrag(const juce::MouseEvent& event) override;
+    std::function<void(int)> seek, moveLeft, moveRight;
+    std::function<void(const MidiPattern&, const juce::String&)> patternEdit;
+    void moved() override;
     void mouseUp(const juce::MouseEvent& event) override;
     void mouseExit(const juce::MouseEvent& event) override;
     void mouseWheelMove(const juce::MouseEvent& event, const juce::MouseWheelDetails& wheel) override;
@@ -138,7 +142,11 @@ private:
     int gridTick() const;
     int noteLengthTick() const;
     float gridWidthPixels() const;
-    juce::Rectangle<float> transportHandleBounds(int absoluteTick) const;
+    int rulerY = 0;
+    int markerTick = -1;
+    float markerOffset = 0;
+    void repaintMarker(int tick);
+    void drawRuler(juce::Graphics&);
     Interaction hitTestTransportMarker(juce::Point<float> position) const;
     int xToGridStartTick(float x) const;
     int xToGridEndTick(float x) const;
@@ -210,6 +218,9 @@ private:
 
     ProjectState previewProject;
     ProjectState beforeProject;
+    // Note gestures touch one pattern, even in a large arrangement.
+    MidiPattern gestureStart, gesturePreview;
+    bool singlePatternGesture = false;
     bool previewActive = false;
     bool previewDirty = false;
     bool pitchLanePreviewActive = false;
@@ -234,7 +245,7 @@ private:
     float cellHeight = 16.0f;
     int minimumBeats = 32;
     SurfaceMode surfaceMode = SurfaceMode::full;
-    EditorToolMode toolMode = EditorToolMode::pencil;
+    EditorToolMode toolMode = EditorToolMode::selection;
     PianoRollInsertMode insertMode = PianoRollInsertMode::singleNote;
     PencilDrawMode pencilDrawMode = PencilDrawMode::step;
     juce::Label controllerTargetLabel;

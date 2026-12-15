@@ -45,28 +45,18 @@ juce::Colour normaliseThemeSeed(const juce::Colour& seed)
 
     const auto saturation = juce::jlimit(0.44f, 0.9f, (colour.getSaturation() * 0.92f) + 0.05f);
     const auto brightness = juce::jlimit(0.5f, 0.94f, (colour.getBrightness() * 0.9f) + 0.05f);
-    return juce::Colour::fromHSV(colour.getHue(), saturation, brightness, 1.0f);
+    return juce::Colour::fromHSV(colour.getHue(), juce::jlimit(0.28f, 0.56f, saturation), juce::jlimit(0.64f, 0.88f, brightness), 1.0f);
 }
 
 std::array<juce::Colour, 8> themedTrackPalette()
 {
     const auto& theme = trackColourThemeState();
 
-    const auto accent = normaliseThemeSeed(theme.accent);
-    const auto success = normaliseThemeSeed(theme.success);
-    const auto info = normaliseThemeSeed(theme.info);
-    const auto warning = normaliseThemeSeed(theme.warning);
-
-    return { {
-        accent,
-        normaliseThemeSeed(warning.interpolatedWith(accent, 0.18f)),
-        success,
-        info,
-        normaliseThemeSeed(rotateTrackHue(accent, 0.12f)),
-        normaliseThemeSeed(rotateTrackHue(warning.interpolatedWith(accent, 0.34f), -0.08f)),
-        normaliseThemeSeed(success.interpolatedWith(info, 0.46f)),
-        normaliseThemeSeed(rotateTrackHue(info.interpolatedWith(warning, 0.3f), -0.13f))
-    } };
+    const auto seed = normaliseThemeSeed(theme.accent);
+    const auto cool = seed.interpolatedWith(normaliseThemeSeed(theme.info), 0.28f);
+    const auto soft = seed.interpolatedWith(normaliseThemeSeed(theme.success), 0.19f);
+    return {{ seed.brighter(0.15f), cool, soft.brighter(0.1f), seed.darker(0.14f),
+              cool.brighter(0.24f), soft, seed.brighter(0.28f), cool.darker(0.13f) }};
 }
 
 template <typename Value>
@@ -417,6 +407,8 @@ juce::var serialiseTrack(const TrackState& track)
     setObjectProperty(value, "vsti_output_bus_routes", makeVarArray(track.vstiOutputBusRoutes));
     setObjectProperty(value, "vsti_input_bus_routes", makeVarArray(track.vstiInputBusRoutes));
     setObjectProperty(value, "vst_fx_chain", makeStringArrayVar(track.vstFxChain));
+    if (track.vstFxParameters.isObject())
+        setObjectProperty(value, "vst_fx_parameters", track.vstFxParameters);
     setObjectProperty(value, "vst_fx_bypassed", track.vstFxBypassed);
     setObjectProperty(value, "vst_fx_slot_bypassed",
                       makeBoolArrayVar(track.vstFxSlotBypassed, track.vstFxChain.size()));
@@ -1000,7 +992,7 @@ juce::Colour applyThemeTrackTint(const juce::Colour& baseColour)
     const auto brightness = juce::jlimit(0.42f,
                                          0.94f,
                                          (colour.getBrightness() * 0.9f) + 0.05f);
-    return juce::Colour::fromHSV(colour.getHue(), saturation, brightness, 1.0f);
+    return juce::Colour::fromHSV(colour.getHue(), juce::jlimit(0.28f, 0.56f, saturation), juce::jlimit(0.64f, 0.88f, brightness), 1.0f);
 }
 
 void setTrackColourTheme(const juce::Colour& accent,
@@ -1034,7 +1026,7 @@ juce::Colour trackDisplayColour(const TrackState& track, int index)
 
     juce::Colour explicitColour;
     if (tryParseTrackHexColour(track.colorHex, explicitColour))
-        return explicitColour;
+        return defaultTrackColour(index).interpolatedWith(explicitColour, 0.28f);
 
     return defaultTrackColour(index);
 }
@@ -1407,6 +1399,7 @@ juce::StringArray usedAutomationTargets(const TrackState& track)
 
 juce::StringArray visibleArrangementAutomationTargets(const TrackState& track)
 {
+    if (track.arrangementVisibleAutomationTargets.isEmpty()) return {};
     juce::StringArray visibleTargets;
     const auto usedTargets = usedAutomationTargets(track);
 
@@ -1630,22 +1623,44 @@ int findRackInstrumentIndexByReference(const ProjectState& project, const juce::
 
 juce::String resolveRackPluginPath(const ProjectState& project, const TrackState& track)
 {
+    // A side-by-side upgrade can open projects saved by the previous
+    // per-user install. Preserve their stored paths for rollback.
+    const auto resolve = [](const juce::File& plugin)
+    {
+        static const auto legacy = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                                       .getChildFile("AppData/Local/Programs/Mutagen/vsti");
+        const auto install = plugin.getParentDirectory().getParentDirectory();
+        const auto app = juce::File::getSpecialLocation(juce::File::currentExecutableFile).getParentDirectory();
+        // Only migrate earlier private installations from this same user's Programs folder.
+        const auto localSibling = install.getParentDirectory() == legacy.getParentDirectory().getParentDirectory()
+            && app.getParentDirectory() == install.getParentDirectory()
+            && app.getChildFile("Virus_TI_EDM_Soundbank_2015").isDirectory()
+            && plugin.getParentDirectory().getFileName() == "vsti"
+            && juce::StringArray{"Mutagen-0.3.4-local.1", "Mutagen-0.3.4-local.2", "Mutagen-0.3.4-local.3", "Mutagen-0.3.4-local.4", "Mutagen-0.3.4-local.5", "Mutagen-0.3.4-local.6"}.contains(install.getFileName());
+        if (plugin.getParentDirectory() == legacy || localSibling)
+        {
+            auto current = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                               .getSiblingFile("vsti").getChildFile(plugin.getFileName());
+            if (current.exists()) return current.getFullPathName();
+        }
+        return plugin.getFullPathName();
+    };
     const auto directReference = track.rackVst.trim();
     if (directReference.isNotEmpty() && juce::File(directReference).exists())
-        return juce::File(directReference).getFullPathName();
+        return resolve(juce::File(directReference));
 
     if (const auto rackIndex = findRackInstrumentIndexByReference(project, directReference); rackIndex >= 0)
     {
         const auto entryPath = project.vstRack[static_cast<size_t>(rackIndex)].path.trim();
         if (entryPath.isNotEmpty() && juce::File(entryPath).exists())
-            return juce::File(entryPath).getFullPathName();
+            return resolve(juce::File(entryPath));
     }
 
     if (const auto instrumentIndex = findRackInstrumentIndexByReference(project, track.instrument); instrumentIndex >= 0)
     {
         const auto entryPath = project.vstRack[static_cast<size_t>(instrumentIndex)].path.trim();
         if (entryPath.isNotEmpty() && juce::File(entryPath).exists())
-            return juce::File(entryPath).getFullPathName();
+            return resolve(juce::File(entryPath));
     }
 
     return {};
@@ -1928,22 +1943,27 @@ std::vector<MidiControllerEvent> collectTrackControllerEvents(const ProjectState
     return events;
 }
 
-void synchronisePatternClipsToTrackNotes(ProjectState& project)
+static void rebuildTrackNotes(ProjectState& project, const juce::Array<int>* affected)
 {
-    for (auto& track : project.tracks)
-        track.notes.clear();
+    auto included = [affected](int i) { return affected == nullptr || affected->contains(i); };
+    for (int i = 0; i < (int)project.tracks.size(); ++i)
+        if (included(i)) project.tracks[(size_t)i].notes.clear();
 
-    for (auto& pattern : project.midiPatterns)
+    if (!affected)
     {
-        if (pattern.id.trim().isEmpty())
-            pattern.id = juce::Uuid().toString();
-        pattern.lengthTicks = juce::jmax(kMinSequenceSnapTicks, pattern.lengthTicks);
-        sanitiseMidiNoteList(pattern.notes);
-        sanitisePatternControllerLanes(pattern);
+        for (auto& pattern : project.midiPatterns)
+        {
+            if (pattern.id.trim().isEmpty())
+                pattern.id = juce::Uuid().toString();
+            pattern.lengthTicks = juce::jmax(kMinSequenceSnapTicks, pattern.lengthTicks);
+            sanitiseMidiNoteList(pattern.notes);
+            sanitisePatternControllerLanes(pattern);
+        }
     }
 
     for (auto& section : project.midiSections)
     {
+        if (!included(section.trackIndex)) continue;
         section.trackIndex = juce::jmax(0, section.trackIndex);
         section.startTick = juce::jmax(0, section.startTick);
         section.lengthTicks = juce::jmax(kMinSequenceSnapTicks, section.lengthTicks);
@@ -1961,7 +1981,9 @@ void synchronisePatternClipsToTrackNotes(ProjectState& project)
             continue;
 
         auto& track = project.tracks[static_cast<size_t>(section.trackIndex)];
-        track.notes.reserve(track.notes.size() + pattern->notes.size());
+        const auto required = track.notes.size() + pattern->notes.size();
+        if (required > track.notes.capacity())
+            track.notes.reserve(std::max(required, track.notes.capacity() * 2));
         for (const auto& patternNote : pattern->notes)
         {
             auto note = patternNote;
@@ -1971,8 +1993,19 @@ void synchronisePatternClipsToTrackNotes(ProjectState& project)
         }
     }
 
-    for (auto& track : project.tracks)
-        sanitiseMidiNoteList(track.notes);
+    for (int i = 0; i < (int)project.tracks.size(); ++i)
+        if (included(i)) sanitiseMidiNoteList(project.tracks[(size_t)i].notes);
+}
+
+void synchronisePatternClipsToTrackNotes(ProjectState& project)
+{
+    rebuildTrackNotes(project, nullptr);
+}
+
+void synchroniseEditedPattern(ProjectState& project, MidiPattern& pattern, const juce::Array<int>& affected)
+{
+    sanitiseMidiNoteList(pattern.notes);
+    rebuildTrackNotes(project, &affected);
 }
 
 static void removeUnusedPatterns(ProjectState& project)
@@ -2209,6 +2242,7 @@ juce::Result loadProjectFile(const juce::File& file, ProjectFileData& outProject
             track.vstiOutputBusRoutes = readVarArray(getObjectProperty(trackVar, "vsti_output_bus_routes"));
             track.vstiInputBusRoutes = readVarArray(getObjectProperty(trackVar, "vsti_input_bus_routes"));
             track.vstFxChain = readStringArray(getObjectProperty(trackVar, "vst_fx_chain"));
+            track.vstFxParameters = getObjectProperty(trackVar, "vst_fx_parameters");
             track.vstFxBypassed = getBoolProperty(trackVar, "vst_fx_bypassed", false);
             track.vstFxSlotBypassed = normaliseBoolVector(readBoolVector(getObjectProperty(trackVar, "vst_fx_slot_bypassed")),
                                                           track.vstFxChain.size());
@@ -2291,6 +2325,17 @@ juce::Result loadProjectFile(const juce::File& file, ProjectFileData& outProject
             VstInstrument instrument;
             instrument.name = getStringProperty(item, "name");
             instrument.path = getStringProperty(item, "path");
+            if (instrument.path.startsWith("@bundled/"))
+            {
+                const auto bundle = instrument.path.substring(9);
+                if (!bundle.endsWithIgnoreCase(".vst3") || bundle.containsAnyOf("/\\:"))
+                    return juce::Result::fail("Invalid bundled instrument reference");
+                auto source = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
+                                  .getSiblingFile("vsti").getChildFile(bundle);
+                if (!source.exists())
+                    source = file.getParentDirectory().getSiblingFile("vsti").getChildFile(bundle);
+                instrument.path = source.getFullPathName();
+            }
             instrument.pluginName = getStringProperty(item, "plugin_name");
             instrument.isInstrument = getBoolProperty(item, "is_instrument", false);
             instrument.isEffect = getBoolProperty(item, "is_effect", false);

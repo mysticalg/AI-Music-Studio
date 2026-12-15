@@ -71,10 +71,14 @@ private:
     {
     public:
         explicit TrackTableModel(StudioShellComponent& ownerIn);
+        int displayRow(int track) const;
+        int trackAt(int row, juce::String* target = nullptr) const;
+        void listWasScrolled() override;
 
         int getNumRows() override;
         void paintRowBackground(juce::Graphics& g, int rowNumber, int width, int height, bool rowIsSelected) override;
         void paintCell(juce::Graphics& g, int rowNumber, int columnId, int width, int height, bool rowIsSelected) override;
+        juce::Component* refreshComponentForCell(int, int, bool, juce::Component*) override;
         void cellClicked(int rowNumber, int columnId, const juce::MouseEvent& event) override;
         void backgroundClicked(const juce::MouseEvent& event) override;
         void selectedRowsChanged(int lastRowSelected) override;
@@ -157,6 +161,10 @@ private:
     void saveProject();
     void saveProjectAs();
     void jumpPlayheadToStart();
+    void editLoop(int left, int right, const juce::String& name);
+    void applyMarkers(int left, int right, int cursor);
+    void connectRoll(PianoRollComponent&);
+    void commitPatternNotes(const MidiPattern&,const juce::String&);
     void setTransportPlayheadTick(int tick);
     void setTransportLeftLocatorTick(int tick);
     void setTransportRightLocatorTick(int tick);
@@ -233,6 +241,8 @@ private:
     void focusVirtualPianoPanel();
     void showAudioSettingsWindow();
     void showVstFolderManagerWindow();
+    juce::uint32 lastAudioPanelUpdateMs = 0;
+    juce::String lastAudioPanelSignature;
     void refreshAudioSettingsFromHost(bool forceCreate);
     juce::Result applyAudioDeviceSettings(const juce::String& audioDeviceType,
                                           const juce::String& audioDeviceName,
@@ -273,6 +283,8 @@ private:
                                    const TrackState& updatedTrack,
                                    bool deferParameterEnginePush = false,
                                    bool skipParameterEnginePush = false);
+    void editGain(int index, bool pan, double value, const juce::String& action);
+    void toggleTrackSwitch(int index, bool solo);
     void applyTrackStateEdit(int trackIndex, const TrackState& updatedTrack, const juce::String& actionName);
     void applyProjectStateEdit(const ProjectState& updatedProject, const juce::String& actionName);
     void applySelectedTrackMutation(std::function<void(TrackState&)> mutation, const juce::String& actionName);
@@ -304,7 +316,7 @@ private:
     void refreshPollingTimerState();
     void scheduleSelectedTrackRackPreviewWarmup(int delayMs = 180);
     void setupFloatingWindows();
-    void refreshFloatingWindows(bool includeEditorRefresh = true);
+    void refreshFloatingWindows(bool includeEditorRefresh = true, bool refreshMixer = true);
     void refreshFloatingWindowsForMidiEdit();
     void refreshProjectSummaryLabels();
     void applyEditorViewScaleState();
@@ -454,7 +466,7 @@ private:
     juce::ToggleButton liveArmToggle;
     juce::TextEditor inspectorEditor;
     juce::Label mixerLabel;
-    juce::Viewport mixerViewport;
+    MixerViewport mixerViewport;
     std::unique_ptr<MixerComponent> mixerComponent;
     juce::Label samplesLabel;
     juce::Label sampleLibraryLabel;
@@ -465,7 +477,19 @@ private:
     std::unique_ptr<AutomationEditorComponent> automationEditor;
     juce::Label pianoRollLabel;
     juce::Label arrangementLabel;
-    juce::Viewport arrangementViewport;
+    struct SequenceViewport final : juce::Viewport
+    {
+        std::function<void(int)> onScroll;
+        void visibleAreaChanged(const juce::Rectangle<int>& area) override
+        {
+            if (onScroll) onScroll(area.getY());
+        }
+    };
+    SequenceViewport arrangementViewport;
+    bool syncingScroll = false;
+    void syncTrackScroll(bool fromList);
+    void refreshSelection();
+    juce::Rectangle<int> trackInspectorBounds;
     std::unique_ptr<ArrangementOverviewComponent> arrangementOverview;
     juce::Viewport pianoRollViewport;
     std::unique_ptr<PianoRollComponent> pianoRoll;
@@ -514,6 +538,15 @@ private:
     juce::TextButton loopToggle;
     juce::TextButton metronomeToggle;
     juce::TextButton midiInsertToggle;
+    juce::Label activeToolLabel;
+    juce::TextButton mixerShortcut, transportShortcut, fitShortcut, detailsToggle;
+    juce::TextButton inspectorInstrument { "Open instrument" }, inspectorMix { "Mixer" };
+    juce::Label inspectorChain;
+    juce::Label trackSummary, volumeCaption, panCaption, instrumentCaption;
+    bool fitActive = false;
+    int savedSplitWidth = 0, savedSplitHeight = 0;
+    float savedZoom = 0, savedLaneHeight = 0;
+    void toggleFitSong();
     std::unique_ptr<juce::FileChooser> activeFileChooser;
     AIClient aiClient;
     AceStepClient aceStepClient;
@@ -556,9 +589,10 @@ private:
     bool loadedRackEditorOpen = false;
     bool rackPreviewWarmupPending = false;
     bool rackPreviewRunning = false;
+    int rackPreviewTrack = -1;
     bool projectPreviewRunning = false;
     bool syncingInspectorControls = false;
-    EditorToolMode editorToolMode = EditorToolMode::pencil;
+    EditorToolMode editorToolMode = EditorToolMode::selection;
     int selectedMidiSectionIndex = -1;
     bool audioEngineStateDirty = true;
     bool audioEngineStateValid = false;
@@ -600,15 +634,15 @@ private:
     mutable juce::CriticalSection activityLogLock;
     juce::StringArray activityLogEntries;
     juce::File activityLogFile;
-    bool transportWindowVisible = true;
-    bool mixerWindowVisible = true;
-    bool audioWindowVisible = true;
+    bool transportWindowVisible = false;
+    bool mixerWindowVisible = false;
+    bool audioWindowVisible = false;
     bool panelsWindowVisible = false;
     bool tracksWindowVisible = false;
     bool modulationMatrixWindowVisible = false;
     bool rackBrowserWindowVisible = false;
     bool renderManagerWindowVisible = false;
-    bool arrangementWindowVisible = true;
+    bool arrangementWindowVisible = false;
     bool automationWindowVisible = false;
     bool samplesWindowVisible = false;
     bool pianoRollWindowVisible = false;

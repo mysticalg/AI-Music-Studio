@@ -10,6 +10,19 @@ Live site: [mysticalg.github.io/AI-Music-Studio](https://mysticalg.github.io/AI-
 Releases: [github.com/mysticalg/AI-Music-Studio/releases](https://github.com/mysticalg/AI-Music-Studio/releases)  
 Guide: [GUIDE.md](GUIDE.md)
 
+## Mutagen 0.4.0 is here!
+
+Keep the beat running while you write. Mutagen 0.4.0 gives all **18 instruments** new hardware-style controls, brings the mixer forward with F3 and keeps the piano roll ruler visible as you scroll. Keep held chords ringing as you edit the next phrase, drag the triangular playhead and hear your changes in the arrangement.
+
+![Mutagen 0.4.0 with Afterimage](docs/assets/screenshots/studio7/arrangement.png)
+
+- **Make it move.** Switch off instrument automation temporarily, shape Pad Synth with Drift, Air and Body, then bring the lane back in.
+- **Follow the mix.** Expand the mixer to reveal more insert slots. Watch track and stereo output levels on a 60 dB scale.
+- **Edit in time.** Note gestures update only the affected tracks. In a local nine-track test, 48 pencil gestures averaged 4.2 ms during continuous 48 kHz rendering at 128 samples per block. This measures handler time, excluding display and device latency.
+- **Remix the demos.** Open Slipstream, Night Bus, Tidal Glass or the six-minute Afterimage from File → Demo Songs.
+
+[Download the Windows installer and portable ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.0) · [See the new studio](https://mysticalg.github.io/AI-Music-Studio/#studio-040)
+
 ## Current scope
 
 - Native JUCE desktop app in `native/app`
@@ -37,7 +50,7 @@ _Main Mutagen window with the desktop MIDI sequencer, track list, transport, and
 ![Mutagen track panel and rack controls](docs/assets/screenshots/tracks-panel.png)
 _Track panel with mute, solo, VST3 visibility, rack assignment, and session control columns._
 
-![Virus Synth bundled VST3 instrument](docs/assets/screenshots/virus/virus-synth-overview.png)
+![Virus Synth bundled VST3 instrument](docs/assets/screenshots/studio7/virus.png)
 _Virus Synth, the flagship bundled VST3 instrument included with Mutagen AI Music Studio._
 
 ## Repository layout
@@ -79,16 +92,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.3.4
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.0
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.3.4
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.0
 ```
 
-The release pipeline currently publishes Windows native builds only. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
+The tested Windows build ships with 18 instruments, four editable songs and 23 synthesized samples. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
 
 ## GitHub release automation
 

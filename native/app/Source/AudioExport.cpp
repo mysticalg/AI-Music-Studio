@@ -182,7 +182,8 @@ juce::Array<juce::var> buildFxChainPayload(const ProjectState& project,
         fxObject->setProperty("name", entry->name.isNotEmpty() ? entry->name : fxName);
         fxObject->setProperty("plugin_path", entry->path);
         fxObject->setProperty("state_path", "");
-        fxObject->setProperty("parameters", juce::var(new juce::DynamicObject()));
+        const auto parameters = track.vstFxParameters.getProperty(juce::Identifier(fxName), {});
+        fxObject->setProperty("parameters", parameters.isObject() ? parameters : juce::var(new juce::DynamicObject()));
         fxObject->setProperty("bypassed", fxSlotBypassed(track.vstFxSlotBypassed, fxIndex));
         payload.add(juce::var(fxObject));
     }
@@ -265,7 +266,7 @@ float evaluateAutomationLane(const AutomationLane& lane, double tick, float defa
 
         if (tick < pointTick)
         {
-            if (previousTick <= 0.0)
+            if (previousTick <= 0.0 && lane.points.front().tick > 0)
                 return static_cast<float>(previousValue);
 
             const auto span = juce::jmax(1.0, pointTick - previousTick);
@@ -698,13 +699,18 @@ juce::Result writeStereoBufferToAudioFile(const juce::File& file,
                                           double sampleRate)
 {
     const auto extension = file.getFileExtension().trim().toLowerCase();
-    if (extension == ".mp3")
-        return writeStereoBufferToMp3File(file, buffer, sampleRate);
-
-    if (extension == ".wav" || extension == ".bwf" || extension.isEmpty())
-        return writeStereoBufferToWavFile(file, buffer, sampleRate);
-
-    return juce::Result::fail("Unsupported export format: " + file.getFileExtension());
+    if (extension != ".mp3" && extension != ".wav" && extension != ".bwf" && extension.isNotEmpty())
+        return juce::Result::fail("Unsupported export format: " + extension);
+    // FileOutputStream appends to existing files. Finish the header and close the
+    // writer before replacing a prior mix, and leave it intact on write failure.
+    juce::TemporaryFile staged(file);
+    const auto written = extension == ".mp3"
+        ? writeStereoBufferToMp3File(staged.getFile(), buffer, sampleRate)
+        : writeStereoBufferToWavFile(staged.getFile(), buffer, sampleRate);
+    if (written.failed()) return written;
+    if (!staged.overwriteTargetFileWithTemporary())
+        return juce::Result::fail("Could not replace " + file.getFullPathName());
+    return juce::Result::ok();
 }
 
 juce::Result renderTrackRangeToBuffer(const ProjectState& project,
@@ -874,6 +880,50 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
 
     juce::AudioBuffer<float> finalMix(2, totalFrames);
     finalMix.clear();
+
+    // The legacy per-track exporter ignores parameter lanes and resets instrument
+    // state between chunks. Use a private, device-free instance of the sequencer
+    // for automated mixes. Pre-roll the left locator so releases and delays survive.
+    const bool hasParameterMotion = std::any_of(project.tracks.begin(), project.tracks.end(), [](const auto& track)
+    {
+        return std::any_of(track.automationLanes.begin(), track.automationLanes.end(), [](const auto& lane)
+        {
+            return lane.enabled && !lane.points.empty() && lane.target.startsWithIgnoreCase("vsti_parameter:");
+        });
+    });
+    if (hasParameterMotion)
+    {
+        constexpr int block = 256;
+        NativeVstHostSession renderer(true);
+        auto offline = project;
+        offline.metronomeEnabled = false;
+        offline.loopEnabled = false;
+        auto result = renderer.ensureCreated(outSummary.sampleRate, block);
+        if (result.wasOk()) result = renderer.setAudioEngineState(offline);
+        if (result.wasOk()) result = renderer.startAudioEngine(0);
+        if (result.failed()) return result;
+        juce::AudioBuffer<float> scratch(2, block);
+        for (int64_t pos = 0; pos < exportStartFrame + totalFrames; pos += block)
+        {
+            const auto frames = static_cast<int>(juce::jmin<int64_t>(block, exportStartFrame + totalFrames - pos));
+            result = renderer.renderBridgeBlock(scratch.getWritePointer(0), scratch.getWritePointer(1), frames);
+            if (result.failed()) return result;
+            const auto skip = static_cast<int>(juce::jlimit<int64_t>(0, frames, exportStartFrame - pos));
+            if (skip < frames)
+                for (int channel = 0; channel < 2; ++channel)
+                    finalMix.copyFrom(channel, static_cast<int>(pos + skip - exportStartFrame),
+                                      scratch, channel, skip, frames - skip);
+        }
+        for (int i = 0; i < static_cast<int>(project.tracks.size()); ++i)
+            if (trackIsAudible(project, i))
+            {
+                if (project.tracks[static_cast<size_t>(i)].trackType.equalsIgnoreCase("instrument"))
+                    ++outSummary.renderedInstrumentTrackCount;
+                else
+                    ++outSummary.mixedAudioTrackCount;
+            }
+        return writeStereoBufferToAudioFile(file, finalMix, static_cast<double>(outSummary.sampleRate));
+    }
 
     std::unordered_map<std::string, std::unique_ptr<juce::AudioBuffer<float>>> clipCache;
 

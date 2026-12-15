@@ -1,0 +1,21 @@
+MUTAGEN MUSIC STUDIO    /    Windows x64    /    Version 0.4.0
+
+Open Mutagen.exe, then choose File > Demo Songs. Use Save As to keep your own copy.
+Keep the Demos and vsti directories beside Mutagen.exe. No global plug-in installation is needed for the four demos.
+
+F2    Bring Transport forward
+F3    Bring Mixer forward
+F4    Fit song and restore the saved workspace
+Open the left inspector for the selected instrument, drag the triangular markers to set loop points and playhead, and use Bypass or filter mode Off to hear the unfiltered source.
+The piano roll ruler stays at the top while you scroll. Click or drag to seek. Shift sets the left locator, Alt sets the right. Each instrument has Bypass automation for manual edits. Drag the mixer taller for more insert slots.
+Select clips and right-click to quantize their notes to the sequencer grid. Undo works across all selected clips.
+
+Slipstream    180 BPM    Drum and bass
+Night Bus      84 BPM    Downtempo
+Tidal Glass   124 BPM    Melodic house
+Afterimage    108 BPM    Progressive synthwave
+
+The 18 bundled instruments include an original synthesised 23-pad kit in the VEC1-compatible player. The private VEC1 library, sound banks, external insert plug-ins and studio preferences are excluded. Instruments with optional acoustic samples can use their built-in synthesis.
+The Afterimage demo uses the bundled drum machine.
+
+This build is unsigned. No drivers, system sound settings or global VST directories are modified by the installer.

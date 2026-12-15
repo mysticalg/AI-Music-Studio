@@ -218,6 +218,9 @@ extern "C"
                                                                 char* errorBuffer,
                                                                 int errorBufferBytes);
 
+    int aims_vst_host_set_project_mix_v2(void*, const float*, int, float);
+    int aims_vst_host_render_bridge_block(void*, float*, float*, int);
+    int aims_vst_host_capture_instrument(void*, int, void*, void (*)(void*, const void*, size_t));
     int aims_vst_host_save_audio_engine_track_plugin_state(void* handle,
                                                            int trackIndex,
                                                            const char* statePath,
@@ -355,7 +358,8 @@ bool fxSlotBypassed(const std::vector<bool>& bypassStates, int index)
 
 juce::Array<juce::var> buildFxChainPayload(const aims::ProjectState& project,
                                            const juce::StringArray& fxChain,
-                                           const std::vector<bool>& fxSlotBypassedStates)
+                                           const std::vector<bool>& fxSlotBypassedStates,
+                                           const juce::var& settings = {})
 {
     juce::Array<juce::var> payload;
 
@@ -370,7 +374,8 @@ juce::Array<juce::var> buildFxChainPayload(const aims::ProjectState& project,
         fxObject->setProperty("name", entry->name.isNotEmpty() ? entry->name : reference);
         fxObject->setProperty("plugin_path", entry->path);
         fxObject->setProperty("state_path", "");
-        fxObject->setProperty("parameters", juce::var(new juce::DynamicObject()));
+        const auto parameters = settings.getProperty(juce::Identifier(reference), {});
+        fxObject->setProperty("parameters", parameters.isObject() ? parameters : juce::var(new juce::DynamicObject()));
         fxObject->setProperty("bypassed", fxSlotBypassed(fxSlotBypassedStates, fxIndex));
         payload.add(juce::var(fxObject));
     }
@@ -494,7 +499,7 @@ juce::var buildAudioEngineTrackPayload(const aims::ProjectState& project, int tr
     payload->setProperty("routing_target", track.routingTarget.trim().isNotEmpty() ? track.routingTarget.trim() : "none");
     payload->setProperty("fx_chain", juce::var(buildFxChainPayload(project,
                                                                    track.vstFxChain,
-                                                                   track.vstFxSlotBypassed)));
+                                                                   track.vstFxSlotBypassed, track.vstFxParameters)));
     payload->setProperty("fx_bypassed", track.vstFxBypassed);
 
     const auto pluginPath = aims::resolveRackPluginPath(project, track);
@@ -505,6 +510,7 @@ juce::var buildAudioEngineTrackPayload(const aims::ProjectState& project, int tr
         payload->setProperty("track_type", "instrument");
         payload->setProperty("plugin_path", pluginPath);
         payload->setProperty("state_path", track.vstiStatePath);
+        payload->setProperty("embedded_state", track.vstiStateBase64);
         payload->setProperty("parameters", buildParameterPayload(track));
         payload->setProperty("notes", juce::var(buildNotePayload(track)));
         payload->setProperty("controller_events", juce::var(buildControllerEventPayload(project, trackIndex)));
@@ -589,7 +595,14 @@ NativeVstHostSession::~NativeVstHostSession()
     destroy();
 }
 
-juce::Result NativeVstHostSession::ensureCreated()
+juce::Result NativeVstHostSession::renderBridgeBlock(float* left, float* right, int frames)
+{
+    if (bridgeModeEnabled && handle && aims_vst_host_render_bridge_block(handle, left, right, frames))
+        return juce::Result::ok();
+    return juce::Result::fail("Could not render automated project block.");
+}
+
+juce::Result NativeVstHostSession::ensureCreated(double offlineRate, int offlineBlock)
 {
     if (handle != nullptr)
         return juce::Result::ok();
@@ -600,8 +613,8 @@ juce::Result NativeVstHostSession::ensureCreated()
     handle = aims_vst_host_create_ex("",
                                      0,
                                      0,
-                                     0.0,
-                                     0,
+                                     bridgeModeEnabled ? offlineRate : 0.0,
+                                     bridgeModeEnabled ? offlineBlock : 0,
                                      "",
                                      "",
                                      bridgeModeEnabled ? 1 : 0,
@@ -837,27 +850,26 @@ juce::Result NativeVstHostSession::setAudioEngineTrackNotes(int trackIndex, cons
     return juce::Result::fail(error.isNotEmpty() ? error : "Native audio engine track note update failed.");
 }
 
-juce::Result NativeVstHostSession::setAudioEngineTrackMixState(const ProjectState& project, int trackIndex, const TrackState& track)
+juce::Result NativeVstHostSession::setProjectMix(const ProjectState& project, int isolatedTrack)
 {
-    if (handle == nullptr)
-        return juce::Result::fail("Native VST host session is not ready.");
-
-    juce::HeapBlock<char> errorBuffer(static_cast<size_t>(kHostErrorBufferBytes));
-    std::memset(errorBuffer.get(), 0, static_cast<size_t>(kHostErrorBufferBytes));
-
-    const auto ok = aims_vst_host_set_audio_engine_track_mix_state(handle,
-                                                                   trackIndex,
-                                                                   static_cast<float>(track.volume),
-                                                                   static_cast<float>(track.vstiOutputGainDb),
-                                                                   static_cast<float>(juce::jlimit(-1.0, 1.0, track.pan)),
-                                                                   trackIsAudible(project, trackIndex) ? 1 : 0,
-                                                                   errorBuffer.get(),
-                                                                   kHostErrorBufferBytes);
-    if (ok != 0)
+    // A solo edit can change the audibility of every other track, even when
+    // the clicked channel was already audible. Compute the whole mask once.
+    const auto& tracks = project.tracks;
+    const bool anySolo = std::any_of(tracks.begin(), tracks.end(), [](const auto& t) { return t.solo; });
+    std::vector<float> rows;
+    rows.reserve(tracks.size() * 4);
+    for (int i = 0; i < static_cast<int>(tracks.size()); ++i)
+    {
+        const auto& track = tracks[static_cast<size_t>(i)];
+        const bool audible = !track.mute && (isolatedTrack >= 0 ? isolatedTrack == i : !anySolo || track.solo);
+        rows.push_back(static_cast<float>(track.volume));
+        rows.push_back(static_cast<float>(track.vstiOutputGainDb));
+        rows.push_back(static_cast<float>(track.pan));
+        rows.push_back(audible ? 1.0f : 0.0f);
+    }
+    if (handle && aims_vst_host_set_project_mix_v2(handle, rows.data(), static_cast<int>(tracks.size()), (float) project.masterVolume))
         return juce::Result::ok();
-
-    const auto error = juce::String::fromUTF8(errorBuffer.get()).trim();
-    return juce::Result::fail(error.isNotEmpty() ? error : "Native audio engine track mix update failed.");
+    return juce::Result::fail("Native project mix update failed.");
 }
 
 juce::Result NativeVstHostSession::noteOnAudioEngineTrack(int trackIndex, int note, int channel, float velocity)
@@ -1189,6 +1201,17 @@ juce::Result NativeVstHostSession::queryAudioEngineTrackParameterSnapshot(int tr
     }
 
     return juce::Result::ok();
+}
+
+juce::String NativeVstHostSession::captureInstrumentState(int trackIndex) const
+{
+    juce::String encoded;
+    if (handle != nullptr)
+        aims_vst_host_capture_instrument(handle, trackIndex, &encoded, [](void* out, const void* data, size_t size)
+        {
+            *static_cast<juce::String*>(out) = juce::Base64::toBase64(data, size);
+        });
+    return encoded;
 }
 
 juce::Result NativeVstHostSession::saveAudioEngineTrackPluginState(int trackIndex, const juce::String& statePath)

@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "StudioHardware.h"
 #include "UiStyle.h"
 
 #include <BinaryData.h>
@@ -133,10 +134,20 @@ public:
     }
 };
 
-class StudioLookAndFeel final : public juce::LookAndFeel_V4
+class StudioLookAndFeel final : public mutagenConsole::Feel
 {
 public:
-    using juce::LookAndFeel_V4::LookAndFeel_V4;
+    using mutagenConsole::Feel::Feel;
+
+    void drawButtonBackground(juce::Graphics& g, juce::Button& button, const juce::Colour& colour, bool over, bool down) override
+    {
+        mutagenConsole::Feel::drawButtonBackground(g,button,colour,over,down);
+        if (button.getToggleState() && colour.getSaturation() > .4f)
+        {
+            g.setColour(colour.withAlpha(.88f));
+            g.fillRoundedRectangle(button.getLocalBounds().toFloat().reduced(2.f),4.f);
+        }
+    }
 
     juce::Font getTextButtonFont(juce::TextButton&, int buttonHeight) override
     {
@@ -210,7 +221,7 @@ class AIMusicStudioNativeApplication final : public juce::JUCEApplication
 {
 public:
     const juce::String getApplicationName() override      { return "Mutagen"; }
-    const juce::String getApplicationVersion() override   { return "0.3.4"; }
+    const juce::String getApplicationVersion() override   { return "0.4.0"; }
     bool moreThanOneInstanceAllowed() override            { return true; }
 
     void initialise(const juce::String&) override

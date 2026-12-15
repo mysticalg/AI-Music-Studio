@@ -281,7 +281,13 @@ jobs:
           fi
 
           if gh release view "$tag" --json tagName > /dev/null 2>&1; then
-            gh release upload "$tag" "${assets[@]}" --clobber
+            # Preserve previously verified assets and their matching checksums.
+            existing=$(gh release view "$tag" --json assets --jq '.assets[].name')
+            for file in "${assets[@]}"; do
+              if ! grep -Fxq "$(basename "$file")" <<< "$existing"; then
+                gh release upload "$tag" "$file"
+              fi
+            done
           else
             gh release create "$tag" "${assets[@]}" --title "Mutagen $tag" --generate-notes
           fi

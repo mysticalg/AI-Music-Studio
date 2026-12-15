@@ -1,4 +1,5 @@
 #include "MixerComponent.h"
+#include "StudioHardware.h"
 #include "UiStyle.h"
 
 #include <array>
@@ -17,7 +18,7 @@ const juce::Colour kMeterMid = juce::Colour::fromRGB(255, 208, 92);
 const juce::Colour kMeterHigh = juce::Colour::fromRGB(255, 96, 96);
 const juce::Colour kMasterAccent = juce::Colour::fromRGB(111, 226, 203);
 constexpr int kStripWidth = 126;
-constexpr int kStripGap = 8;
+constexpr int kStripGap = 5;
 
 const VstInstrument* findRackEntryByReference(const ProjectState& project,
                                               const juce::String& reference,
@@ -218,6 +219,46 @@ void MixerComponent::refreshFromModel()
     repaint();
 }
 
+void MixerComponent::refreshSwitches(int index)
+{
+    const auto& tracks = projectGetter().tracks;
+    if (juce::isPositiveAndBelow(index, strips.size()) && juce::isPositiveAndBelow(index, (int) tracks.size()))
+        strips[index]->refreshSwitches(tracks[(size_t) index]);
+}
+
+void MixerComponent::ChannelStrip::refreshSwitches(const TrackState& track)
+{
+    currentTrack.mute = track.mute;
+    currentTrack.solo = track.solo;
+    muteButton.setToggleState(track.mute, juce::dontSendNotification);
+    soloButton.setToggleState(track.solo, juce::dontSendNotification);
+    repaint();
+}
+
+void MixerComponent::refreshGain(int index)
+{
+    const auto& song = projectGetter();
+    if (index == -1 && masterStrip) masterStrip->refreshGain(song.masterVolume);
+    if (juce::isPositiveAndBelow(index, strips.size()) && juce::isPositiveAndBelow(index, (int) song.tracks.size()))
+        strips[index]->refreshGain(song.tracks[(size_t) index]);
+}
+
+void MixerComponent::ChannelStrip::refreshGain(const TrackState& track)
+{
+    currentTrack.volume = track.volume;
+    currentTrack.pan = track.pan;
+    if (!volumeDragging) volumeSlider.setValue(track.volume * 100.0, juce::dontSendNotification);
+    if (!panDragging) panSlider.setValue(track.pan * 100.0, juce::dontSendNotification);
+    volumeLabel.setText(gainDbLabel(track.volume), juce::dontSendNotification);
+}
+
+void MixerComponent::MasterStrip::refreshGain(double gain)
+{
+    currentProject.masterVolume = gain;
+    if (!volumeDragging) volumeSlider.setValue(gain * 100.0, juce::dontSendNotification);
+    volumeLabel.setText(gainDbLabel(gain), juce::dontSendNotification);
+}
+
 void MixerComponent::refreshMeters()
 {
     for (auto* strip : strips)
@@ -255,7 +296,7 @@ void MixerComponent::resized()
 void MixerComponent::MeterComponent::setLevel(float newLevel)
 {
     const auto clamped = juce::jlimit(0.0f, 1.0f, newLevel);
-    if (std::abs(clamped - level) < 0.001f)
+    if (std::abs(clamped - level) < 0.00005f && (clamped==0.f)==(level==0.f))
         return;
 
     level = clamped;
@@ -267,20 +308,22 @@ void MixerComponent::MeterComponent::paint(juce::Graphics& g)
     g.setColour(kMeterBackground);
     g.fillRoundedRectangle(getLocalBounds().toFloat(), 4.0f);
 
-    const auto bounds = getLocalBounds().toFloat().reduced(3.0f);
-    const auto filledHeight = bounds.getHeight() * level;
+    const auto bounds = getLocalBounds().toFloat().reduced(1.5f,3.0f);
+    const auto db = 20.f * std::log10(juce::jlimit(0.001f,1.f,level));
+    const auto filledHeight = bounds.getHeight() * (1.f + db/60.f);
     auto fill = bounds.withTrimmedTop(bounds.getHeight() - filledHeight);
 
-    juce::ColourGradient gradient(kMeterLow, fill.getCentreX(), fill.getBottom(),
-                                  kMeterHigh, fill.getCentreX(), fill.getY(), false);
-    gradient.addColour(0.55, kMeterMid);
+    juce::ColourGradient gradient(kMeterLow, bounds.getCentreX(), bounds.getBottom(),
+                                  kMeterHigh, bounds.getCentreX(), bounds.getY(), false);
+    gradient.addColour(.72, kMeterLow);
+    gradient.addColour(.9, kMeterMid);
     g.setGradientFill(gradient);
     g.fillRoundedRectangle(fill, 3.0f);
 }
 
 void MixerComponent::MeterScaleComponent::paint(juce::Graphics& g)
 {
-    static constexpr std::array<float, 5> kDbMarks { 0.0f, -6.0f, -12.0f, -18.0f, -24.0f };
+    static constexpr std::array<float, 7> kDbMarks { 0.f,-6.f,-12.f,-18.f,-24.f,-36.f,-48.f };
 
     auto bounds = getLocalBounds().toFloat();
     if (bounds.getHeight() <= 0.0f)
@@ -291,11 +334,11 @@ void MixerComponent::MeterScaleComponent::paint(juce::Graphics& g)
 
     for (const auto db : kDbMarks)
     {
-        const auto amplitude = static_cast<float>(std::pow(10.0, static_cast<double>(db) / 20.0));
+        const auto amplitude = 1.f+db/60.f;
         const auto y = bounds.getBottom() - (bounds.getHeight() * amplitude);
         g.drawLine(bounds.getRight() - 5.0f, y, bounds.getRight(), y, 1.0f);
 
-        auto labelBounds = bounds.toNearestInt().withY(juce::roundToInt(y) - 5).withHeight(10);
+        auto labelBounds = bounds.toNearestInt().withY(juce::jmax(0, juce::roundToInt(y) - 5)).withHeight(10);
         g.drawText(juce::String(db, 0),
                    labelBounds,
                    juce::Justification::centredRight,
@@ -334,6 +377,7 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
     addAndMakeVisible(fxAddButton);
 
     fxBypassButton.setButtonText("Byp");
+    fxBypassButton.setTooltip("Bypass all inserts");
     fxBypassButton.setClickingTogglesState(true);
     configureSmallTextButton(fxBypassButton);
     fxBypassButton.onClick = [this]
@@ -384,15 +428,16 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
         currentTrack.volume = volumeSlider.getValue() / 100.0;
         volumeLabel.setText(gainDbLabel(currentTrack.volume), juce::dontSendNotification);
         updateMeterTooltip();
+        commitTrackEdit(volumeDragging ? "Drag Mixer Volume" : "Change Mixer Volume");
     };
-    volumeSlider.onDragStart = [this] { volumeDragging = true; };
+    volumeSlider.onDragStart = [this] { volumeDragging = true; commitTrackEdit("Begin Mixer Volume"); };
     volumeSlider.onDragEnd = [this]
     {
         volumeDragging = false;
         currentTrack.volume = volumeSlider.getValue() / 100.0;
         volumeLabel.setText(gainDbLabel(currentTrack.volume), juce::dontSendNotification);
         updateMeterTooltip();
-        commitTrackEdit("Change Mixer Volume");
+        commitTrackEdit("End Mixer Volume");
     };
     addAndMakeVisible(volumeSlider);
 
@@ -415,18 +460,20 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
             return;
 
         currentTrack.pan = panSlider.getValue() / 100.0;
+        commitTrackEdit(panDragging ? "Drag Mixer Pan" : "Change Mixer Pan");
     };
-    panSlider.onDragStart = [this] { panDragging = true; };
+    panSlider.onDragStart = [this] { panDragging = true; commitTrackEdit("Begin Mixer Pan"); };
     panSlider.onDragEnd = [this]
     {
         panDragging = false;
         currentTrack.pan = panSlider.getValue() / 100.0;
-        commitTrackEdit("Change Mixer Pan");
+        commitTrackEdit("End Mixer Pan");
     };
     addAndMakeVisible(panSlider);
 
     muteButton.setButtonText("M");
     muteButton.setClickingTogglesState(true);
+    muteButton.setTriggeredOnMouseDown(true);
     configureSmallTextButton(muteButton);
     muteButton.setTooltip("Mute");
     muteButton.onClick = [this]
@@ -441,6 +488,7 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
 
     soloButton.setButtonText("S");
     soloButton.setClickingTogglesState(true);
+    soloButton.setTriggeredOnMouseDown(true);
     configureSmallTextButton(soloButton);
     soloButton.setTooltip("Solo");
     soloButton.onClick = [this]
@@ -464,7 +512,9 @@ void MixerComponent::ChannelStrip::applyTrack(const TrackState& track)
 
     const auto accent = trackDisplayColour(track, trackIndex);
     const auto textColour = trackTextColour(accent);
-    nameLabel.setText(track.name, juce::dontSendNotification);
+    const auto title = track.name.upToFirstOccurrenceOf(juce::String::charToString(0x2022), false, false).trim();
+    nameLabel.setText(juce::String(trackIndex + 1).paddedLeft('0', 2) + "  " + title, juce::dontSendNotification);
+    nameLabel.setTooltip(track.name + "  /  " + track.rackVst);
     nameLabel.setColour(juce::Label::textColourId, textColour);
     fxSummaryLabel.setText(track.vstFxChain.isEmpty() ? "No FX" : "FX chain", juce::dontSendNotification);
     fxSummaryLabel.setColour(juce::Label::textColourId, textColour.withAlpha(0.80f));
@@ -522,7 +572,7 @@ void MixerComponent::ChannelStrip::syncFxRows()
         row->nameLabel->addMouseListener(this, false);
         addAndMakeVisible(*row->nameLabel);
 
-        row->viewButton = std::make_unique<juce::TextButton>("V");
+        row->viewButton = std::make_unique<juce::TextButton>("Edit");
         row->viewButton->setTooltip("Open FX Editor");
         configureSmallTextButton(*row->viewButton);
         row->viewButton->onClick = [this, raw = row.get()]
@@ -532,7 +582,7 @@ void MixerComponent::ChannelStrip::syncFxRows()
         };
         addAndMakeVisible(*row->viewButton);
 
-        row->bypassButton = std::make_unique<juce::TextButton>("B");
+        row->bypassButton = std::make_unique<juce::TextButton>("Byp");
         row->bypassButton->setTooltip("Bypass FX");
         row->bypassButton->setClickingTogglesState(true);
         configureSmallTextButton(*row->bypassButton);
@@ -549,7 +599,7 @@ void MixerComponent::ChannelStrip::syncFxRows()
         };
         addAndMakeVisible(*row->bypassButton);
 
-        row->removeButton = std::make_unique<juce::TextButton>("-");
+        row->removeButton = std::make_unique<juce::TextButton>("X");
         row->removeButton->setTooltip("Remove FX");
         configureSmallTextButton(*row->removeButton);
         row->removeButton->onClick = [this, raw = row.get()]
@@ -584,7 +634,7 @@ void MixerComponent::ChannelStrip::syncFxRows()
         else if (reference.containsAnyOf("\\/"))
             label = juce::File(reference).getFileNameWithoutExtension();
 
-        row->nameLabel->setText(label, juce::dontSendNotification);
+        row->nameLabel->setText(label.fromFirstOccurrenceOf("AI ", false, false).isNotEmpty() ? label.fromFirstOccurrenceOf("AI ", false, false) : label, juce::dontSendNotification);
         row->nameLabel->setTooltip(label + "  |  Drag to reorder");
         row->nameLabel->setVisible(true);
         row->viewButton->setVisible(true);
@@ -593,8 +643,9 @@ void MixerComponent::ChannelStrip::syncFxRows()
         row->removeButton->setVisible(true);
     }
 
-    fxSummaryLabel.setVisible(effectCount == 0);
+    fxSummaryLabel.setVisible(false);
     clampFxScrollOffset();
+    resized();
 }
 
 void MixerComponent::ChannelStrip::showAddFxMenu(juce::Component* target)
@@ -663,23 +714,36 @@ void MixerComponent::ChannelStrip::removeEffectAt(int effectIndex)
 void MixerComponent::ChannelStrip::paint(juce::Graphics& g)
 {
     const auto accent = trackDisplayColour(currentTrack, trackIndex);
-    auto fill = kStripBaseBackground.interpolatedWith(accent, 0.18f);
-    fill = fill.withSaturation(juce::jmin(1.0f, fill.getSaturation() + 0.06f));
+    const auto fill = kStripBaseBackground.interpolatedWith(accent, 0.04f);
 
     g.setColour(fill);
-    g.fillRoundedRectangle(getLocalBounds().toFloat(), 10.0f);
+    g.fillRoundedRectangle(getLocalBounds().toFloat(), 5.0f);
+    mutagenConsole::panel(g,getLocalBounds(),.48f);
 
     g.setColour(accent.withAlpha(0.46f));
-    g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 10.0f, 1.2f);
+    g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 5.0f, 1.0f);
 
     auto topGlow = getLocalBounds().toFloat();
     g.setColour(accent.withAlpha(0.12f));
-    g.fillRoundedRectangle(topGlow.removeFromTop(30.0f), 10.0f);
+    g.fillRoundedRectangle(topGlow.removeFromTop(30.0f), 5.0f);
 
-    auto accentBar = getLocalBounds().toFloat().reduced(3.0f);
-    g.setColour(accent.withAlpha(0.62f));
-    g.fillRoundedRectangle(accentBar.removeFromLeft(3.0f), 3.0f);
+    auto accentBar = getLocalBounds().toFloat().reduced(4.0f, 1.0f);
+    g.setColour(accent);
+    g.fillRoundedRectangle(accentBar.removeFromTop(3.0f), 1.5f);
 
+    const int used = juce::jmax(0,(int)fxRows.size()-fxScrollOffset);
+    for (int i=0;i<fxVisibleRowCount;++i)
+    {
+        const auto zone=juce::Rectangle<int>(fxListBounds.getX(),fxListBounds.getY()+42*i,fxListBounds.getWidth(),39);
+        g.setColour(juce::Colour(i<used ? 0x38101924 : 0x6611171d));
+        g.fillRoundedRectangle(zone.toFloat(),4.f);
+        if (i>=used)
+        {
+            g.setColour(juce::Colour(i==used ? 0xffc5cdd3 : 0xff7e8b98));
+            g.setFont(ui::font());
+            g.drawText(i==used ? "+ Add FX" : "+",zone,juce::Justification::centred);
+        }
+    }
     if (fxDragActive && fxDropInsertIndex >= 0)
     {
         const auto lineY = fxInsertionLineY(fxDropInsertIndex);
@@ -702,7 +766,9 @@ void MixerComponent::ChannelStrip::resized()
     const int minimumFxAreaHeight = 44;
     // Keep enough space for the full bottom control stack so the FX row
     // never gets clipped off the bottom of normal-height mixer strips.
-    const int preferredBottomHeight = 240;
+    // Full insert rows and a common fader baseline across all channels.
+    const int slots=juce::jmax(1,3+(area.getHeight()-475)/68);
+    const int preferredBottomHeight=juce::jmax(232,area.getHeight()-(42*slots+2));
     const auto maxBottomHeight = juce::jmax(0, area.getHeight() - minimumFxAreaHeight);
     auto bottomArea = area.removeFromBottom(juce::jmin(preferredBottomHeight, maxBottomHeight));
 
@@ -710,7 +776,7 @@ void MixerComponent::ChannelStrip::resized()
     fxSummaryLabel.setBounds(fxListBounds);
 
     auto buttonRow = bottomArea.removeFromBottom(24);
-    const int controlWidth = juce::jmin(30, (buttonRow.getWidth() - 4) / 2);
+    const int controlWidth = juce::jmin(48, (buttonRow.getWidth() - 4) / 2);
     auto controls = buttonRow.withSizeKeepingCentre((controlWidth * 2) + 4, buttonRow.getHeight());
     muteButton.setBounds(controls.removeFromLeft(controlWidth));
     controls.removeFromLeft(4);
@@ -726,28 +792,36 @@ void MixerComponent::ChannelStrip::resized()
     meterLabel.setBounds(bottomArea.removeFromBottom(12));
 
     bottomArea.removeFromBottom(2);
-    auto meterArea = bottomArea.removeFromBottom(118);
-    auto levelLane = meterArea.withSizeKeepingCentre(54, meterArea.getHeight());
+    auto meterArea = bottomArea.removeFromBottom(juce::jmax(60, bottomArea.getHeight() - 24));
+    auto levelLane = meterArea.withSizeKeepingCentre(76, meterArea.getHeight());
     meterScale.setBounds(levelLane.removeFromLeft(18));
-    meter.setBounds(levelLane.removeFromLeft(11));
+    meter.setBounds(levelLane.removeFromLeft(15));
     levelLane.removeFromLeft(4);
     volumeSlider.setBounds(levelLane);
 
     bottomArea.removeFromBottom(4);
     auto fxRow = bottomArea.removeFromBottom(20);
-    auto fxButtons = fxRow.withSizeKeepingCentre(juce::jmin(fxRow.getWidth(), 116), fxRow.getHeight());
-    fxButton.setBounds(fxButtons.removeFromLeft(22));
-    fxButtons.removeFromLeft(4);
-    fxAddButton.setBounds(fxButtons.removeFromLeft(18));
-    fxButtons.removeFromLeft(4);
-    fxUpButton.setBounds(fxButtons.removeFromLeft(18));
-    fxButtons.removeFromLeft(4);
-    fxDownButton.setBounds(fxButtons.removeFromLeft(18));
-    fxButtons.removeFromLeft(4);
-    fxBypassButton.setBounds(fxButtons.removeFromLeft(24));
+    auto fxButtons = fxRow;
+    const bool overflow = (int) fxRows.size() > (fxListBounds.getHeight() + 3) / 42;
+    fxUpButton.setVisible(overflow);
+    fxDownButton.setVisible(overflow);
+    fxButton.setBounds(fxButtons.removeFromLeft(overflow ? 25 : 36));
+    fxButtons.removeFromLeft(2);
+    fxAddButton.setBounds(fxButtons.removeFromLeft(overflow ? 17 : 26));
+    fxButtons.removeFromLeft(2);
+    if (overflow)
+    {
+        fxUpButton.setBounds(fxButtons.removeFromLeft(17));
+        fxButtons.removeFromLeft(2);
+        fxDownButton.setBounds(fxButtons.removeFromLeft(17));
+        fxButtons.removeFromLeft(2);
+    }
+    fxBypassButton.setButtonText(overflow ? "B" : "Byp");
+    fxBypassButton.setBounds(fxButtons);
+    fxBypassButton.setEnabled(!fxRows.empty());
 
-    const int rowHeight = 18;
-    const int rowGap = 2;
+    const int rowHeight = 39;
+    const int rowGap = 3;
     const int rowPitch = rowHeight + rowGap;
     fxVisibleRowCount = juce::jmax(0, (fxListBounds.getHeight() + rowGap) / rowPitch);
     clampFxScrollOffset();
@@ -773,13 +847,13 @@ void MixerComponent::ChannelStrip::resized()
 
         auto rowBounds = juce::Rectangle<int>(fxListBounds.getX(), y, fxListBounds.getWidth(), rowHeight);
         row->rowBounds = rowBounds;
-        auto rowButtons = rowBounds.removeFromRight(58);
+        auto rowButtons = rowBounds.removeFromBottom(20);
         row->nameLabel->setBounds(rowBounds);
-        row->viewButton->setBounds(rowButtons.removeFromLeft(18));
+        row->viewButton->setBounds(rowButtons.removeFromLeft(36));
         rowButtons.removeFromLeft(2);
-        row->bypassButton->setBounds(rowButtons.removeFromLeft(18));
+        row->bypassButton->setBounds(rowButtons.removeFromLeft(36));
         rowButtons.removeFromLeft(2);
-        row->removeButton->setBounds(rowButtons.removeFromLeft(18));
+        row->removeButton->setBounds(rowButtons);
         y += rowPitch;
     }
 }
@@ -1051,6 +1125,14 @@ void MixerComponent::ChannelStrip::moveEffectToInsertIndex(int sourceIndex, int 
 
 void MixerComponent::ChannelStrip::mouseDown(const juce::MouseEvent& event)
 {
+    const auto point=event.getEventRelativeTo(this).getPosition();
+    const int row=(point.y-fxListBounds.getY())/42;
+    if (event.mods.isLeftButtonDown() && fxListBounds.contains(point) && row<fxVisibleRowCount &&
+        row+fxScrollOffset>=(int)fxRows.size())
+    {
+        showAddFxMenu(&fxAddButton);
+        return;
+    }
     const auto* component = event.originalComponent != nullptr ? event.originalComponent : event.eventComponent;
     const auto rowIndex = findFxRowIndexForComponent(component);
     if (rowIndex < 0)
@@ -1114,6 +1196,7 @@ MixerComponent::MasterStrip::MasterStrip(ProjectGetter projectGetterIn,
     addAndMakeVisible(fxAddButton);
 
     fxBypassButton.setButtonText("Byp");
+    fxBypassButton.setTooltip("Bypass all inserts");
     fxBypassButton.setClickingTogglesState(true);
     configureSmallTextButton(fxBypassButton);
     fxBypassButton.onClick = [this]
@@ -1165,15 +1248,16 @@ MixerComponent::MasterStrip::MasterStrip(ProjectGetter projectGetterIn,
         currentProject.masterVolume = volumeSlider.getValue() / 100.0;
         volumeLabel.setText(gainDbLabel(currentProject.masterVolume), juce::dontSendNotification);
         updateMeterTooltip();
+        commitProjectEdit(volumeDragging ? "Drag Master Volume" : "Change Master Volume");
     };
-    volumeSlider.onDragStart = [this] { volumeDragging = true; };
+    volumeSlider.onDragStart = [this] { volumeDragging = true; commitProjectEdit("Begin Master Volume"); };
     volumeSlider.onDragEnd = [this]
     {
         volumeDragging = false;
         currentProject.masterVolume = volumeSlider.getValue() / 100.0;
         volumeLabel.setText(gainDbLabel(currentProject.masterVolume), juce::dontSendNotification);
         updateMeterTooltip();
-        commitProjectEdit("Change Master Volume");
+        commitProjectEdit("End Master Volume");
     };
     addAndMakeVisible(volumeSlider);
 
@@ -1192,7 +1276,10 @@ void MixerComponent::MasterStrip::applyProject(const ProjectState& project)
 {
     syncing = true;
     const auto liveVolume = volumeSlider.getValue() / 100.0;
-    currentProject = project;
+    currentProject.masterVolume = project.masterVolume;
+    currentProject.masterFxChain = project.masterFxChain;
+    currentProject.masterFxSlotBypassed = project.masterFxSlotBypassed;
+    currentProject.masterFxBypassed = project.masterFxBypassed;
     ensureFxBypassStateSize(currentProject.masterFxSlotBypassed, currentProject.masterFxChain.size());
     fxSummaryLabel.setText(project.masterFxChain.isEmpty() ? "No FX" : "FX chain", juce::dontSendNotification);
     syncFxRows();
@@ -1279,7 +1366,7 @@ void MixerComponent::MasterStrip::syncFxRows()
         row->nameLabel->addMouseListener(this, false);
         addAndMakeVisible(*row->nameLabel);
 
-        row->viewButton = std::make_unique<juce::TextButton>("V");
+        row->viewButton = std::make_unique<juce::TextButton>("Edit");
         row->viewButton->setTooltip("Open FX Editor");
         configureSmallTextButton(*row->viewButton);
         row->viewButton->onClick = [this, raw = row.get()]
@@ -1289,7 +1376,7 @@ void MixerComponent::MasterStrip::syncFxRows()
         };
         addAndMakeVisible(*row->viewButton);
 
-        row->bypassButton = std::make_unique<juce::TextButton>("B");
+        row->bypassButton = std::make_unique<juce::TextButton>("Byp");
         row->bypassButton->setTooltip("Bypass FX");
         row->bypassButton->setClickingTogglesState(true);
         configureSmallTextButton(*row->bypassButton);
@@ -1306,7 +1393,7 @@ void MixerComponent::MasterStrip::syncFxRows()
         };
         addAndMakeVisible(*row->bypassButton);
 
-        row->removeButton = std::make_unique<juce::TextButton>("-");
+        row->removeButton = std::make_unique<juce::TextButton>("X");
         row->removeButton->setTooltip("Remove FX");
         configureSmallTextButton(*row->removeButton);
         row->removeButton->onClick = [this, raw = row.get()]
@@ -1341,7 +1428,7 @@ void MixerComponent::MasterStrip::syncFxRows()
         else if (reference.containsAnyOf("\\/"))
             label = juce::File(reference).getFileNameWithoutExtension();
 
-        row->nameLabel->setText(label, juce::dontSendNotification);
+        row->nameLabel->setText(label.fromFirstOccurrenceOf("AI ", false, false).isNotEmpty() ? label.fromFirstOccurrenceOf("AI ", false, false) : label, juce::dontSendNotification);
         row->nameLabel->setTooltip(label + "  |  Drag to reorder");
         row->nameLabel->setVisible(true);
         row->viewButton->setVisible(true);
@@ -1350,8 +1437,9 @@ void MixerComponent::MasterStrip::syncFxRows()
         row->removeButton->setVisible(true);
     }
 
-    fxSummaryLabel.setVisible(effectCount == 0);
+    fxSummaryLabel.setVisible(false);
     clampFxScrollOffset();
+    resized();
 }
 
 void MixerComponent::MasterStrip::showAddFxMenu(juce::Component* target)
@@ -1421,15 +1509,29 @@ void MixerComponent::MasterStrip::paint(juce::Graphics& g)
 {
     const auto fill = kStripBaseBackground.interpolatedWith(kMasterAccent, 0.12f);
     g.setColour(fill);
-    g.fillRoundedRectangle(getLocalBounds().toFloat(), 10.0f);
+    g.fillRoundedRectangle(getLocalBounds().toFloat(), 5.0f);
+    mutagenConsole::panel(g,getLocalBounds(),.48f);
 
     g.setColour(kMasterAccent.withAlpha(0.46f));
-    g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 10.0f, 1.2f);
+    g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 5.0f, 1.0f);
 
     auto topGlow = getLocalBounds().toFloat();
     g.setColour(kMasterAccent.withAlpha(0.10f));
-    g.fillRoundedRectangle(topGlow.removeFromTop(30.0f), 10.0f);
+    g.fillRoundedRectangle(topGlow.removeFromTop(30.0f), 5.0f);
 
+    const int used = juce::jmax(0,(int)fxRows.size()-fxScrollOffset);
+    for (int i=0;i<fxVisibleRowCount;++i)
+    {
+        const auto zone=juce::Rectangle<int>(fxListBounds.getX(),fxListBounds.getY()+42*i,fxListBounds.getWidth(),39);
+        g.setColour(juce::Colour(i<used ? 0x38101924 : 0x6611171d));
+        g.fillRoundedRectangle(zone.toFloat(),4.f);
+        if (i>=used)
+        {
+            g.setColour(juce::Colour(i==used ? 0xffc5cdd3 : 0xff7e8b98));
+            g.setFont(ui::font());
+            g.drawText(i==used ? "+ Add FX" : "+",zone,juce::Justification::centred);
+        }
+    }
     if (fxDragActive && fxDropInsertIndex >= 0)
     {
         const auto lineY = fxInsertionLineY(fxDropInsertIndex);
@@ -1450,7 +1552,9 @@ void MixerComponent::MasterStrip::resized()
     area.removeFromTop(4);
 
     const int minimumFxAreaHeight = 44;
-    const int preferredBottomHeight = 182;
+    // Full insert rows and a common fader baseline across all channels.
+    const int slots=juce::jmax(1,3+(area.getHeight()-475)/68);
+    const int preferredBottomHeight=juce::jmax(232,area.getHeight()-(42*slots+2));
     const auto maxBottomHeight = juce::jmax(0, area.getHeight() - minimumFxAreaHeight);
     auto bottomArea = area.removeFromBottom(juce::jmin(preferredBottomHeight, maxBottomHeight));
 
@@ -1462,8 +1566,8 @@ void MixerComponent::MasterStrip::resized()
     bottomArea.removeFromBottom(2);
     meterLabel.setBounds(bottomArea.removeFromBottom(12));
     bottomArea.removeFromBottom(2);
-    auto meterArea = bottomArea.removeFromBottom(118);
-    auto levelLane = meterArea.withSizeKeepingCentre(64, meterArea.getHeight());
+    auto meterArea = bottomArea.removeFromBottom(juce::jmax(60, bottomArea.getHeight() - 24));
+    auto levelLane = meterArea.withSizeKeepingCentre(79, meterArea.getHeight());
     meterScale.setBounds(levelLane.removeFromLeft(18));
     leftMeter.setBounds(levelLane.removeFromLeft(7));
     levelLane.removeFromLeft(2);
@@ -1473,19 +1577,27 @@ void MixerComponent::MasterStrip::resized()
 
     bottomArea.removeFromBottom(4);
     auto fxRow = bottomArea.removeFromBottom(20);
-    auto fxButtons = fxRow.withSizeKeepingCentre(juce::jmin(fxRow.getWidth(), 116), fxRow.getHeight());
-    fxButton.setBounds(fxButtons.removeFromLeft(22));
-    fxButtons.removeFromLeft(4);
-    fxAddButton.setBounds(fxButtons.removeFromLeft(18));
-    fxButtons.removeFromLeft(4);
-    fxUpButton.setBounds(fxButtons.removeFromLeft(18));
-    fxButtons.removeFromLeft(4);
-    fxDownButton.setBounds(fxButtons.removeFromLeft(18));
-    fxButtons.removeFromLeft(4);
-    fxBypassButton.setBounds(fxButtons.removeFromLeft(24));
+    auto fxButtons = fxRow;
+    const bool overflow = (int) fxRows.size() > (fxListBounds.getHeight() + 3) / 42;
+    fxUpButton.setVisible(overflow);
+    fxDownButton.setVisible(overflow);
+    fxButton.setBounds(fxButtons.removeFromLeft(overflow ? 25 : 36));
+    fxButtons.removeFromLeft(2);
+    fxAddButton.setBounds(fxButtons.removeFromLeft(overflow ? 17 : 26));
+    fxButtons.removeFromLeft(2);
+    if (overflow)
+    {
+        fxUpButton.setBounds(fxButtons.removeFromLeft(17));
+        fxButtons.removeFromLeft(2);
+        fxDownButton.setBounds(fxButtons.removeFromLeft(17));
+        fxButtons.removeFromLeft(2);
+    }
+    fxBypassButton.setButtonText(overflow ? "B" : "Byp");
+    fxBypassButton.setBounds(fxButtons);
+    fxBypassButton.setEnabled(!fxRows.empty());
 
-    const int rowHeight = 18;
-    const int rowGap = 2;
+    const int rowHeight = 39;
+    const int rowGap = 3;
     const int rowPitch = rowHeight + rowGap;
     fxVisibleRowCount = juce::jmax(0, (fxListBounds.getHeight() + rowGap) / rowPitch);
     clampFxScrollOffset();
@@ -1511,13 +1623,13 @@ void MixerComponent::MasterStrip::resized()
 
         auto rowBounds = juce::Rectangle<int>(fxListBounds.getX(), y, fxListBounds.getWidth(), rowHeight);
         row->rowBounds = rowBounds;
-        auto rowButtons = rowBounds.removeFromRight(58);
+        auto rowButtons = rowBounds.removeFromBottom(20);
         row->nameLabel->setBounds(rowBounds);
-        row->viewButton->setBounds(rowButtons.removeFromLeft(18));
+        row->viewButton->setBounds(rowButtons.removeFromLeft(36));
         rowButtons.removeFromLeft(2);
-        row->bypassButton->setBounds(rowButtons.removeFromLeft(18));
+        row->bypassButton->setBounds(rowButtons.removeFromLeft(36));
         rowButtons.removeFromLeft(2);
-        row->removeButton->setBounds(rowButtons.removeFromLeft(18));
+        row->removeButton->setBounds(rowButtons);
         y += rowPitch;
     }
 }
@@ -1738,6 +1850,14 @@ void MixerComponent::MasterStrip::moveEffectToInsertIndex(int sourceIndex, int i
 
 void MixerComponent::MasterStrip::mouseDown(const juce::MouseEvent& event)
 {
+    const auto point=event.getEventRelativeTo(this).getPosition();
+    const int row=(point.y-fxListBounds.getY())/42;
+    if (event.mods.isLeftButtonDown() && fxListBounds.contains(point) && row<fxVisibleRowCount &&
+        row+fxScrollOffset>=(int)fxRows.size())
+    {
+        showAddFxMenu(&fxAddButton);
+        return;
+    }
     const auto* component = event.originalComponent != nullptr ? event.originalComponent : event.eventComponent;
     const auto rowIndex = findFxRowIndexForComponent(component);
     if (rowIndex < 0)
@@ -1765,8 +1885,17 @@ void MixerComponent::MasterStrip::mouseUp(const juce::MouseEvent&)
 
 void MixerComponent::MasterStrip::commitProjectEdit(const juce::String& actionName)
 {
-    if (projectWriter != nullptr)
+    if (!projectWriter) return;
+    if (actionName.endsWith("Master Volume"))
+    {
         projectWriter(currentProject, true, actionName);
+        return;
+    }
+    auto updated = projectGetter();
+    updated.masterFxChain = currentProject.masterFxChain;
+    updated.masterFxSlotBypassed = currentProject.masterFxSlotBypassed;
+    updated.masterFxBypassed = currentProject.masterFxBypassed;
+    projectWriter(updated, true, actionName);
 }
 
 void MixerComponent::ensureStripCount(int trackCount)
@@ -1788,7 +1917,9 @@ void MixerComponent::ensureStripCount(int trackCount)
     }
 
     const auto width = juce::jmax(760, ((trackCount + 1) * kStripWidth) + (juce::jmax(0, trackCount) * kStripGap) + 18);
-    setSize(width, juce::jmax(360, getHeight()));
+    auto* viewport = findParentComponentOfClass<juce::Viewport>();
+    const auto available = viewport ? viewport->getHeight() - (width > viewport->getWidth() ? viewport->getScrollBarThickness() : 0) : 440;
+    setSize(width, juce::jmax(372, available));
 }
 
 } // namespace aims

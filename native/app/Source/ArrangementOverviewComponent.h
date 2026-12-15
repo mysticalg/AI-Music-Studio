@@ -38,10 +38,19 @@ public:
     ~ArrangementOverviewComponent() override = default;
 
     void refreshFromModel();
+    void repaintPlayhead(int previousTick);
+    int lastPaintedTick = -1;
     void setHorizontalZoom(float pixelsPerBarIn);
     float getHorizontalZoom() const noexcept;
     void setLaneHeight(float laneHeightIn);
     float getLaneHeight() const noexcept;
+    std::function<void(int)> seek, moveLeft, moveRight;
+    void invalidateMarker(int tick);
+    bool hasTrackList = false;
+    int rulerY = 0;
+    int bottomPadding = 0;
+    void setRulerY(int y);
+    void setBottomPadding(int px);
     void setZoomChangedCallback(ZoomChangedCallback zoomChangedCallbackIn);
     void setLaneHeightChangedCallback(LaneHeightChangedCallback laneHeightChangedCallbackIn);
     void setSampleClipStemSeparationCallback(SampleClipStemSeparationCallback callbackIn);
@@ -91,7 +100,6 @@ private:
     float trackClipTop(int trackIndex, const ProjectState& state) const;
     float trackTotalHeight(int trackIndex, const ProjectState& state) const;
     bool hitTestTrackLane(float y, int& outTrackIndex, juce::String& outAutomationTarget) const;
-    juce::Rectangle<float> transportHandleBounds(int tick) const;
     DragMode hitTestTransportMarker(juce::Point<float> position) const;
     float tickToX(int tick) const;
     int xToSnapStartTick(float x) const;
@@ -107,6 +115,7 @@ private:
     int hitTestMidiSection(const ProjectState& state, juce::Point<float> position, juce::String& edgeOut) const;
     int hitTestMidiSection(juce::Point<float> position, juce::String& edgeOut) const;
     void updateCursorForPosition(juce::Point<float> position);
+    void quantizeSelectedSections();
     void showSectionContextMenu(int sectionIndex, int sampleClipIndex, juce::Point<int> screenPosition, int contextTrackIndex, int contextTick);
     bool copySectionToClipboard(int sectionIndex) const;
     bool pasteClipboardAt(ProjectState& updatedProject, int targetTrackIndex, int targetStartTick, int& outSectionIndex) const;
@@ -131,6 +140,9 @@ private:
 
     ProjectState previewProject;
     ProjectState beforeProject;
+    float markerOffset = 0;
+    int markerTick = -1;
+    bool pendingSectionDrag = false;
     bool previewActive = false;
     bool previewDirty = false;
     DragMode dragMode = DragMode::none;

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(AIMusicStudioNative VERSION 0.3.4)
+project(AIMusicStudioNative VERSION 0.4.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -11,10 +11,14 @@ endif()
 
 add_subdirectory(${JUCE_DIR} JUCE)
 
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../plugins/AdvancedVSTi/Source/Hardware.png")
+    set(MUTAGEN_CONSOLE_GRAPHICS "../../plugins/AdvancedVSTi/Source/Hardware.png")
+endif()
 juce_add_binary_data(MutagenAssets
     SOURCES
         Assets/mutagen-logo-source.png
         Assets/mutagen-logo-80.png
+        ${MUTAGEN_CONSOLE_GRAPHICS}
 )
 
 set(AIMS_HOST_COMPILE_DEFINITIONS

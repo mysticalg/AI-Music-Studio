@@ -20,7 +20,7 @@ def ensure_juce_clone(juce_dir: Path) -> None:
 
     juce_dir.parent.mkdir(parents=True, exist_ok=True)
     run(
-        ["git", "clone", "--depth", "1", "https://github.com/juce-framework/JUCE.git", str(juce_dir)],
+        ["git", "clone", "--branch", "8.0.15", "--depth", "1", "https://github.com/juce-framework/JUCE.git", str(juce_dir)],
         cwd=juce_dir.parent,
     )
 

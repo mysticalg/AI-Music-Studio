@@ -61,6 +61,9 @@ if (Test-Path $bundledVstDir) {
     Copy-Item $bundledVstDir -Destination (Join-Path $portableRoot "vsti") -Recurse -Force
 }
 
+& python (Join-Path $RepoRoot "scripts/stage_studio_content.py") $RepoRoot $portableRoot
+if ($LASTEXITCODE -ne 0) { throw "Studio demo staging failed." }
+
 Copy-Item (Join-Path $RepoRoot "README.md") -Destination $readmePath -Force
 if (Test-Path (Join-Path $RepoRoot "GUIDE.md")) {
     Copy-Item (Join-Path $RepoRoot "GUIDE.md") -Destination $guidePath -Force
