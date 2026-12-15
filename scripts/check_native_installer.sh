@@ -35,9 +35,18 @@ case "$(uname -s)" in
     # JUCE registries must be local to each VST3. A process-wide registry
     # can retain a pointer to an unloaded plug-in when changing projects.
     for module in /opt/mutagen/vsti/*.vst3/Contents/x86_64-linux/*.so; do
-      symbols=$(readelf -W --dyn-syms --demangle "$module")
-      if grep -Eq 'UNIQUE[[:space:]]+DEFAULT|juce::dsp::FFT::Engine::getEngines' <<< "$symbols"; then
-        echo "Shared plug-in registry in $module" >&2
+      # GCC emits two libstdc++ identity tags in the VST3 client. Neither
+      # contains plug-in state. Check the raw names so a demangler change
+      # cannot hide a shared registry or a new process-wide singleton.
+      symbols=$(readelf -W --dyn-syms "$module")
+      unsafe=$(awk '
+        /4juce3dsp3FFT6Engine10getEngines/ { print; next }
+        $5 == "UNIQUE" && $6 == "DEFAULT" &&
+        $8 != "_ZSt19piecewise_construct" &&
+        $8 != "_ZZNSt19_Sp_make_shared_tag5_S_tiEvE5__tag" { print }
+      ' <<< "$symbols")
+      if [[ -n "$unsafe" ]]; then
+        printf 'Shared plug-in registry in %s\n%s\n' "$module" "$unsafe" >&2
         exit 1
       fi
     done
