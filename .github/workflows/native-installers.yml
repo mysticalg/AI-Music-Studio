@@ -11,20 +11,17 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 env:
   MACOSX_DEPLOYMENT_TARGET: "12.0"
 
 jobs:
-  plugins:
-    if: ${{ !inputs.host_only }}
-    uses: ./.github/workflows/native-instruments.yml
-
   host:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, macos-15]
+        os: [ubuntu-24.04, macos-26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
@@ -48,43 +45,23 @@ jobs:
           cmake --build build/studio --target AIMusicStudioNative --config Release --parallel 3
           cp .cache/JUCE/LICENSE.md build/studio/AIMusicStudioNative_artefacts/Release/JUCE-LICENSE.md
           tar -czf host.tar.gz -C build/studio/AIMusicStudioNative_artefacts/Release .
-      - uses: actions/upload-artifact@v6
-        with:
-          name: host-${{ matrix.os }}
-          path: host.tar.gz
-          retention-days: 7
-          if-no-files-found: error
-
-  installer:
-    needs: [host, plugins]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-24.04, macos-15]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-          persist-credentials: false
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - name: Install Linux packaging and test tools
-        if: runner.os == 'Linux'
-        run: bash scripts/linux_build_dependencies.sh
-      - uses: actions/download-artifact@v8
+      - name: Use completed instrument group builds from the same submodule revision
+        uses: actions/download-artifact@v8
         with:
-          name: host-${{ matrix.os }}
-          path: inputs
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: vst3-${{ matrix.os }}-*
+          run-id: 49507955671
+          github-token: ${{ github.token }}
+          pattern: vst3-${{ runner.os == 'macOS' && 'macos-15' || 'ubuntu-24.04' }}-*
           merge-multiple: true
           path: inputs
+      - name: Linux package verification dependencies
+        if: runner.os == 'Linux' && steps.app.outputs.cache-hit == 'true'
+        run: bash scripts/linux_build_dependencies.sh
       - name: Create installer and portable bundle
         run: |
-          tar -xzf inputs/host.tar.gz -C inputs
+          tar -xzf host.tar.gz -C inputs
           python3 scripts/build_native_installers.py --inputs inputs --output release-assets
       - name: Install and render all demos using the installed studio
         timeout-minutes: 20
