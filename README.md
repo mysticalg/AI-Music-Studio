@@ -4,19 +4,27 @@ Make a beat, draw a bass line and open the mixer while the song keeps playing. M
 
 [![Mutagen and the four demo records](docs/assets/film/mutagen-sessions.jpg)](https://mysticalg.github.io/AI-Music-Studio/#listen)
 
-[Hear Good Life and Discovery](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Play Phase Lines · 10 songs](https://mysticalg.github.io/AI-Music-Studio/#mixes) · [Compare 13 effects](https://mysticalg.github.io/AI-Music-Studio/#effects) · [Audition 111 presets](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.3)
+[Hear the instrumental covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Play Phase Lines · 10 songs](https://mysticalg.github.io/AI-Music-Studio/#mixes) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.4)
 
-| Mutagen 0.4.3 | Installer | Portable |
+| Mutagen 0.4.4 | Installer | Portable |
 |---|---|---|
-| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-projects-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-windows-x64.zip) |
-| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-macos-arm64.zip) |
-| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.3/Mutagen-v0.4.3-linux-x64.tar.gz) |
+| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-windows-x64.zip) |
+| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-macos-arm64.zip) |
+| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-linux-x64.tar.gz) |
 
 Download an **.aims** file beside any song on the [demo player](https://mysticalg.github.io/AI-Music-Studio/#covers) to explore its notes and mix. The updated Windows installer registers Mutagen for these projects. Double-click to open one, or use **File → Open Project** on any platform. Choose **Save As** to keep your version.
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.3 · Hear the room around the beat
+## Mutagen 0.4.4 · Play the Linn Mix
+
+**One pad, two beaters.** Open VEC and choose **Linn Mix**. Hit C1 for a tight attack with a second, lower kick just behind it. Try D1 for the crack of the shell and the rush of wires. Switch to **LinnDrum / Studio** and use the pad arrows to pick the direct sounds. Now you can build the backbeat yourself with the new **Gated Room** insert.
+
+Ten original drum kits give you **429 articulations** across 23 pads. Try the clipped attack of LM-1 / Studio, the softer Cassette version, the electronic toms in Pulse or the rain, footsteps and doors in Soundstage. These models are synthesized and ready to play offline.
+
+**Play the strings.** Pluck the new Clean Guitar fretboard, move the pickup towards the bridge and turn up Touch to hear the wah open on harder strokes. All ten guitar sounds respond to performance controls. The synths add glide, pitch modulation, vibrato and a choice of envelope shapes. Existing sessions keep their saved contours.
+
+The instrument bank is decoded once and shared between VEC instances. Pitch, attack and the chosen strike are captured at note-on so a kit change leaves existing tails alone. Tuning a bright hit uses band-limited interpolation. These changes keep sample file reads out of the strike path.
 
 **Press play, then pull the arrangements apart.** Ten original sessions give you 39 minutes of music to explore. Try the 180 BPM break in *Slipstream*, swing the garage drums in *Borrowed Light* or trace the tempo changes in *Salt Lanterns*. Open **File → Demo Songs** and use **Save As** to keep your mix.
 
@@ -24,9 +32,9 @@ Want to hear the new effects first? [Flip between dry keys and stereo echoes](ht
 
 ![Mutagen arrangement view with Afterimage](docs/assets/screenshots/studio7/arrangement.png)
 
-- **Open the rack.** All 13 Studio effects now ship with Mutagen. Follow the left and right echoes in *Salt Lanterns*, try the acid drive on *Magnetic North*, or bypass the rhythm gate on *Sunward*. Press F3 and choose **Edit** on an insert.
+- **Open the rack.** All 14 Studio effects now ship with Mutagen. Follow the left and right echoes in *Salt Lanterns*, try the acid drive on *Magnetic North*, or bypass the rhythm gate on *Sunward*. Press F3 and choose **Edit** on an insert.
 - **See what you hear.** Graphic and parametric EQs show the signal before and after the filters. The editor draws the spectrum on its own timer, leaving the audio thread free to mix.
-- **Follow the dynamics.** The sessions include 119 editable inserts. Open the output gain lanes on *Relay Theory* to see how the mix drops away before the beat returns.
+- **Follow the dynamics.** The sessions include 277 editable inserts. Open the output gain lanes on *Relay Theory* to see how the mix drops away before the beat returns.
 - **Draw the groove.** Use Swing beside the tempo control, then open Timing to draw ramps, curves and triangles for either lane.
 - **Give the kick room.** Pick a sidechain source, set the duck amount and release, and bring the stereo compressor in from the master FX menu.
 - **Try the new stereo controls.** Open *Sunward*, press F3 and change **Master FX → Stereo width** from Mono to 200%. Hear the harmonies spread out around the kick. The extra width rolls off below 120 Hz to keep the low end focused.
@@ -104,22 +112,22 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.3
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.4
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.3
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.4
 ```
 
-The tested Windows build ships with 18 instruments, 13 effects, ten editable songs and 59 synthesized samples. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
+The tested Windows build ships with 19 instruments, 14 effects, ten editable songs, 121 factory programs and ten embedded kits alongside the 59 Studio Kit samples. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
 
 ## GitHub release automation
 
 Pushing a version tag matching the app version triggers [Build Release](.github/workflows/release.yml). The Windows job builds an EXE and a portable ZIP. [Native desktop installers](.github/workflows/native-installers.yml) builds the Mac and Linux packages on their target systems. The [instrument jobs](.github/workflows/native-instruments.yml) compile three groups of six VST3s per platform and cache each group by source revision.
 
-On disposable Mac and Linux runners, the workflow installs the package, compares it with the portable files, runs `--verify-content` on the installed executable and opens Night Bus through the desktop interface. The offline check triggers all 18 instruments and all 23 kit pads, counts the available programs and renders each complete demo. It does not need an audio device. A manual run produces artifacts without publishing them.
+On disposable Mac and Linux runners, the workflow installs the package, compares it with the portable files, runs `--verify-content` on the installed executable and opens Night Bus through the desktop interface. The offline check triggers all 19 instruments and all 230 embedded pad assignments plus the 23 Studio Kit pads, counts the available programs and renders each complete demo. It does not need an audio device. A manual run produces artifacts without publishing them.
 
 ## GitHub Pages
 

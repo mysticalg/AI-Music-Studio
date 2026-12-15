@@ -1,0 +1,689 @@
+// Mutagen Studio • clean electric guitar. The plug-in contains no audio data.
+// A pluck propagates around a dispersive string. Each pickup listens to the
+// difference between two points on that string, giving real position nulls.
+#include <juce_audio_processors/juce_audio_processors.h>
+#include "ConsoleHardware.h"
+#include <cmath>
+#include <array>
+
+namespace
+{
+using namespace juce;
+using State = AudioProcessorValueTreeState;
+using Rect = Rectangle<int>;
+constexpr float tau = MathConstants<float>::twoPi;
+enum Control
+{
+    pickup, position, hardness, palm, wear, ring, releaseTime, fret,
+    tone, body, drive, spread, fine, vibrato, vibratoRate, output,
+    wahMix, wahPosition, wahQ, wahSweep, numKnobs
+};
+struct ControlSpec { const char* id; const char* label; const char* info; };
+constexpr ControlSpec controls[] = {
+    { "PICKUP", "Pickup", "Move the pickup mix from warm neck to bright bridge." },
+    { "PICKPOINT", "Pick point", "Move the pick from the bridge towards the middle of the string." },
+    { "HARDNESS", "Hardness", "Pick stiffness, from finger attack to rigid plectrum." },
+    { "PALM", "Palm mute", "Rest a hand on the strings to shorten and soften each stroke." },
+    { "WEAR", "String age", "Control the loss of upper partials on each pass around the string." },
+    { "RING", "Sustain", "Lengthen the natural decay while a note is held." },
+    { "RELEASE", "Release", "Time to damp the string after lifting a finger." },
+    { "FRET", "Fret noise", "Add a little pick scrape and the tick when releasing a note." },
+    { "TONE", "Tone", "Adjust treble at the pickup and in the cabinet." },
+    { "BODY", "Body", "Blend in the low-mid resonance of the body." },
+    { "DRIVE", "Drive", "Softly saturate the preamplifier." },
+    { "WIDTH", "Width", "Pan different strings across the stereo image." },
+    { "FINE", "Fine tune", "Fine tuning in cents, relative to A = 440 Hz." },
+    { "VIBDEPTH", "Vibrato", "Vibrato depth in cents. CC1 adds up to 45 cents." },
+    { "VIBRATE", "Rate", "Vibrato speed in Hz. The pitch wheel bends up and down two semitones." },
+    { "LEVEL", "Level", "Instrument output level before the mixer inserts." },
+    { "WAHMIX", "Wah mix", "Blend the resonant pickup filter with the direct amplifier sound." },
+    { "WAHPOS", "Pedal", "Heel to toe. Automate the centre from 350 Hz to 2.8 kHz." },
+    { "WAHRES", "Resonance", "Narrow the resonant band around the pedal frequency." },
+    { "WAHSWEEP", "Touch", "Open the pedal further on a strong attack, then settle back." }
+};
+static_assert (std::size(controls) == numKnobs);
+using Settings = std::array<float,numKnobs>;
+struct Patch { const char* name; Settings p; };
+constexpr Patch patches[] {
+    { "Midnight sixteenths",  { 63,30,68,43,28,44,14,33,76,35,18,32,0, 2,5.34f, 63, 0,57,46,32 } },
+    { "Upstroke",              { 82,17,74,28,17,52,19,48,83,26,21,44,0, 4,5.48f, 63, 0,57,46,32 } },
+    { "Velvet neck",          { 14,61,33, 8,37,80,39,13,50,58,17,26,0,10,4.93f, 62, 0,57,46,32 } },
+    { "Ghost stroke",         { 77,24,81,95,62,20, 4,78,73,32,19,31,0, 0,5.10f, 70, 0,57,46,32 } },
+    { "Glass harmonics",      { 47,46,61, 4,13,93,62,11,85,22, 6,66,0, 9,4.51f, 62, 0,57,46,32 } },
+    { "Pocket octave",        { 30,38,48,60,38,55,21,17,61,76,23,23,0, 3,5.65f, 67, 0,57,46,32 } },
+    { "Bridge lead",          { 94,27,66, 2,24,84,37,18,65,54,44,10,0,17,5.67f, 62, 0,57,46,32 } },
+    { "Damped chords",        { 42,57,52,72,71,46,12,32,47,38,25,59,0, 0,4.85f, 65, 0,57,46,32 } },
+    { "Filter answers",       { 81,19,83,23,13,56,13,17,72,24,30,27,0, 2,5.53f, 64,96,76,82,27 } },
+    { "Single coil funk",     { 52,38,76,42,29,36,10,29,69,44,29,45,0, 1,5.02f, 65,65,61,59,63 } }
+};
+static constexpr int patchCount = (int) std::size(patches);
+static float decay(float seconds, float sampleRate) noexcept
+{
+    return std::exp(-6.9077553f / (seconds*sampleRate));
+}
+static float pickupCut(float hz, float rate) noexcept
+{
+    return -std::expm1(-tau*jmin(rate*.44f,hz)/rate);
+}
+
+// Fixed storage, even for very low notes at 192 kHz. The age bound on reads
+// discards the previous pluck without clearing thousands of samples at note-on.
+struct StringVoice
+{
+    static constexpr int size = 8192, mask = size - 1;
+    std::array<float,size> memory {};
+    int age = 0, key = -1, channel = 0, counter = 0, string = 0;
+    bool held = false, pedal = false;
+    uint32_t rng = 1;
+    float rate = 48000.f, frequency = 440.f, level = 0.f, damp = 1.f, gain = 0.f, rel = 1.f;
+    float vibration = 0, period = 0, target = 0, delta = 0;
+    float loopState = 0, filterLag = 0, phaseComp = 0, fb = 0, pole = 0;
+    float pickCut = 0, pickPos = 0, pickSmooth = 0, scratch = 0, scratchLoss = 0;
+    float neck = 0, bridge = 0, left = 0, right = 0, tick = 0, lastNoise = 0;
+    float excitePeriod = 1, brightness = 0, initialBend = 0, bendLoss = 0;
+    float lastSample = 0, settle = 0, pluckEnergy=0, pluckLoss=0;
+    float neckDiff=0,bridgeDiff=0,click=0,grain=0,pickForce=0, pickVelocity=0;
+    float touchLoss=0, touchEnvelope=0;
+
+    float noise() noexcept
+    {
+        rng ^= rng<<13; rng ^= rng>>17; rng ^= rng<<5;
+        return (float)(rng>>8) * (1.f/8388608.f) - 1.f;
+    }
+    void off(float intensity) noexcept
+    {
+        if (held) tick += .044f*intensity;
+        held = pedal = false;
+    }
+    void pluck(int note, int ch, float velocity, float sr, const Settings& p, float bend, uint32_t ordinal)
+    {
+        const auto mute = p[palm]*.01f;
+        const auto strike = p[hardness]*.01f;
+        const auto old = p[wear]*.01f;
+        settle = key >= 0 ? lastSample : 0.f;
+        rate = sr; key = note; channel = ch; age = counter = 0; held = true; pedal = false;
+        rng = 147311u ^ (ordinal*173489u + note*720773u);
+        if (!rng) rng = 1;
+        string = jlimit(0,5, (note-38)/5);
+        const float pan = p[spread]*.00132f * (string - 2.5f);
+        left = std::sqrt(1.f-pan); right = std::sqrt(1.f+pan);
+        frequency = jlimit(sr/(size-8.f)*1.19f,sr*.185f,440.f*std::exp2((note-69.f)/12.f));
+        initialBend = (.0053f+.016f*strike)*velocity*(.79f+.28f*noise());
+        bendLoss = std::exp(-1.f/(.018f*sr));
+        period = target = jlimit(4.f,size-6.f, sr/frequency * std::exp2(-(p[fine]+bend)/1200.f)*(1.f-initialBend));
+        excitePeriod = period;
+        pickPos = jlimit(.048f,.48f,.076f+.00372f*p[position]+.027f*noise());
+        pickCut = pickupCut((2860.f + 13900.f*strike*strike)*(.47f+.63f*velocity),sr);
+        // Decay at the fundamental is independent of note pitch. Loss in the
+        // loop's one-pole damper is compensated in gain and phase at that note.
+        const auto cycle = tau / period;
+        pole = 1.f - pickupCut((18200.f - 14300.f*old)*(.97f-.53f*mute),sr);
+        const float phase = std::atan2(pole*std::sin(cycle),1.f-pole*std::cos(cycle));
+        phaseComp = phase / cycle;
+        const auto t60 = (.096f+(.64f+12.8f*.01f*p[ring])*std::pow(1.f-.967f*mute,2.27f))*(1.f+.062f*noise());
+        const auto correction = std::sqrt(1.f+pole*pole-2.f*pole*std::cos(cycle))/(1.f-pole);
+        fb = jmin(.99994f, decay(t60,frequency)*correction);
+        damp = decay(t60*1.82f,rate);
+        rel = decay(.023f+.0017f*p[releaseTime]+.000102f*p[releaseTime]*p[releaseTime],rate);
+        const float fretStretch = jlimit(.98f,2.f,frequency / (82.407f*std::exp2((string*5.f-(string>3?1.f:0.f))/12.f)));
+        bridge = .093f*fretStretch;
+        neck = .258f*fretStretch;
+        level = 1.f;
+        gain = (.074f+.285f*velocity)*std::sqrt(velocity)*(.77f+.8f*mute);
+        scratch = p[fret]*.0043f*(.24f+strike)*(.71f+.87f*mute);
+        scratchLoss = std::exp(-1.f/(sr*(.004f+.0057f*mute)));
+        brightness = 1.f+.002f*p[hardness];
+        pluckEnergy = (.22f+.75f*strike)*(.56f+.76f*velocity);
+        pluckLoss = std::exp(-1.f/(sr*(.024f+.048f*(1.f-mute))));
+        pickVelocity = pickupCut(1260.f+velocity*1187.f,sr);
+        pickForce = pickupCut(5400.f+noise()*1197.f,sr);
+        touchLoss = std::exp(-1.f/(sr*.00172f));
+        touchEnvelope = 1.f;
+        neckDiff=bridgeDiff=click=grain=0.f;
+        loopState = filterLag = tick = pickSmooth = lastNoise = lastSample = 0;
+        vibration = noise();
+    }
+
+    float delayed(float lag) const noexcept
+    {
+        const int offset = (int)lag;
+        if (offset > age) return 0;
+        const auto a = memory[(age-offset)&mask];
+        const auto b = offset==age ? 0.f : memory[(age-offset-1)&mask];
+        return a + (lag-offset)*(b-a);
+    }
+    float next(float touch, float phase, float pitch, float mix) noexcept
+    {
+        if (!counter)
+        {
+            const float depth = touch*jlimit(0.f,1.f,(age/rate-.078f)*7.f);
+            target = jlimit(4.f,size-6.f, rate / frequency * std::exp2(-(pitch+depth*std::sin(phase+vibration))/1200.f)
+                                          * (1.f - initialBend));
+            delta = (target-period)/16.f;
+            counter = 16;
+        }
+        --counter; period += delta; initialBend *= bendLoss;
+        float y = 0.f;
+        if (age < excitePeriod)
+        {
+            // One pass of the travelling wave, with a velocity discontinuity
+            // at the pick. The other half comes from the reflected pickup tap.
+            const float q = (float)age / excitePeriod;
+            const float edge = jlimit(0.f,1.f,.5f + (pickPos-q)*excitePeriod);
+            const float force = edge-pickPos;
+            pickSmooth += pickCut*(force-pickSmooth);
+            y = pickSmooth + scratch*noise()*.7f;
+            loopState = y;
+        }
+        else
+        {
+            // Interpolate the fractional part with a first-order allpass to
+            // avoid the pitch-dependent loss of a linear interpolator in a loop.
+            const float lag = jmax(2.f,period-phaseComp);
+            const int n = (int)(lag-.5f);
+            const float frac = lag-n;
+            const float c = (1.f-frac)/(1.f+frac);
+            const float x = n<=age ? memory[(age-n)&mask] : 0.f;
+            const float q = c*x+filterLag;
+            filterLag = x-c*q;
+            loopState = q + pole*(loopState-q);
+            y = loopState*fb;
+        }
+        memory[age&mask] = y;
+        const float nearBridge = y-delayed(bridge*period);
+        const float nearNeck = y-delayed(neck*period);
+        const auto stringWave = nearNeck*(1.f-mix) + nearBridge*(mix*1.31f);
+        neckDiff += pickVelocity*(stringWave-neckDiff);
+        bridgeDiff += pickForce*(stringWave-bridgeDiff);
+        // The pick initially sends much more energy into high partials
+        // than a string in free vibration. Its contact lasts only a few ms.
+        const float sparkle = (bridgeDiff-neckDiff)*(1.4f+2.6f*pluckEnergy);
+        float out = (stringWave*(.71f+.74f*pluckEnergy)+sparkle)*brightness;
+        pluckEnergy *= pluckLoss;
+        if (scratch > .00002f || tick > .00002f)
+        {
+            const float hiss = noise();
+            grain += pickVelocity*(hiss-grain);
+            click += pickForce*(hiss-click);
+            out += (hiss-.37f*lastNoise+(click-grain)*2.7f)*(scratch+tick);
+            lastNoise = hiss;
+            scratch *= scratchLoss;
+            tick *= scratchLoss;
+        }
+        level *= held ? damp : rel;
+        touchEnvelope*=touchLoss;
+        const auto sound = out*gain*level*(1.f-.76f*touchEnvelope);
+        settle *= .969f;
+        lastSample = sound+settle;
+        if (level < .00017f || ++age > rate*24.f) key = -1;
+        return lastSample;
+    }
+};
+
+
+// Topology-preserving band-pass. Each pickup channel has two integrator
+// states. The stereo pair shares one smoothed, velocity-driven pedal.
+struct PedalFilter
+{
+    float s1=0, s2=0;
+    float process(float x, float g, float h, float mix, float makeup) noexcept
+    {
+        float band=(s1+g*(x-s2))*h;
+        float low=s2+g*band;
+        s1=2.f*band-s1;
+        s2=2.f*low-s2;
+        float wet=band*makeup;
+        return x+mix*(wet/std::sqrt(1.f+wet*wet)-x);
+    }
+};
+
+struct Cabinet
+{
+    float dc=0, mid=0, low=0, y=0, z=0;
+    float process(float x,float dcCut,float midCut,float loCut,float colour,float wood,float gain) noexcept
+    {
+        dc += dcCut*(x-dc);
+        x -= dc;
+        mid += midCut*(x-mid);
+        low += loCut*(x-low);
+        x += wood*(mid-low);
+        x *= gain;
+        x = x / std::sqrt(1.f+x*x);
+        y += colour * (x-y);
+        z += colour * (y-z);
+        return z;
+    }
+};
+
+class Electric final : public AudioProcessor, private State::Listener, private Timer
+{
+public:
+    State params {*this,nullptr,"ELECTRIC",layout()};
+    std::array<std::atomic<float>*,numKnobs> controlsRaw {};
+    std::atomic<int> program {0}, finger {-1}, sounding {-1}, pending {-1};
+    std::atomic<bool> restoring {false};
+    std::array<StringVoice,18> pool;
+    Cabinet cabinet[2];
+    PedalFilter wah[2];
+    float touch=0, touchDecay=0, pedalMix=0, damping=1, positionG=0;
+    uint32_t serial = 0;
+    std::array<float,17> bend {}, wheel {};
+    std::array<bool,17> pedal {};
+    float hz=48000.f, phase=0, dcCut=.01f, midCut=.15f, loCut=.02f;
+    float currentVolume=0, currentMix=.5f, currentTone=.4f, sm=.01f;
+    int lastFinger=-1;
+    bool initial=true;
+    static State::ParameterLayout layout()
+    {
+        State::ParameterLayout list;
+        StringArray names;
+        for (const auto& item: patches) names.add(item.name);
+        list.add(std::make_unique<AudioParameterChoice>(ParameterID{"PRESET",1},"Preset",names,0));
+        for (int i=0;i<numKnobs;++i)
+        {
+            auto r = i==fine ? NormalisableRange<float>(-100,100,.1f) :
+                     i==vibratoRate ? NormalisableRange<float>(.1f,12.f,.01f) :
+                     NormalisableRange<float>(0.f,i==vibrato?60.f:100.f,.1f);
+            const auto& d=controls[i];
+            list.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},d.label,r,patches[0].p[i]));
+        }
+        list.add(std::make_unique<AudioParameterBool>(ParameterID{"AUTOMATIONBYPASS",1},"Automation Bypass",false));
+        return list;
+    }
+    Electric() : AudioProcessor(BusesProperties().withOutput("Output",AudioChannelSet::stereo(),true))
+    {
+        for(int i=0;i<numKnobs;++i) controlsRaw[i]=params.getRawParameterValue(controls[i].id);
+        params.addParameterListener("PRESET",this);
+        startTimerHz(30);
+    }
+    ~Electric() override
+    {
+        stopTimer();
+        params.removeParameterListener("PRESET",this);
+    }
+    const String getName() const override { return "AI Clean Guitar"; }
+    bool acceptsMidi() const override { return true; }
+    bool producesMidi() const override { return false; }
+    bool isMidiEffect() const override { return false; }
+    double getTailLengthSeconds() const override { return 1.3; }
+    int getNumPrograms() override { return patchCount; }
+    int getCurrentProgram() override { return program.load(); }
+    const String getProgramName(int n) override { return isPositiveAndBelow(n,patchCount)?patches[n].name:""; }
+    void setCurrentProgram(int n) override
+    {
+        if (!isPositiveAndBelow(n,patchCount)) return;
+        auto* preset=params.getParameter("PRESET");
+        preset->setValueNotifyingHost(preset->convertTo0to1((float)n));
+    }
+    void parameterChanged(const String&,float value) override
+    {
+        if(restoring.load())return;
+        const auto n=jlimit(0,patchCount-1,roundToInt(value));
+        program.store(n);
+        pending.store(n);
+        if (auto* mm=MessageManager::getInstanceWithoutCreating(); mm && mm->isThisTheMessageThread())
+            timerCallback();
+    }
+    void timerCallback() override
+    {
+        const int n=pending.load();
+        if(n<0 || restoring.load())return;
+        // Publish knob moves only on the UI thread. The render path uses the
+        // selected preset directly until all controls have caught up.
+        for(int i=0;i<numKnobs;++i)
+        {
+            auto* control=params.getParameter(controls[i].id);
+            control->setValueNotifyingHost(control->convertTo0to1(patches[n].p[i]));
+        }
+        int expected=n;
+        pending.compare_exchange_strong(expected,-1);
+    }
+    void changeProgramName(int,const String&) override {}
+    bool isBusesLayoutSupported(const BusesLayout& layout) const override
+    {
+        return layout.getMainOutputChannelSet()==AudioChannelSet::stereo();
+    }
+    void getStateInformation(MemoryBlock& dest) override
+    {
+        auto tree=params.copyState();
+        if (const int n=pending.load(); isPositiveAndBelow(n,patchCount))
+            for(int i=0;i<numKnobs;++i)
+                tree.getChildWithProperty("id",controls[i].id).setProperty("value",patches[n].p[i],nullptr);
+        tree.setProperty("patch",program.load(),nullptr);
+        if (auto xml=tree.createXml()) copyXmlToBinary(*xml,dest);
+    }
+    void setStateInformation(const void* bytes,int length) override
+    {
+        if (auto xml=getXmlFromBinary(bytes,length); xml && xml->hasTagName("ELECTRIC"))
+        {
+            auto tree=ValueTree::fromXml(*xml);
+            restoring.store(true);
+            pending.store(-1);
+            params.replaceState(tree);
+            program.store(jlimit(0,patchCount-1,(int)tree.getProperty("patch",0)));
+            restoring.store(false);
+        }
+    }
+    void reset() override
+    {
+        for(auto& v:pool) v.key=-1;
+        for(auto& c:cabinet)c={};
+        for(auto& filter:wah) filter={};
+        touch=0;
+        bend.fill(0); wheel.fill(0); pedal.fill(false);
+        serial=0; phase=0; initial=true;
+        sounding.store(-1); finger.store(-1); lastFinger=-1;
+    }
+    void prepareToPlay(double sr,int) override
+    {
+        hz=jmax(1000.f,(float)sr); reset();
+        dcCut=pickupCut(51,hz); midCut=pickupCut(543,hz); loCut=pickupCut(157,hz);
+        sm=-std::expm1(-1.f/(.006f*hz));
+        touchDecay=std::exp(-1.f/(.064f*hz));
+    }
+    void releaseResources() override { reset(); }
+
+    void startNote(int n,int ch,float vel,const Settings& p)
+    {
+        auto* candidate=&pool[0];
+        for(auto& v:pool)
+        {
+            if(v.key==n && v.channel==ch) v.off(0);
+            if(candidate->key<0) continue;
+            if(v.key<0 || v.level<candidate->level || (v.level==candidate->level && v.age>candidate->age))
+                candidate=&v;
+        }
+        candidate->pluck(n,ch,vel,hz,p,bend[(size_t)ch],++serial);
+        touch=jmax(touch,vel);
+    }
+    void receive(const MidiMessage& msg,const Settings& p)
+    {
+        const int ch=msg.getChannel();
+        if(ch<1||ch>16) return;
+        if(msg.isNoteOn()) startNote(msg.getNoteNumber(),ch,msg.getFloatVelocity(),p);
+        else if(msg.isNoteOff())
+        {
+            for (auto& v:pool)
+                if(v.channel==ch && v.key==msg.getNoteNumber() && v.held)
+                {
+                    if(pedal[ch])v.pedal=true;
+                    else v.off(.01f*p[fret]);
+                }
+        }
+        else if(msg.isPitchWheel()) bend[ch]=(msg.getPitchWheelValue()-8192)*(200.f/8192.f);
+        else if(msg.isControllerOfType(1)) wheel[ch]=msg.getControllerValue()*(45.f/127.f);
+        else if(msg.isControllerOfType(64) || msg.isResetAllControllers())
+        {
+            pedal[ch]=msg.isSustainPedalOn();
+            if(!pedal[ch]) for(auto& v:pool) if(v.channel==ch && v.pedal) v.off(0);
+            if(msg.isResetAllControllers()) wheel[ch]=bend[ch]=0;
+        }
+        else if(msg.isAllNotesOff() || msg.isAllSoundOff())
+        {
+            pedal[ch]=false;
+            for(auto& v:pool)
+                if (v.channel==ch && v.key>=0)
+                {
+                    if(msg.isAllSoundOff()) v.key=-1;
+                    else { v.off(0); v.rel=decay(.021f,hz); }
+                }
+        }
+    }
+
+    void processBlock(AudioBuffer<float>& buffer,MidiBuffer& midi) override
+    {
+        ScopedNoDenormals guard;
+        buffer.clear();
+        if(buffer.getNumChannels()<2) return;
+        Settings p;
+        for(int i=0;i<numKnobs;++i) p[i]=controlsRaw[i]->load(std::memory_order_relaxed);
+        if (const int n=pending.load(); isPositiveAndBelow(n,patchCount)) p=patches[n].p;
+        const auto mix=p[pickup]*.01f;
+        const auto colour=pickupCut(1240.f+p[tone]*p[tone]*1.01f,hz);
+        const auto wood=p[body]*.014f, gain=1.f+.021f*p[drive];
+        const auto vol=p[output]*.0121f/std::sqrt(gain);
+        const float wet=.01f*p[wahMix], inverseQ=1.f/(1.05f+.088f*p[wahQ]);
+        const float centre=jmin(.31f*hz,350.f*std::exp2(p[wahPosition]*.03f));
+        const float baseG=std::tan(MathConstants<float>::pi*centre/hz);
+        const float swingG=jmin(2.f*baseG,baseG*(.014f*p[wahSweep]));
+        if (initial)
+        {
+            currentMix=mix; currentTone=colour; currentVolume=vol;
+            pedalMix=wet; damping=inverseQ; positionG=baseG;
+            initial=false;
+        }
+        const int pressed=finger.load();
+        if(pressed!=lastFinger)
+        {
+            for(auto& v:pool)if(!v.channel && v.key>=0)v.off(.01f*p[fret]);
+            if(pressed>=0)startNote(pressed,0,.8f,p);
+            lastFinger=pressed;
+        }
+        const auto increment=tau*p[vibratoRate]/hz;
+        auto* l=buffer.getWritePointer(0);auto* r=buffer.getWritePointer(1);
+        auto it=midi.cbegin();
+        const auto end=midi.cend();
+        int newest=-1;
+        for(int i=0;i<buffer.getNumSamples();++i)
+        {
+            while(it!=end && (*it).samplePosition<=i)
+            {
+                // Ignore long messages without constructing a heap-backed SysEx.
+                if((*it).numBytes<=3)receive((*it).getMessage(),p);
+                ++it;
+            }
+            phase+=increment;
+            if(phase>tau)phase-=tau;
+            currentVolume+=sm*(vol-currentVolume);
+            currentMix+=sm*(mix-currentMix);
+            currentTone+=sm*(colour-currentTone);
+            float left=0,right=0;
+            for(auto& v:pool)
+                if(v.key>=0)
+                {
+                    auto y=v.next(p[vibrato]+wheel[v.channel],phase,p[fine]+bend[v.channel],currentMix);
+                    left+=y*v.left;right+=y*v.right;
+                    if (v.held) newest=v.key;
+                }
+            left=cabinet[0].process(left,dcCut,midCut,loCut,currentTone,wood,gain);
+            right=cabinet[1].process(right,dcCut,midCut,loCut,currentTone,wood,gain);
+            pedalMix+=sm*(wet-pedalMix);
+            damping+=sm*(inverseQ-damping);
+            positionG+=sm*(baseG+swingG*touch-positionG);
+            touch*=touchDecay;
+            if(pedalMix>1.e-6f)
+            {
+                const float g=positionG, h=1.f/(1.f+g*(g+damping)), makeup=.24f+1.67f*damping;
+                left=wah[0].process(left,g,h,pedalMix,makeup);
+                right=wah[1].process(right,g,h,pedalMix,makeup);
+            }
+            l[i]=left*currentVolume;
+            r[i]=right*currentVolume;
+        }
+        midi.clear();
+        sounding.store(newest);
+    }
+    bool hasEditor() const override { return true; }
+    AudioProcessorEditor* createEditor() override;
+};
+
+
+
+struct GuitarPanel final : AudioProcessorEditor, private Timer
+{
+    Electric& guitar;
+    mutagenConsole::Feel look;
+    TooltipWindow tips {this,580};
+    ComboBox patch;
+    TextButton previous {"<"}, next {">"}, suspend {"Bypass automation"};
+    std::unique_ptr<State::ButtonAttachment> bypass;
+    std::array<Slider,numKnobs> knobs;
+    std::array<std::unique_ptr<State::SliderAttachment>,numKnobs> links;
+    std::array<Rect,5> groups;
+    Rect top,board,neckArea;
+    int played=-1,dragged=-1,displayedPatch=-1;
+    Colour accent {0xff7ed7c9}, ink {0xffedf1f4}, muted {0xffb3c2ca};
+    static constexpr int strings[6] {64,59,55,50,45,40};
+    explicit GuitarPanel(Electric& instrument) : AudioProcessorEditor(instrument),guitar(instrument)
+    {
+        look.setColour(ComboBox::backgroundColourId,Colour(0xff0e1519));
+        look.setColour(ComboBox::outlineColourId,Colour(0xff466366));
+        look.setColour(ComboBox::arrowColourId,accent);
+        look.setColour(PopupMenu::backgroundColourId,Colour(0xff1e282e));
+        look.setColour(PopupMenu::highlightedBackgroundColourId,Colour(0xff335855));
+        look.setColour(TextButton::buttonColourId,Colour(0xff2d3437));
+        look.setColour(TextButton::textColourOffId,ink);
+        look.setColour(TextButton::textColourOnId,accent);
+        setLookAndFeel(&look);
+        setOpaque(true);
+        for(int j=0;j<patchCount;++j)patch.addItem(patches[j].name,j+1);
+        patch.setName("Guitar preset");
+        patch.setScrollWheelEnabled(false);
+        patch.setSelectedItemIndex(guitar.getCurrentProgram(),dontSendNotification);
+        patch.onChange=[this]{guitar.setCurrentProgram(patch.getSelectedItemIndex());};
+        previous.onClick=[this]{choose(-1);};
+        next.onClick=[this]{choose(1);};
+        previous.setTooltip("Previous sound"); next.setTooltip("Next sound");
+        addAndMakeVisible(patch);addAndMakeVisible(previous);addAndMakeVisible(next);
+        addAndMakeVisible(suspend);
+        suspend.setClickingTogglesState(true);
+        suspend.setTooltip("Suspend Mutagen automation on this instrument.");
+        bypass=std::make_unique<State::ButtonAttachment>(guitar.params,"AUTOMATIONBYPASS",suspend);
+        for(int j=0;j<numKnobs;++j)
+        {
+            auto& s=knobs[j];auto& spec=controls[j];
+            s.setName(spec.label); s.setTooltip(spec.info);
+            s.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
+            s.setRotaryParameters(MathConstants<float>::pi*1.23f,MathConstants<float>::pi*2.77f,true);
+            s.setTextBoxStyle(Slider::TextBoxBelow,false,78,19);
+            s.setColour(Slider::rotarySliderFillColourId,accent);
+            s.setColour(Slider::textBoxOutlineColourId,Colours::transparentBlack);
+            s.setColour(Slider::textBoxBackgroundColourId,Colour(0xff13191d));
+            s.setColour(Slider::textBoxTextColourId,ink);
+            addAndMakeVisible(s);
+            links[j]=std::make_unique<State::SliderAttachment>(guitar.params,spec.id,s);
+            s.setNumDecimalPlacesToDisplay(j==vibratoRate?2:1);
+            s.setTextValueSuffix(j==fine || j==vibrato?" ct":j==vibratoRate?" Hz":"%");
+            s.setDoubleClickReturnValue(true,patches[guitar.getCurrentProgram()].p[j]);
+        }
+        setResizable(true,true);
+        setResizeLimits(800,446,1180,730);
+        setSize(928,490);
+        startTimerHz(24);
+    }
+    ~GuitarPanel() override {stopTimer();guitar.finger.store(-1);setLookAndFeel(nullptr);}
+    void choose(int delta)
+    {
+        patch.setSelectedItemIndex((patch.getSelectedItemIndex()+delta+patchCount)%patchCount,sendNotificationSync);
+    }
+    void timerCallback() override
+    {
+        const auto current=guitar.getCurrentProgram(), note=guitar.sounding.load();
+        if(displayedPatch!=current || patch.getSelectedItemIndex()!=current)
+        {
+            displayedPatch=current;
+            patch.setSelectedItemIndex(current,dontSendNotification);
+            for(int i=0;i<numKnobs;++i)knobs[i].setDoubleClickReturnValue(true,patches[current].p[i]);
+        }
+        if(note!=played){played=note;repaint(board);}
+    }
+    void resized() override
+    {
+        auto b=getLocalBounds();
+        top=b.removeFromTop(64);
+        auto row=top.reduced(24,14);row.removeFromLeft(211);
+        previous.setBounds(row.removeFromLeft(38));row.removeFromLeft(5);
+        patch.setBounds(row.removeFromLeft(jmin(266,row.getWidth()-224)));row.removeFromLeft(5);
+        next.setBounds(row.removeFromLeft(38));
+        suspend.setBounds(row.removeFromRight(157));
+        b.reduce(10,6);
+        for(int index=0;index<6;++index)
+        {
+            int gx=index%2, gy=index/2;
+            auto area=b.withSize(b.getWidth()/2,b.getHeight()/3);
+            auto tile=area.translated(gx*area.getWidth(),gy*area.getHeight()).reduced(3,3);
+            if(index==5)
+            {
+                board=tile;
+                neckArea=board.reduced(10,11).withTrimmedLeft(108);
+                continue;
+            }
+            groups[index]=tile;
+            auto line=groups[index].reduced(11,7).withTrimmedTop(34);
+            int w=line.getWidth()/4;
+            for(int j=0;j<4;++j)knobs[index*4+j].setBounds(line.removeFromLeft(w));
+        }
+    }
+    void paint(Graphics& g) override
+    {
+        g.fillAll(Colour(0xff0d1316));
+        auto label=[&](String s,Rect b,Colour c,float size,int justify=Justification::centred,bool bold=false)
+        {
+            g.setColour(c);g.setFont(Font(FontOptions(size, bold?Font::bold:Font::plain)));g.drawText(s,b,justify,true);
+        };
+        mutagenConsole::panel(g,top);
+        g.setColour(accent);g.fillRoundedRectangle(15,13,3,37,1.5f);
+        label("M U T A G E N",Rect(29,8,173,18),accent,12,Justification::centredLeft,true);
+        label("Clean Guitar",Rect(28,26,178,29),ink,22,Justification::centredLeft,true);
+        constexpr const char* names[]{"PICK & PICKUPS","STRINGS","AMPLIFIER","PERFORMANCE","TOUCH WAH"};
+        for(int j=0;j<5;++j)
+        {
+            mutagenConsole::panel(g,groups[j]);
+            label(names[j],groups[j].reduced(14,3).removeFromTop(18),accent,12,Justification::centredLeft,true);
+            for(int i=4*j;i<4*j+4;++i)
+                label(controls[i].label,knobs[i].getBounds().withHeight(19).translated(0,-19),ink,14);
+        }
+        mutagenConsole::panel(g,board);
+        auto caption=board.reduced(17,11).withWidth(108);
+        caption.removeFromTop(3);
+        label("FRETBOARD",caption.removeFromTop(20),accent,12,Justification::centredLeft,true);
+        label(played<0?"Play a note":MidiMessage::getMidiNoteName(played,true,true,4),
+              caption.removeFromTop(26),ink,16,Justification::centredLeft,true);
+        label("Click or drag",caption.removeFromTop(22),muted,13,Justification::centredLeft);
+        label("across frets",caption.removeFromTop(16),muted,13,Justification::centredLeft);
+        auto frets=neckArea;
+        g.setColour(Colour(0xff151c20));g.fillRoundedRectangle(frets.toFloat(),5);
+        for(int i=0;i<13;++i)
+        {
+            auto col=frets.withTrimmedLeft(i*frets.getWidth()/13).withRight(frets.getX()+(i+1)*frets.getWidth()/13);
+            g.setColour(Colour(0xff77888b).withAlpha(i==0?.88f:.33f));
+            g.fillRect(col.getRight()-3,col.getY()+3,i==0?3:1,col.getHeight()-6);
+            if(i==3 || i==5 || i==7 || i==9 || i==12)
+            {
+                g.setColour(Colour(0xffa6bbb9).withAlpha(.43f));
+                for(int l=0;l<(i==12?2:1);++l)
+                    g.fillEllipse(float(col.getCentreX()-3),float(col.getCentreY()-3+(i==12?(l?16:-16):0)),6,6);
+            }
+        }
+        for(int j=0;j<6;++j)
+        {
+            const float y=frets.getY()+(j+.5f)*frets.getHeight()/6;
+            g.setColour(Colour(0xffbec3ca).withAlpha(.56f));
+            g.drawLine((float)frets.getX()+3,y,(float)frets.getRight()-4,y,.7f+.187f*j);
+            int fretIndex=played-strings[j];
+            if(isPositiveAndBelow(fretIndex,13))
+            {
+                g.setColour(accent);
+                const float x=frets.getX()+(fretIndex+.5f)*frets.getWidth()/13;
+                g.fillEllipse(x-5.5f,y-5.5f,11,11);
+            }
+        }
+    }
+    void mouseDown(const MouseEvent& e) override { mouseDrag(e); }
+    void mouseDrag(const MouseEvent& e) override
+    {
+        const auto p=e.getPosition();int note=-1;
+        if(neckArea.contains(p))
+        {
+            auto row=(p.y-neckArea.getY())*6/neckArea.getHeight();
+            auto col=(p.x-neckArea.getX())*13/neckArea.getWidth();
+            note=strings[row]+col;
+        }
+        if (dragged!=note){dragged=note;guitar.finger.store(note);}
+    }
+    void mouseUp(const MouseEvent&)override {dragged=-1;guitar.finger.store(-1);}
+};
+
+AudioProcessorEditor* Electric::createEditor() { return new GuitarPanel(*this); }
+}
+juce::AudioProcessor* createSessionInstrument(int, const char*) {return new Electric;}

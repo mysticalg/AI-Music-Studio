@@ -76,6 +76,8 @@ def build_set(source: Path, build: Path, repo: Path, juce: Path, count: int) -> 
     # recursively in a Visual Studio build tree.
     products = re.findall(r'^add_ai_music_(?:fx_)?vst3\((\w+)\s+"([^"]+)"',
                           (source / "CMakeLists.txt").read_text(), re.M)
+    if source == repo / "native/fx":
+        products.append(("AICleanGuitar", "AI Clean Guitar"))
     if len(products) != count or len({name for _, name in products}) != count:
         raise ValueError(f"Review release plug-in roster for {source}")
     run(["cmake", "-S", str(source), "-B", str(build), f"-DJUCE_DIR={juce}",
@@ -109,7 +111,7 @@ def main() -> int:
     ensure_juce_clone(juce_dir)
 
     plugin_bundles = build_set(plugin_root, build_dir, repo_root, juce_dir, 18)
-    plugin_bundles += build_set(repo_root / "native/fx", repo_root / "build/fx", repo_root, juce_dir, 13)
+    plugin_bundles += build_set(repo_root / "native/fx", repo_root / "build/fx", repo_root, juce_dir, 15)
     for bundle in plugin_bundles:
         check_bundle_tree(bundle)
     if output_dir.exists():

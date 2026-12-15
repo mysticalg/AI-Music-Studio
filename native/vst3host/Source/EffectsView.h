@@ -45,7 +45,7 @@ class EffectsView final : public juce::Component, private juce::Timer
             }
             const auto id = p.getName(64);
             percentage = juce::StringArray{"FX Mix","FX Intensity","FX Spread","FX Colour","Tone","Drive","Presence",
-                           "Reverb Damping","Rhythm Gate Depth","Gate Floor"}.contains(id);
+                           "Reverb Damping","Rhythm Gate Depth","Gate Floor","Room Bloom","Diffusion"}.contains(id);
             if (id == "Timing Division" || id == "Delay Right Division") clockRole = 1;
             if (id == "Delay Time" || id == "Delay Right Time" || id == "FX Rate" ||
                 id == "Rhythm Gate Rate" || id == "Reverb Time") clockRole = -1;
@@ -55,7 +55,9 @@ class EffectsView final : public juce::Component, private juce::Timer
                 const auto key=p.getName(64);
                 if(key.contains("Gain") || key=="Threshold" || key.startsWith("Param EQ Gain"))unit="dB";
                 if(key.contains("Freq") || key.contains("Cutoff") || key.endsWith(" Rate"))unit="Hz";
-                if(key=="Comp Attack" || key=="Comp Release")unit="ms";
+                if(key=="Comp Attack" || key=="Comp Release" || key=="Gate Hold" || key=="Gate Release" || key=="Pre Delay")unit="ms";
+                if(key=="Room Decay")unit="s";
+                if(key=="Low Cut")unit="Hz";
                 if(key=="Delay Time" || key=="Delay Right Time")unit="s";
             }
             dial.setName(caption);
@@ -193,7 +195,14 @@ class EffectsView final : public juce::Component, private juce::Timer
         else
         {
             add("FX Mix","Mix");
-            if(kind=="Compressor")
+            if(kind=="Gated Room")
+            {
+                add("Threshold");add("Gate Hold","Hold");add("Gate Release","Release");
+                add("Pre Delay","Pre-delay");add("Room Bloom","Bloom");
+                add("Room Decay","Decay");add("Diffusion");add("Low Cut");
+                add("Reverb Damping","Damping");add("FX Spread","Width");
+            }
+            else if(kind=="Compressor")
             {
                 add("Threshold");add("Ratio");add("Comp Attack","Attack");add("Comp Release","Release");add("Makeup Gain","Makeup");
             }
@@ -225,13 +234,13 @@ class EffectsView final : public juce::Component, private juce::Timer
                 add("FX Spread","Spread");
             }
             else supported=false;
-            columns=kind=="Delay"?5:controls.size()-3;
-            rows=kind=="Delay"?2:1;
+            rows=kind=="Delay" || kind=="Gated Room"?2:1;
+            columns=(controls.size()-3)/rows;
         }
         if(!supported)return;
         timing = find("Timing Mode");
         updateClock();
-        setSize(graphic?896:parametric?800:kind=="Delay" || columns>=6?758:660,
+        setSize(graphic?896:parametric?800:kind=="Delay" || kind=="Gated Room" || columns>=6?758:660,
                 178+rows*(graphic?95:parametric?122:156));
         startTimerHz(20);
     }

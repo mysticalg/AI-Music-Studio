@@ -1,10 +1,10 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.3
+MUTAGEN MUSIC STUDIO    /    Version 0.4.4
 
 Choose File > Demo Songs. Use Save As to keep your own copy.
 Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
 Apple silicon  Launch Mutagen.app from Applications. Songs and instruments are inside the app.
 Linux x64      Use the Mutagen entry in your applications menu or run the extracted Mutagen executable. Keep Demos and vsti beside it.
-The ten Phase Lines demos play with the included instruments, Studio Kit and 13 effects.
+The ten Phase Lines demos play with the included instruments, Studio Kit and 14 effects.
 No global plug-in installation is needed. Press F3 and use Edit on an insert to try it.
 Use the EQ display to compare the input and output. Select Sync on the delay to follow
 the song tempo. Try the Stereo Bus compressor and kick sidechain in the master FX menu.
@@ -37,7 +37,11 @@ Hear the changing swing in Borrowed Light. Follow the tempo map in Salt Lanterns
 Open the Virus Synth to explore its three oscillators. Try the kick ducking
 and master compressor controls, or right-click a selection to remove double notes.
 
-The VEC1-compatible player uses 59 original synthesized one-shots across 23 pads.
+Try Linn Mix on the VEC kit menu for a layered kick, snare and gated room.
+Select LinnDrum / Studio to use separate dry hits. Step through articulations
+with the pad arrows. Ten factory kits offer 429 articulations across MIDI 36–58.
+Try the Clean Guitar fretboard or add the Gated Room insert to a dry snare.
+The main Studio Kit contains another 59 original synthesized one-shots.
 The kit adds six sets of kicks, snares, claps, hats and percussion. No commercial
 sample libraries or external plug-ins are required. Instruments with optional
 acoustic samples can use their built-in synthesis.

@@ -2,17 +2,27 @@
 
 ## Install Mutagen
 
-Choose your [Mutagen 0.4.3 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.3) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
+Choose your [Mutagen 0.4.4 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.4) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
 
 - **Windows x64** — Run the EXE and launch Mutagen from the Start menu. To use the ZIP, extract the entire folder before running `Mutagen.exe`.
 - **macOS on Apple silicon** — Open the PKG to install `Mutagen.app` in Applications. The ZIP contains the same complete app. This build requires an Apple silicon Mac.
 - **Ubuntu 24.04 x64** — Open the DEB with your package installer, or run the following command from the download directory. Launch Mutagen from the applications menu. The portable TAR.GZ uses the same system libraries. Extract the whole folder and run the `Mutagen` executable inside it.
 
 ```sh
-sudo apt install ./Mutagen-v0.4.3-linux-amd64.deb
+sudo apt install ./Mutagen-v0.4.4-linux-amd64.deb
 ```
 
 Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slipstream* for 180 BPM drum and bass. Use **Save As** to make your own copy. All ten songs use the included instruments. The Windows and Linux builds keep `Demos` and `vsti` beside the executable. On Mac, both are inside the app.
+
+## Play the new instruments
+
+Open **AI VEC1 Drum Pads**. The first menu includes **Linn Mix**, a layered drum sound with short room tails. Play notes 36–58 by MIDI or click the pads with the transport stopped. Use the arrows to switch articulations. Try the separate wires on D1 or the single beater on C1. Each pad lets you set level, tune, attack, hold and release.
+
+For independent mixer processing, choose **LinnDrum / Studio** and step through to the **Direct** sounds. Use the wire mic and dry shell on different tracks. Add **AI Gated Room** after EQ. Set Threshold so that the loud hits open the gate, set Hold for the room length and listen to Release against the next beat. Some local installations have extra user kits. The downloadable projects use included sounds.
+
+**AI Clean Guitar** models a plucked string, two pickups and an amplifier. Click and drag on the fretboard, then try *Single coil funk*. Pedal sets the centre of the wah. Touch opens it according to pick velocity. Use the modulation wheel for vibrato. Double-click a knob to restore the current patch value.
+
+On the synths, try the Pitch page for glide, vibrato and pitch bend. Choose a log envelope on the Envelopes page and watch the attack and release graph as you edit. Earlier sessions retain their original settings.
 
 ## Remix Phase Lines
 
@@ -27,7 +37,7 @@ Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slip
 
    Choose **Output ceiling (sample peak)** to catch transient peaks after the master fader, DC cut and width. The ten songs use −1.5 dBFS. Both channels share one gain envelope with instant attack and a 40 ms release. The ceiling adds no lookahead delay. Leave extra headroom for intersample peaks and lossy encoding. All three controls are saved with the project, apply to WAV export and follow Master bypass. Earlier sessions open at 100% width with DC removal off and retain any saved ceiling.
 
-The [online player](https://mysticalg.github.io/AI-Music-Studio/#listen) plays the bundled arrangements. **Play album** advances through them in order. Each row has a waveform for seeking and a download button for that MP3.
+The [online player](https://mysticalg.github.io/AI-Music-Studio/#listen) opens on the covers. **Play all** advances through the current list. Click a waveform to seek. The .aims link downloads a portable arrangement. Some recordings use local kits or guest synths.
 
 ## Compare the effects
 
@@ -43,7 +53,7 @@ For a stereo example, open *Salt Lanterns* and compare the left and right divisi
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Ten editable songs, 18 instruments, 13 effects, 111 factory programs and a 23-pad kit with 59 original samples
+- Ten editable songs, 19 instruments, 14 effects, 121 factory programs, 10 modeled kits and the Studio Kit with 59 original samples
 
 ## Build from source on Windows
 
@@ -150,13 +160,13 @@ py -3.10 -m pip install demucs basic-pitch librosa pretty_midi soundfile numpy s
 Build a portable Windows ZIP with this command.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.3
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.4
 ```
 
 Then build the Windows installer.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.3
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.4
 ```
 
 For Mac and Linux, run the [Native desktop installers workflow](.github/workflows/native-installers.yml) with the full build selected. It produces both installers and portable archives, tests them on their native systems and saves verification reports. A manual run leaves the downloads as build artifacts.

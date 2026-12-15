@@ -114,6 +114,7 @@ extern "C"
                                                           char* errorBuffer,
                                                           int errorBufferBytes);
 
+    int aims_vst_host_track_expression(void*, int, int, int, int);
     int aims_vst_host_audio_engine_track_note_on(void* handle,
                                                  int trackIndex,
                                                  int note,
@@ -1226,6 +1227,15 @@ juce::Result NativeVstHostSession::queryAudioEngineTrackParameterSnapshot(int tr
     }
 
     return juce::Result::ok();
+}
+
+bool NativeVstHostSession::sendTrackExpression(int trackIndex, int channel, const juce::MidiMessage& message)
+{
+    if (message.isPitchWheel())
+        return aims_vst_host_track_expression(handle, trackIndex, channel, -1, message.getPitchWheelValue()) != 0;
+    if (message.isControllerOfType(1) || message.isResetAllControllers())
+        return aims_vst_host_track_expression(handle, trackIndex, channel, message.getControllerNumber(), message.getControllerValue()) != 0;
+    return false;
 }
 
 juce::String NativeVstHostSession::captureInstrumentState(int trackIndex) const

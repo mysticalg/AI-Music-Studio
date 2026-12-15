@@ -6,6 +6,7 @@
 #include "../vst3host/Source/EffectsView.h"
 #include "Spectrum.h"
 #include "ConsoleHardware.h"
+#include "GatedRoom.h"
 
 namespace
 {
@@ -13,7 +14,7 @@ using namespace juce;
 enum Effect
 {
     delay = 100, room, chorus, flanger, phaser, overdrive, distortion, compressor,
-    amplifier, crusher, gate, graphic, parametric
+    amplifier, crusher, gate, graphic, parametric, gatedRoom
 };
 
 constexpr double beats[] {8., 6., 4., 8./3., 3., 2., 4./3., 1.5, 1., 2./3., .75,
@@ -120,6 +121,8 @@ class Insert final : public AudioProcessor
     double phase = 0;
     uint32_t noise = 1;
     Reverb reverb;
+    std::unique_ptr<GatedRoom> shortRoom;
+    Float *preDelay = nullptr, *tailHold = nullptr, *lowCut = nullptr, *bloom = nullptr;
     dsp::Chorus<float> delays[2];
     dsp::Phaser<float> phases[2];
     AudioBuffer<float> wet;
@@ -145,7 +148,7 @@ class Insert final : public AudioProcessor
         if (!isEq())
         {
             constexpr float defaults[] {.34f,.3f,.45f,.48f,.46f,.7f,.78f,1,1,.75f,1};
-            mix = knob("FXMIX","FX Mix",0,1,defaults[effect-delay]);
+            mix = knob("FXMIX","FX Mix",0,1,effect == gatedRoom ? .33f : defaults[effect-delay]);
         }
         if (effect <= phaser || effect == gate)
         {
@@ -187,6 +190,19 @@ class Insert final : public AudioProcessor
                                        c?"Delay Right Cutoff":"Delay Left Cutoff",
                                        NormalisableRange<float>(80,18000,.01f,.35f),c?6200.f:8500.f));
                 }
+                break;
+            case gatedRoom:
+                shortRoom = std::make_unique<GatedRoom>();
+                threshold = knob("GATETHRESHOLD","Threshold",-72,-6,-23);
+                tailHold = knob("GATEHOLD","Gate Hold",12,700,152);
+                release = knob("GATERELEASE","Gate Release",4,450,73);
+                preDelay = knob("GATEPRE","Pre Delay",0,100,7);
+                bloom = knob("ROOMBLOOM","Room Bloom",0,1,.37f);
+                time = knob("ROOMRT60","Room Decay",.09f,2,.68f);
+                depth = knob("DIFFUSION","Diffusion",0,1,.74f);
+                lowCut = knob("LOWCUT","Low Cut",20,650,97);
+                damping = knob("REVERBDAMP","Reverb Damping",0,1,.20f);
+                spread = knob("FXSPREAD","FX Spread",0,1,.71f);
                 break;
             case room:
                 time = knob("REVERBTIME","Reverb Time",.1f,1,.58f);
@@ -511,6 +527,11 @@ class Insert final : public AudioProcessor
                     break;
                 }
                 case gate: rhythm(l,r,count,period,ppq+pos*bpm/(60.*sampleRateHz)); break;
+                case gatedRoom:
+                    shortRoom->render(l,r,count,{threshold->get(),tailHold->get(),release->get(),
+                        preDelay->get(),bloom->get(),time->get(),depth->get(),lowCut->get(),
+                        damping->get(),spread->get()});
+                    break;
             }
             for (int i=0; i<count; ++i)
             {
@@ -540,6 +561,7 @@ public:
     double getTailLengthSeconds() const override
     {
         if (effect == room || effect == delay) return 12.;
+        if (effect == gatedRoom) return 1.25;
         return (effect >= chorus && effect <= phaser) ? 1. : .1;
     }
     int getNumPrograms() override { return 1; }
@@ -560,6 +582,7 @@ public:
         wet.setSize(3,frames);
         const dsp::ProcessSpec spec { sampleRateHz, (uint32_t)frames, 1 };
         if (effect == room) reverb.setSampleRate(sampleRateHz);
+        if (shortRoom) shortRoom->prepare(sampleRateHz);
         if (effect == delay)
             for (auto& e : echoes)
             {
@@ -584,6 +607,7 @@ public:
         activeBands = 0;
         if (isEq()) for (auto& band : bands) band = {};
         if (effect == room) reverb.reset();
+        if (shortRoom) shortRoom->reset();
         if (effect == delay)
             for (auto& e : echoes)
             {

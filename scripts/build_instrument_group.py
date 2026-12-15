@@ -11,8 +11,10 @@ def group_targets(cmake: Path, group: int) -> list[tuple[str, str]]:
     if group in (4, 5):
         effects = cmake.parents[2] / "native/fx/CMakeLists.txt"
         definitions = re.findall(r'^add_ai_music_fx_vst3\((\w+)\s+"([^"]+)"', effects.read_text(), re.M)
-        if len(definitions) != 13 or len({name for _, name in definitions}) != 13:
+        if len(definitions) != 14 or len({name for _, name in definitions}) != 14:
             raise ValueError("Review the insert groups after changing the studio roster")
+        # The guitar shares the native JUCE core and hardware controls.
+        definitions.append(("AICleanGuitar", "AI Clean Guitar"))
         return definitions[group - 4::2]
     definitions = re.findall(r'^add_ai_music_vst3\((\w+)\s+"([^"]+)"', cmake.read_text(), re.M)
     if len(definitions) != 18 or len({name for _, name in definitions}) != 18:

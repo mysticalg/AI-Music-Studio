@@ -3,6 +3,7 @@
 #include "ProjectModel.h"
 
 #include <juce_core/juce_core.h>
+#include <juce_audio_basics/juce_audio_basics.h>
 
 #include <functional>
 
@@ -71,6 +72,7 @@ public:
     juce::Result setProjectMix(const ProjectState& project, int isolatedTrack = -1);
     juce::Result setMasterSettings(const ProjectState& project);
     juce::Result noteOnAudioEngineTrack(int trackIndex, int note, int channel, float velocity = 1.0f);
+    bool sendTrackExpression(int trackIndex, int channel, const juce::MidiMessage& message);
     juce::Result noteOffAudioEngineTrack(int trackIndex, int note, int channel, float velocity = 0.0f);
     juce::Result allNotesOffAudioEngineTrack(int trackIndex, int channel = 0);
     juce::Result startAudioEngine(int startTick);

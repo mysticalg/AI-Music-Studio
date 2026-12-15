@@ -12846,6 +12846,15 @@ void StudioShellComponent::dispatchPendingMidiInputMessages()
 
     for (const auto& message : messages)
     {
+        if (message.isPitchWheel() || message.isControllerOfType(1) || message.isResetAllControllers())
+        {
+            if (const auto* track = getSelectedTrack())
+                if (allowNoteOn || message.isResetAllControllers()
+                    || (message.isPitchWheel() && message.getPitchWheelValue() == 8192)
+                    || (message.isControllerOfType(1) && message.getControllerValue() == 0))
+                    nativeVstHost.sendTrackExpression(getSelectedTrackIndex(), track->midiChannel + 1, message);
+            continue;
+        }
         if (message.isNoteOn())
         {
             if (!allowNoteOn)
@@ -13056,7 +13065,8 @@ void StudioShellComponent::handleIncomingMidiMessage(juce::MidiInput* source, co
 {
     juce::ignoreUnused(source);
 
-    if (!message.isNoteOn() && !message.isNoteOff())
+    if (!message.isNoteOn() && !message.isNoteOff() && !message.isPitchWheel()
+        && !message.isControllerOfType(1) && !message.isResetAllControllers())
         return;
 
     {
@@ -20089,15 +20099,17 @@ bool StudioShellComponent::syncTrackRackParametersFromValues(int trackIndex,
     if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(documentState.project.tracks.size())))
         return false;
 
-    if (hostParameters.size() <= 0)
-        return false;
-
     auto updatedTrack = documentState.project.tracks[static_cast<size_t>(trackIndex)];
-    if (parameterSetSignature(updatedTrack.vstiParameters) == parameterSetSignature(hostParameters))
+    // Close/save boundary only. A browser selection or user wavetable may
+    // change only opaque state, even if the host exposes no parameters.
+    const auto state = nativeVstHost.captureInstrumentState(trackIndex);
+    const bool parameterChange = hostParameters.size() > 0
+        && parameterSetSignature(updatedTrack.vstiParameters) != parameterSetSignature(hostParameters);
+    if (!parameterChange && (state.isEmpty() || state == updatedTrack.vstiStateBase64))
         return false;
 
-    updatedTrack.vstiParameters = hostParameters;
-    const auto state = nativeVstHost.captureInstrumentState(trackIndex);
+    if (parameterChange)
+        updatedTrack.vstiParameters = hostParameters;
     if (state.isNotEmpty())
         updatedTrack.vstiStateBase64 = state;
     applyTrackStateSyncNoUndo(trackIndex,

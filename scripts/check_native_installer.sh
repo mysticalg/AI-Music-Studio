@@ -57,8 +57,9 @@ case "$(uname -s)" in
     ;;
   *) exit 1 ;;
 esac
-grep -Fx "Instruments=18 effects=13 demos=10" "$out/render.txt"
-test "$(grep -c ' FX signal=ok recall=ok bypass=ok' "$out/render.txt")" -eq 13
-grep -Fx "Factory programs=111" "$out/render.txt"
+grep -Fx "Instruments=19 effects=14 demos=10" "$out/render.txt"
+test "$(grep -c ' FX signal=ok recall=ok bypass=ok' "$out/render.txt")" -eq 14
+grep -Fx "Factory programs=121" "$out/render.txt"
+grep -Fx "Embedded kits=10 sounding=230/230" "$out/render.txt"
 grep -F "AI VEC1 Drum Pads programs=1 sounding=23/23" "$out/render.txt"
 test "$(grep -c '.aims bpm=' "$out/render.txt")" -eq 10

@@ -1067,6 +1067,18 @@ public:
         return getAudioEngineTrackParameterSnapshot(trackIndex, snapshot, parameterEntries, parameterEntryCapacity);
     }
 
+    // A project stores JUCE's entire VST3 component/controller pair. Third-party
+    // patches often contain wavetables and routing absent from the parameter list.
+    static constexpr int maxInstrumentSnapshot = 32 * 1024 * 1024;
+    static bool isInstrumentSnapshot(const void* bytes, int size)
+    {
+        if (size <= 8 || size > maxInstrumentSnapshot)
+            return false;
+        auto state = juce::AudioProcessor::getXmlFromBinary(bytes, size);
+        return state && state->hasTagName("VST3PluginState")
+            && (state->getChildByName("IComponent") || state->getChildByName("IEditController"));
+    }
+
     bool captureInstrumentState(int index, juce::MemoryBlock& result)
     {
         // Editor and project operations are serialized on the message thread.
@@ -1074,15 +1086,34 @@ public:
             || !juce::isPositiveAndBelow(index, static_cast<int>(audioEngine.tracks.size())))
             return false;
         auto& track = audioEngine.tracks[static_cast<size_t>(index)];
-        if (!track.plugin || track.plugin->getPluginDescription().manufacturerName != "AI Music Studio")
+        if (!track.plugin)
             return false;
         track.plugin->getStateInformation(result);
-        return result.getSize() > 0;
+        return result.getSize() <= maxInstrumentSnapshot
+            && isInstrumentSnapshot(result.getData(), static_cast<int>(result.getSize()));
     }
 
     juce::Result saveAudioEngineTrackPluginStateDirect(int trackIndex, const juce::String& statePath)
     {
         return saveAudioEngineTrackPluginStateToFile(trackIndex, juce::File(statePath));
+    }
+
+    bool expressionDirect(int index, int channel, int control, int value)
+    {
+        juce::ScopedLock lock(pluginLock);
+        if (!juce::isPositiveAndBelow(index, static_cast<int>(audioEngine.tracks.size())))
+            return false;
+        auto& track = audioEngine.tracks[static_cast<size_t>(index)];
+        if (track.kind != AudioEngineTrackKind::instrument || !track.plugin)
+            return false;
+        const auto ch = clampMidiChannel(channel);
+        if (control == -1)
+            track.livePreviewMessages.addEvent(juce::MidiMessage::pitchWheel(ch, juce::jlimit(0, 16383, value)), 0);
+        else if (control == 1 || control == 121)
+            track.livePreviewMessages.addEvent(juce::MidiMessage::controllerEvent(ch, control, juce::jlimit(0, 127, value)), 0);
+        else
+            return false;
+        return true;
     }
 
     juce::Result noteOnAudioEngineTrackDirect(int trackIndex, int note, int channel, float velocity)
@@ -5619,8 +5650,9 @@ private:
         instance->suspendProcessing(false);
 
         juce::MemoryOutputStream stream;
-        if (embeddedState.isNotEmpty() && descriptions[0]->manufacturerName == "AI Music Studio"
-            && juce::Base64::convertFromBase64(stream, embeddedState) && stream.getDataSize() > 0)
+        if (embeddedState.isNotEmpty() && embeddedState.length() <= 4 * ((maxInstrumentSnapshot + 2) / 3)
+            && juce::Base64::convertFromBase64(stream, embeddedState)
+            && isInstrumentSnapshot(stream.getData(), static_cast<int>(stream.getDataSize())))
             instance->setStateInformation(stream.getData(), static_cast<int>(stream.getDataSize()));
         else if (statePath.isNotEmpty())
         {
@@ -10147,6 +10179,11 @@ namespace
                                         : juce::Result::fail("Host component unavailable");
         }
 
+        bool expression(int index, int channel, int control, int value)
+        {
+            return component && component->expressionDirect(index, channel, control, value);
+        }
+
         juce::Result noteOnAudioEngineTrack(int trackIndex, int note, int channel, float velocity)
         {
             return component != nullptr ? component->noteOnAudioEngineTrackDirect(trackIndex, note, channel, velocity)
@@ -10718,6 +10755,12 @@ AIMS_VST_HOST_API int aims_vst_host_set_master_settings(void* handle, const aims
 AIMS_VST_HOST_API int aims_vst_host_render_bridge_block(void* handle, float* left, float* right, int frames)
 {
     try { return handle != nullptr && static_cast<LibraryHostInstance*>(handle)->renderBridgeBlock(left, right, frames); }
+    catch (...) { return 0; }
+}
+
+AIMS_VST_HOST_API int aims_vst_host_track_expression(void* handle, int track, int channel, int control, int value)
+{
+    try { return handle && static_cast<LibraryHostInstance*>(handle)->expression(track, channel, control, value); }
     catch (...) { return 0; }
 }
 
