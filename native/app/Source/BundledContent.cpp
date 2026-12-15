@@ -40,7 +40,77 @@ bool probeNote(juce::AudioPluginInstance& instrument, int note)
     return peak > 0.0001f;
 }
 
-bool checkInstrument(juce::AudioPluginFormatManager& formats, const juce::File& file, int& programs)
+bool checkEffect(juce::AudioPluginInstance& fx, const juce::String& name)
+{
+    if (fx.getTotalNumInputChannels() != 2 || fx.getTotalNumOutputChannels() != 2
+        || fx.getLatencySamples() != 0)
+        return false;
+    auto* bypass = fx.getBypassParameter();
+    juce::AudioProcessorParameter* amount = nullptr;
+    for (auto* p : fx.getParameters())
+    {
+        const auto label = p->getName(64);
+        if (label == "Param EQ Gain 1" || label == "Graphic EQ Gain 1" || label == "FX Mix")
+            amount = p;
+    }
+    if (!amount || !bypass) return false;
+
+    juce::AudioBuffer<float> input(2,blockSize), block(2,blockSize);
+    juce::MidiBuffer midi;
+    int frame = 0;
+    auto signal = [&]
+    {
+        for (int i=0; i<blockSize; ++i, ++frame)
+        {
+            input.setSample(0,i,0.52f * std::sin(float(frame) * .01178f));
+            input.setSample(1,i,0.31f * std::cos(float(frame) * .081f));
+        }
+        block.makeCopyOf(input,true);
+        fx.processBlock(block,midi);
+        return block.getMagnitude(0,blockSize);
+    };
+    amount->setValueNotifyingHost(.79f);
+    signal();
+    const auto expected = amount->getValue();
+    juce::MemoryBlock saved;
+    fx.getStateInformation(saved);
+    amount->setValueNotifyingHost(.12f);
+    signal();
+    if (saved.getSize() == 0 || std::abs(amount->getValue()-expected) < .45f)
+        return false;
+    fx.setStateInformation(saved.getData(),(int)saved.getSize());
+    signal();
+    if (std::abs(amount->getValue()-expected) > .0002f)
+    {
+        std::cerr << name << " did not restore mix or EQ gain" << std::endl;
+        return false;
+    }
+    float difference = 0, dryError = 0, peak = 0;
+    for (int i=0; i<338; ++i)
+    {
+        if (i == 330) bypass->setValueNotifyingHost(1.f);
+        peak = juce::jmax(peak,signal());
+        for (int ch=0; ch<2; ++ch)
+            for (int j=0; j<blockSize; ++j)
+            {
+                const auto sample = block.getSample(ch,j);
+                if (!std::isfinite(sample)) return false;
+                const auto error = std::abs(sample-input.getSample(ch,j));
+                if (i > 333) dryError = juce::jmax(dryError,error);
+                if (i >= 250 && i < 330) difference = juce::jmax(difference,error);
+            }
+    }
+    if (peak < .001f || difference < .0001f || dryError > .00001f)
+    {
+        std::cerr << name << " peak=" << peak << " wet delta=" << difference << " dry error=" << dryError << std::endl;
+        return false;
+    }
+    std::cout << name << " FX signal=ok recall=ok bypass=ok" << std::endl;
+    return true;
+}
+
+bool checkPlugin(juce::AudioPluginFormatManager& formats, const juce::File& file,
+                 int& programs, int& instruments, int& effects)
 {
     juce::OwnedArray<juce::PluginDescription> descriptions;
     formats.getFormat(0)->findAllTypesForFile(descriptions, file.getFullPathName());
@@ -60,6 +130,14 @@ bool checkInstrument(juce::AudioPluginFormatManager& formats, const juce::File& 
     plugin->prepareToPlay(sampleRate, blockSize);
 
     const auto name = file.getFileNameWithoutExtension();
+    if (!descriptions[0]->isInstrument)
+    {
+        ++effects;
+        const bool ok = checkEffect(*plugin,name);
+        plugin->releaseResources();
+        return ok;
+    }
+    ++instruments;
     const auto pads = name == "AI VEC1 Drum Pads";
     const int first = pads || name.contains("Drum") || name.contains("808") || name.contains("Bass") ? 36 : 60;
     const int count = pads ? 23 : 1;
@@ -96,6 +174,23 @@ bool checkSong(const juce::File& file)
             return false;
         }
     }
+    int inserts = 0;
+    for (const auto& track : project.tracks)
+        for (const auto& name : track.vstFxChain)
+        {
+            const int index = findRackInstrumentIndexByReference(project,name);
+            if (index < 0) return false;
+            const auto& fx = project.vstRack[(size_t)index];
+            const juce::File path(fx.path);
+            if (!fx.isEffect || fx.isInstrument || !path.isDirectory()
+                || path.getParentDirectory() != bundledInstrumentsDirectory())
+            {
+                std::cerr << "Unresolved effect " << name << " in " << file.getFileName() << std::endl;
+                return false;
+            }
+            ++inserts;
+        }
+    if (inserts == 0) return false;
     const juce::TemporaryFile wave(".wav");
     AudioExportSummary summary;
     NativeVstHostSession host(true);
@@ -123,7 +218,7 @@ bool checkSong(const juce::File& file)
         peak = juce::jmax(peak, block.getMagnitude(0, frames));
     }
     std::cout << file.getFileName() << " bpm=" << project.bpm << " tracks=" << summary.renderedInstrumentTrackCount
-              << " frames=" << summary.frameCount << " peak=" << peak << std::endl;
+              << " inserts=" << inserts << " frames=" << summary.frameCount << " peak=" << peak << std::endl;
     return std::isfinite(peak) && peak > 0.001f && peak < 1.0f;
 }
 } // namespace
@@ -132,24 +227,24 @@ int verifyBundledContent()
 {
     const auto plugins = bundledInstrumentsDirectory().findChildFiles(juce::File::findDirectories, false, "*.vst3");
     const auto demos = bundledDemosDirectory().findChildFiles(juce::File::findFiles, false, "*.aims");
-    std::cout << "Instruments=" << plugins.size() << " demos=" << demos.size() << std::endl;
-    if (plugins.size() != 18 || demos.size() != 10)
+    if (plugins.size() != 31 || demos.size() != 10)
         return 2;
 
     juce::AudioPluginFormatManager formats;
     formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
-    int programs = 0;
+    int programs = 0, instruments = 0, effects = 0;
     bool ok = true;
     for (const auto& plugin : plugins)
-        if (!checkInstrument(formats, plugin, programs))
+        if (!checkPlugin(formats, plugin, programs, instruments, effects))
         {
-            std::cerr << "Instrument check failed for " << plugin.getFileName() << std::endl;
+            std::cerr << "Plug-in check failed for " << plugin.getFileName() << std::endl;
             ok = false;
         }
+    std::cout << "Instruments=" << instruments << " effects=" << effects << " demos=" << demos.size() << std::endl;
     std::cout << "Factory programs=" << programs << std::endl;
     for (const auto& demo : demos)
         if (!checkSong(demo))
             ok = false;
-    return ok && programs == 111 ? 0 : 3;
+    return ok && instruments == 18 && effects == 13 && programs == 111 ? 0 : 3;
 }
 } // namespace aims

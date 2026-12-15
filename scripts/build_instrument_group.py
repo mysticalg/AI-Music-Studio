@@ -1,4 +1,4 @@
-"""Build one of three disjoint VST3 groups for the native installer jobs."""
+"""Build one of five disjoint VST3 groups for the native installer jobs."""
 import argparse
 import re
 import tarfile
@@ -8,6 +8,12 @@ from build_bundled_vsti import ensure_juce_clone, run
 
 
 def group_targets(cmake: Path, group: int) -> list[tuple[str, str]]:
+    if group in (4, 5):
+        effects = cmake.parents[2] / "native/fx/CMakeLists.txt"
+        definitions = re.findall(r'^add_ai_music_fx_vst3\((\w+)\s+"([^"]+)"', effects.read_text(), re.M)
+        if len(definitions) != 13 or len({name for _, name in definitions}) != 13:
+            raise ValueError("Review the insert groups after changing the studio roster")
+        return definitions[group - 4::2]
     definitions = re.findall(r'^add_ai_music_vst3\((\w+)\s+"([^"]+)"', cmake.read_text(), re.M)
     if len(definitions) != 18 or len({name for _, name in definitions}) != 18:
         raise ValueError("Review the instrument groups after changing the studio roster")
@@ -16,11 +22,13 @@ def group_targets(cmake: Path, group: int) -> list[tuple[str, str]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("group", type=int, choices=(1, 2, 3))
+    parser.add_argument("group", type=int, choices=(1, 2, 3, 4, 5))
     group = parser.parse_args().group
     repo = Path(__file__).resolve().parents[1]
     source = repo / "plugins/AdvancedVSTi"
     targets = group_targets(source / "CMakeLists.txt", group)
+    if group >= 4:
+        source = repo / "native/fx"
     build = repo / "build" / f"instruments-{group}"
     juce = repo / ".cache/JUCE"
     ensure_juce_clone(juce)

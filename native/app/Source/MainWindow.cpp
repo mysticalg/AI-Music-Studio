@@ -12387,9 +12387,7 @@ void StudioShellComponent::timerCallback()
 
 juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
 {
-    if (rackPreviewRunning && nativeVstHost.isReady())
-        nativeVstHost.stopAudioEngine();
-    if (projectPreviewRunning && nativeVstHost.isReady())
+    if ((rackPreviewRunning || projectPreviewRunning) && nativeVstHost.isReady())
         nativeVstHost.stopAudioEngine();
     closeAllRackEditorSessions();
     resetRackHostTracking();
@@ -15675,9 +15673,7 @@ bool StudioShellComponent::isActivityLogWindowVisible() const noexcept
 
 void StudioShellComponent::createNewProject()
 {
-    if (rackPreviewRunning && nativeVstHost.isReady())
-        nativeVstHost.stopAudioEngine();
-    if (projectPreviewRunning && nativeVstHost.isReady())
+    if ((rackPreviewRunning || projectPreviewRunning) && nativeVstHost.isReady())
         nativeVstHost.stopAudioEngine();
     closeAllRackEditorSessions();
     resetRackHostTracking();

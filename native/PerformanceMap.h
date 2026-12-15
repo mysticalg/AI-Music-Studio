@@ -15,10 +15,12 @@ struct PerformanceMap
     int step = 240;
     bool operator==(const PerformanceMap&) const = default;
     bool active() const { return !tempo.empty() || (step > 0 && (amount > 0 || !swing.empty())); }
+    static double constantSeconds(double ticks, double bpm) { return ticks*.125/bpm; }
     static double elapsed(double ticks, double bpm, double slope)
     {
-        if (std::abs(slope) < 1.e-12) return ticks*.125/bpm;
-        return .125*std::log1p(ticks*slope/bpm)/slope;
+        const double relativeChange = ticks*slope/bpm;
+        if (relativeChange == 0 || std::abs(slope) < 1.e-12) return constantSeconds(ticks,bpm);
+        return constantSeconds(ticks,bpm)*(std::log1p(relativeChange)/relativeChange);
     }
     static void normalise(Lane& lane, double lo, double hi)
     {
@@ -37,7 +39,7 @@ struct PerformanceMap
     {
         normalise(tempo,20,300); normalise(swing,0,100);
         if (tempo.empty()) return;
-        tempo.front().seconds=elapsed(tempo.front().tick,tempo.front().value,0);
+        tempo.front().seconds=constantSeconds(tempo.front().tick,tempo.front().value);
         for(size_t i=1;i<tempo.size();++i)
         {
             auto& b=tempo[i]; auto& a=tempo[i-1];
@@ -65,11 +67,12 @@ struct PerformanceMap
     double seconds(double tick,double bpm) const
     {
         auto x=warp(tick);
-        if(tempo.empty()) return elapsed(x,bpm,0);
+        if(tempo.empty()) return constantSeconds(x,bpm);
         auto b=std::upper_bound(tempo.begin(),tempo.end(),x,[](double t,const Point& p){return t<p.tick;});
-        if(b==tempo.begin())return elapsed(x,b->value,0);
+        if(b==tempo.begin())return constantSeconds(x,b->value);
         auto& a=*(b-1);
-        return a.seconds+elapsed(x-a.tick,a.value,b==tempo.end()?0:(b->value-a.value)/(b->tick-a.tick));
+        if (b==tempo.end()) return a.seconds+constantSeconds(x-a.tick,a.value);
+        return a.seconds+elapsed(x-a.tick,a.value,(b->value-a.value)/(b->tick-a.tick));
     }
     double ticks(double sec,double bpm) const
     {

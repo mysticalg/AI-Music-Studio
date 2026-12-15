@@ -16,7 +16,8 @@ class EffectsView final : public juce::Component, private juce::Timer
         juce::Slider dial;
         juce::ComboBox menu;
         float last = -1.f;
-        bool discrete, dragging = false;
+        bool discrete, dragging = false, percentage = false;
+        int clockRole = 0;
         Control(Param& p, String caption, bool vertical)
             : parameter(p), title(caption), discrete(p.getNumSteps()>=2 && p.getNumSteps()<=128)
         {
@@ -42,12 +43,18 @@ class EffectsView final : public juce::Component, private juce::Timer
                 dial.onValueChange=[this]{change((float)dial.getValue());};
                 addAndMakeVisible(dial);
             }
+            const auto id = p.getName(64);
+            percentage = juce::StringArray{"FX Mix","FX Intensity","FX Spread","FX Colour","Tone","Drive","Presence",
+                           "Reverb Damping","Rhythm Gate Depth","Gate Floor"}.contains(id);
+            if (id == "Timing Division" || id == "Delay Right Division") clockRole = 1;
+            if (id == "Delay Time" || id == "Delay Right Time" || id == "FX Rate" ||
+                id == "Rhythm Gate Rate" || id == "Reverb Time") clockRole = -1;
             unit=p.getLabel();
             if(unit.isEmpty())
             {
                 const auto key=p.getName(64);
                 if(key.contains("Gain") || key=="Threshold" || key.startsWith("Param EQ Gain"))unit="dB";
-                if(key.contains("Freq") || key.contains("Cutoff"))unit="Hz";
+                if(key.contains("Freq") || key.contains("Cutoff") || key.endsWith(" Rate"))unit="Hz";
                 if(key=="Comp Attack" || key=="Comp Release")unit="ms";
                 if(key=="Delay Time" || key=="Delay Right Time")unit="s";
             }
@@ -72,7 +79,8 @@ class EffectsView final : public juce::Component, private juce::Timer
             else
             {
                 if(!dragging)dial.setValue(v,juce::dontSendNotification);
-                display=(parameter.getText(v,14)+" "+unit).trim();
+                display = percentage ? String(juce::roundToInt(100.f*v))+"%"
+                                     : (parameter.getText(v,14)+" "+unit).trim();
                 repaint();
             }
         }
@@ -98,6 +106,8 @@ class EffectsView final : public juce::Component, private juce::Timer
     juce::Viewport view;
     juce::OwnedArray<Control> controls;
     Param* mode=nullptr;
+    Param* timing=nullptr;
+    int lastClock = -1;
     int columns=0,rows=0,bandCount=-1;
     bool supported=true, graphic=false, parametric=false;
     Param* find(const String& key)
@@ -119,6 +129,7 @@ class EffectsView final : public juce::Component, private juce::Timer
     {
         if(!isVisible() || view.isVisible())return;
         for(auto* ctl:controls)ctl->sync();
+        updateClock();
         if(auto* p=processor.getBypassParameter())bypass.setToggleState(p->getValue()>.5f,juce::dontSendNotification);
         if(mode)
         {
@@ -126,9 +137,23 @@ class EffectsView final : public juce::Component, private juce::Timer
             if(n!=bandCount){bandCount=n;resized();}
         }
     }
-    EffectsView(juce::AudioProcessor& p,String kind) : processor(p),title(kind)
+    void updateClock()
     {
-        addAndMakeVisible(native);
+        if (!timing) return;
+        const int role = timing->getValue() >= .5f ? 1 : -1;
+        if (role == lastClock) return;
+        lastClock = role;
+        for (auto* control : controls)
+        {
+            if (control->clockRole == 0) continue;
+            const bool active = control->clockRole == role;
+            control->setEnabled(active);
+            control->setAlpha(active ? 1.f : .54f);
+        }
+    }
+    EffectsView(juce::AudioProcessor& p,String kind,bool embedded = false) : processor(p),title(kind)
+    {
+        if (!embedded) addAndMakeVisible(native);
         addChildComponent(view);
         native.onClick=[this]{
             if(!view.getViewedComponent())view.setViewedComponent(processor.createEditorIfNeeded(),true);
@@ -204,15 +229,25 @@ class EffectsView final : public juce::Component, private juce::Timer
             rows=kind=="Delay"?2:1;
         }
         if(!supported)return;
+        timing = find("Timing Mode");
+        updateClock();
         setSize(graphic?896:parametric?800:kind=="Delay" || columns>=6?758:660,
                 178+rows*(graphic?95:parametric?122:156));
         startTimerHz(20);
     }
 public:
+    static std::unique_ptr<EffectsView> forInsert(juce::AudioProcessor& p)
+    {
+        return std::unique_ptr<EffectsView>(new EffectsView(p,p.getName().substring(3),true));
+    }
     static juce::Component* create(juce::AudioProcessor& p)
     {
         auto* vst=dynamic_cast<juce::AudioPluginInstance*>(&p);
         if(!vst || !p.getName().startsWith("AI ") || vst->getPluginDescription().manufacturerName!="AI Music Studio")return nullptr;
+        // Studio inserts have this panel inside their own editor. In particular
+        // the EQ analyser belongs to that editor, never to the audio callback.
+        if (auto* control = p.getBypassParameter(); control && control->getName(64) == "Studio Bypass")
+            return nullptr;
         const auto kind=p.getName().substring(3);
         if(!juce::StringArray{"Amp Emulator","Bit Crusher","Chorus","Compressor","Delay","Distortion","Flanger",
                                "Graphic EQ","Overdrive","Parametric EQ","Phaser","Reverb","Rhythm Gate"}.contains(kind))return nullptr;
@@ -223,7 +258,7 @@ public:
     void resized() override
     {
         native.setBounds(getWidth()-144,12,130,30);
-        bypass.setBounds(getWidth()-242,12,90,30);
+        bypass.setBounds(getWidth()-(native.isVisible()?242:106),12,90,30);
         view.setBounds(0,54,getWidth(),getHeight()-54);
         const int top=controls.size()-rows*columns;
         const int count=bandCount>0?juce::jmin(graphic?48:columns,bandCount):columns;
@@ -236,6 +271,12 @@ public:
             bool shown=k<0 || (!graphic && !parametric) || (graphic?k<count:k%columns<count);
             c->setVisible(!view.isVisible() && shown);
             if(!shown)continue;
+            if (graphic && k >= 0 && count>1)
+            {
+                const auto hz = 40.*std::pow(400., (double)k/(count-1));
+                const auto label = hz < 1000. ? String(juce::roundToInt(hz)) : String(hz/1000.,1)+"k";
+                if (c->title != label) { c->title = label; c->repaint(); }
+            }
             const int across=k<0?top:graphic?bandsPerRow:count;
             const int w=juce::jmin(k<0?144:graphic?76:174,(getWidth()-24)/across);
             int x=(getWidth()-w*across)/2+(k<0?i:k%bandsPerRow)*w;

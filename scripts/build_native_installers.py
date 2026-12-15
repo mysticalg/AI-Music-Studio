@@ -35,7 +35,7 @@ def project_version() -> str:
 
 def unpack_instruments(files: Path, target: Path) -> None:
     target.mkdir(parents=True, exist_ok=True)
-    for group in range(1, 4):
+    for group in range(1, 6):
         names = {name + ".vst3" for _, name in group_targets(ROOT / "plugins/AdvancedVSTi/CMakeLists.txt", group)}
         with tarfile.open(files / f"vst3-{group}.tar.gz", "r:gz") as archive:
             if {item.name.split("/")[0] for item in archive} != names:
@@ -44,8 +44,8 @@ def unpack_instruments(files: Path, target: Path) -> None:
                 raise ValueError("Only self-contained VST3 files and directories are supported")
             archive.extractall(target, filter="data")
     bundles = list(target.glob("*.vst3"))
-    if len(bundles) != 18 or not all((b / "Contents").is_dir() for b in bundles):
-        raise ValueError("Missing native instruments")
+    if len(bundles) != 31 or not all((b / "Contents").is_dir() for b in bundles):
+        raise ValueError("Missing native instruments or effects")
 
 
 def stage(files: Path, payload: Path, mac: bool) -> Path:
@@ -108,8 +108,8 @@ def linux_dependencies(app: Path, scratch: Path) -> str:
     (work / "debian").mkdir(parents=True)
     (work / "debian/control").write_text("Source: mutagen\nSection: sound\n\nPackage: mutagen\nArchitecture: any\n")
     binaries = [app / "Mutagen", *sorted((app / "vsti").rglob("*.so"))]
-    if len(binaries) != 19:
-        raise ValueError("Expected the Linux studio and 18 shared objects")
+    if len(binaries) != 32:
+        raise ValueError("Expected the Linux studio and 31 shared objects")
     raw = subprocess.check_output(["dpkg-shlibdeps", "-O", *map(str, binaries)], text=True, cwd=work)
     detected = next(line.split("=", 1)[1] for line in raw.splitlines() if line.startswith("shlibs:Depends="))
     dependencies = detected.split(", ")
@@ -160,7 +160,7 @@ Installed-Size: {size}
 Depends: {deps}
 Suggests: jackd2
 Homepage: https://mysticalg.github.io/AI-Music-Studio/
-Description: MIDI workstation with 18 instruments and ten editable sessions
+Description: MIDI workstation with 18 instruments, 13 effects and ten editable sessions
  Compose, arrange, automate and mix music using the included VST3
  instruments, effects and original Studio Kit.
 """, encoding="utf-8")

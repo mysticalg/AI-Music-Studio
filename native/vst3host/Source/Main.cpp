@@ -1558,27 +1558,41 @@ public:
 
     juce::Result stopAudioEngineDirect(bool allowTail)
     {
-        const juce::ScopedLock lock(pluginLock);
-        if (allowTail)
+        // A normal Stop only releases sequenced notes. No processor restart.
+        // Project replacement also has to discard the complete DSP history.
+        // Acquire the reset gate BEFORE pluginLock, never the other way round.
         {
-            audioEngine.running = false;
-            audioEngine.bootstrapPending = false;
-            audioEngine.tailStopping = true;
-            audioEngine.tailReleasePending = true;
-            audioEngine.tailSilentBlocks = 0;
-            audioEngine.tailFramesProcessed = 0;
-            audioEngine.tailMaxFrames = audioEngineStopTailMaxFrames();
-        }
-        else
-        {
-            audioEngine.running = false;
-            audioEngine.bootstrapPending = false;
-            clearAudioEngineTailState();
-            resetAudioEngineProcessingState();
+            const juce::ScopedLock lock(pluginLock);
+            if (allowTail || pluginInstance != nullptr || graphTransportEnabled.load())
+            {
+                stopAudioEngineLocked(allowTail);
+                return juce::Result::ok();
+            }
         }
 
-        refreshRealtimeTransportSnapshot();
+        // Only the dedicated song graph enters this window. A VST3 reset can
+        // deactivate every processor and reload a sample bank. The device
+        // continues delivering independent queued streams during that time.
+        const juce::ScopedLock resetting(songResetGate);
+        const juce::ScopedLock lock(pluginLock);
+        stopAudioEngineLocked(false);
         return juce::Result::ok();
+    }
+
+    void stopAudioEngineLocked(bool allowTail)
+    {
+        audioEngine.running = false;
+        audioEngine.bootstrapPending = false;
+        clearAudioEngineTailState();
+        if (allowTail)
+        {
+            audioEngine.tailStopping = true;
+            audioEngine.tailReleasePending = true;
+            audioEngine.tailMaxFrames = audioEngineStopTailMaxFrames();
+        }
+        refreshRealtimeTransportSnapshot();
+        if (!allowTail)
+            resetAudioEngineProcessingState();
     }
 
     juce::Result configureAudioDeviceDirect(const juce::String& requestedType,
@@ -2984,7 +2998,7 @@ private:
                 clearAudioEngineTailState();
                 if (audioEngine.running)
                 {
-                    resetAudioEngineProcessingState();
+                    prepareTransportStart();
                     audioEngine.bootstrapPending = true;
                 }
             }
@@ -3200,28 +3214,7 @@ private:
             const auto allowTail = object->hasProperty("allow_tail")
                 ? static_cast<bool>(object->getProperty("allow_tail"))
                 : false;
-            {
-                juce::ScopedLock lock(pluginLock);
-                if (allowTail)
-                {
-                    audioEngine.running = false;
-                    audioEngine.bootstrapPending = false;
-                    audioEngine.tailStopping = true;
-                    audioEngine.tailReleasePending = true;
-                    audioEngine.tailSilentBlocks = 0;
-                    audioEngine.tailFramesProcessed = 0;
-                    audioEngine.tailMaxFrames = audioEngineStopTailMaxFrames();
-                }
-                else
-                {
-                    audioEngine.running = false;
-                    audioEngine.bootstrapPending = false;
-                    clearAudioEngineTailState();
-                    resetAudioEngineProcessingState();
-                }
-
-                refreshRealtimeTransportSnapshot();
-            }
+            stopAudioEngineDirect(allowTail);
 
             auto response = makeResponse(true, "Audio engine stopped");
             appendStatusFields(response, true);
@@ -4189,6 +4182,9 @@ private:
         buffer.clear();
         ensureScratchBufferSize(numSamples);
 
+        // Only an explicit, exclusive hard reset may silence the stopped
+        // graph. Never discard a running buffer on normal UI lock contention.
+        if (const juce::ScopedTryLock ready(songResetGate); ready.isLocked())
         {
             const auto lockStartMicros = runtimeProfiler().isEnabled() ? profileNowMicroseconds() : 0;
             juce::ScopedLock lock(pluginLock);
@@ -5613,6 +5609,19 @@ private:
             );
         }
 
+        // TAL has a measured first-block initialization cost. Prime this
+        // specific instrument only, on the staging thread before publication.
+        // A generic silent block would advance arbitrary sequencers and FX.
+        if (descriptions[0]->isInstrument && currentBlockSize > 0
+            && descriptions[0]->name.equalsIgnoreCase("TAL-NoiseMaker"))
+        {
+            const juce::ScopedNoDenormals noDenormals;
+            juce::AudioBuffer<float> silence(juce::jmax(2,instance->getTotalNumInputChannels(),
+                                                           instance->getTotalNumOutputChannels()),currentBlockSize);
+            silence.clear();
+            juce::MidiBuffer noEvents;
+            instance->processBlock(silence,noEvents);
+        }
         return instance;
     }
 
@@ -6706,6 +6715,10 @@ private:
         track.transportSeekFlushPending = false;
         track.sounding = {};
         track.pendingNoteEdit = false;
+        track.livePreviewMessages.clear();
+        track.livePreviewActiveNotes = 0;
+        track.livePreviewTailActive = false;
+        track.livePreviewTailSilentBlocks = 0;
     }
 
     void resetAudioEngineSharedFxBusProcessingState(AudioEngineSharedFxBus& bus)
@@ -6810,6 +6823,35 @@ private:
         return (float) (previous.value + proportion * (next->value - previous.value));
     }
 
+    // A render chunk is monotonic and ends at each loop boundary. Find the
+    // first segment once, then advance across breakpoints in sample order.
+    // The cursor expires before the audio lock is released or a lane replaced.
+    struct MixCursor
+    {
+        const AudioEngineAutomationLane* lane = nullptr;
+        size_t next = 0;
+
+        MixCursor(const AudioEngineAutomationLane* source, double tick) : lane(source)
+        {
+            if (!lane) return;
+            const auto& points = lane->points;
+            next = (size_t) (std::upper_bound(points.begin(),points.end(),tick,
+                [](double t, const AudioEngineAutomationPoint& point) { return t < point.tick; }) - points.begin());
+        }
+
+        float value(double tick)
+        {
+            const auto& points = lane->points;
+            while (next < points.size() && tick >= points[next].tick) ++next;
+            if (!next) return lane->defaultValue;
+            const auto& a = points[next-1];
+            if (next == points.size() || points[next].value == a.value) return a.value;
+            const auto& b = points[next];
+            const auto fraction = (tick-a.tick) / juce::jmax(1.,double(b.tick)-a.tick);
+            return float(a.value + fraction * (b.value-a.value));
+        }
+    };
+
     static bool audioEngineTrackHasParameterAutomation(const AudioEngineTrack& track)
     {
         return std::any_of(track.automationLanes.begin(), track.automationLanes.end(), [](const AudioEngineAutomationLane& lane)
@@ -6893,8 +6935,16 @@ private:
         const auto staticGain = std::pow(10.0f, track.baseOutputGainDb / 20.0f);
         const auto staticAngle = (track.basePan + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
         const float staticLeft = std::cos(staticAngle), staticRight = std::sin(staticAngle);
+        const auto firstTick = engineState.cachedTicks ? engineState.mixTicks[0]
+                                                       : engineState.frameToTickDouble(chunkStartFrame, sampleRate);
+        MixCursor volumes(volumeLane,firstTick), pans(panLane,firstTick), outputGains(outputGainLane,firstTick);
+        auto lastDb = track.baseOutputGainDb;
+        auto linearGain = staticGain;
+        auto panValue = track.basePan;
+        auto leftPan = staticLeft, rightPan = staticRight;
         auto* left = stereoBuffer.getWritePointer(0);
         auto* right = stereoBuffer.getWritePointer(1);
+        float lastGain = 0.f;
         for (int sample = 0; sample < stereoBuffer.getNumSamples(); ++sample)
         {
             const auto tick = sample < engineState.cachedTicks
@@ -6902,21 +6952,34 @@ private:
                 : engineState.frameToTickDouble(chunkStartFrame + sample, sampleRate);
             if (sample == engineState.cachedTicks && sample < (int) engineState.mixTicks.size())
                 engineState.mixTicks[(size_t) engineState.cachedTicks++] = tick;
-            const auto volume = volumeLane != nullptr
-                ? evaluateAudioEngineAutomationLane(*volumeLane, tick)
-                : track.baseVolume;
-            const auto pan = panLane != nullptr
-                ? evaluateAudioEngineAutomationLane(*panLane, tick)
-                : track.basePan;
-            const auto outputGainDb = outputGainLane != nullptr
-                ? evaluateAudioEngineAutomationLane(*outputGainLane, tick)
-                : track.baseOutputGainDb;
-            const auto gain = juce::jmax(0.0f, volume * (outputGainLane ? std::pow(10.0f, outputGainDb / 20.0f) : staticGain));
-            const auto clampedPan = juce::jlimit(-1.0f, 1.0f, pan);
-            const auto angle = (clampedPan + 1.0f) * juce::MathConstants<float>::pi * 0.25f;
-            left[sample] *= gain * (panLane ? std::cos(angle) : staticLeft);
-            right[sample] *= gain * (panLane ? std::sin(angle) : staticRight);
+            const auto volume = volumeLane ? volumes.value(tick) : track.baseVolume;
+            if (outputGainLane)
+            {
+                const float db = outputGains.value(tick);
+                if (db != lastDb)
+                {
+                    lastDb = db;
+                    linearGain = std::pow(10.f,db/20.f);
+                }
+            }
+            if (panLane)
+            {
+                const auto pan = juce::jlimit(-1.f,1.f,pans.value(tick));
+                if (pan != panValue)
+                {
+                    panValue = pan;
+                    const auto angle = (pan+1.f)*juce::MathConstants<float>::pi*.25f;
+                    leftPan = std::cos(angle);
+                    rightPan = std::sin(angle);
+                }
+            }
+            const auto gain = juce::jmax(0.f, volume * linearGain);
+            left[sample] *= gain * leftPan;
+            right[sample] *= gain * rightPan;
+            lastGain = gain;
         }
+        track.previousLeft = lastGain * leftPan;
+        track.previousRight = lastGain * rightPan;
     }
 
     void processAudioEngineEffectChain(std::vector<AudioEngineTrack::EffectSlot>& fxChain,
@@ -9501,6 +9564,7 @@ private:
     juce::AudioFormatManager audioFormatManager;
     juce::AudioDeviceManager deviceManager;
     juce::MidiKeyboardState keyboardState;
+    juce::CriticalSection songResetGate;
     juce::CriticalSection pluginLock;
     juce::SpinLock pendingAudioEngineTrackParameterLock;
     juce::CriticalSection pendingMidiLock;

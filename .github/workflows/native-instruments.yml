@@ -13,7 +13,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-24.04, macos-15]
-        group: [1, 2, 3]
+        group: [1, 2, 3, 4, 5]
     runs-on: ${{ matrix.os }}
     env:
       MACOSX_DEPLOYMENT_TARGET: "12.0"
@@ -22,9 +22,14 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
-      - name: Identify the exact instrument source
+      - name: Identify the exact plug-in source
         id: source
-        run: echo "rev=$(git -C plugins/AdvancedVSTi rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "${{ matrix.group }}" -ge 4 ]; then
+            echo "rev=effects-${{ hashFiles('native/fx/**', 'native/vst3host/Source/EffectsView.h', 'plugins/AdvancedVSTi/Source/Hardware.png', 'plugins/AdvancedVSTi/Source/ConsoleHardware.h', 'plugins/AdvancedVSTi/Source/StudioIcons.h') }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "rev=$(git -C plugins/AdvancedVSTi rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/cache@v5
         id: cache
         with:
@@ -33,7 +38,7 @@ jobs:
       - name: Install Linux build dependencies
         if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != 'true'
         run: bash scripts/linux_build_dependencies.sh
-      - name: Compile six native instruments
+      - name: Compile the native plug-in group
         if: steps.cache.outputs.cache-hit != 'true'
         run: python3 scripts/build_instrument_group.py ${{ matrix.group }}
       - uses: actions/upload-artifact@v6

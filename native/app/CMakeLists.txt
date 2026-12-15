@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(AIMusicStudioNative VERSION 0.4.1)
+project(AIMusicStudioNative VERSION 0.4.2)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -88,6 +88,18 @@ juce_add_gui_app(AIMusicStudioNative
     ICON_SMALL "${CMAKE_CURRENT_SOURCE_DIR}/Assets/mutagen-logo-80.png"
 )
 
+# JUCE 8.0.15 registers only the icon as a dependency of the Windows
+# resource. Reuse of a Visual Studio build tree after a version bump would
+# otherwise leave Explorer and the installer reporting the previous version.
+if(WIN32 AND TARGET AIMusicStudioNative_rc_lib)
+    get_target_property(mutagen_code_dir AIMusicStudioNative JUCE_GENERATED_SOURCES_DIRECTORY)
+    get_target_property(mutagen_info_file AIMusicStudioNative JUCE_INFO_FILE)
+    add_custom_command(
+        OUTPUT "${mutagen_code_dir}/AIMusicStudioNative_resources.rc"
+        APPEND DEPENDS "${mutagen_info_file}"
+    )
+endif()
+
 target_sources(AIMusicStudioNative
     PRIVATE
         Source/Main.cpp
@@ -123,6 +135,7 @@ target_sources(AIMusicStudioNative
 
 target_compile_definitions(AIMusicStudioNative
     PRIVATE
+        MUTAGEN_APP_VERSION="${PROJECT_VERSION}"
         JUCE_USE_CURL=0
         JUCE_WEB_BROWSER=0
         ${AIMS_HOST_COMPILE_DEFINITIONS}
