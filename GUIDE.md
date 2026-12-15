@@ -20,6 +20,8 @@ Open **AI VEC1 Drum Pads**. The first menu includes **Linn Mix**, a layered drum
 
 For independent mixer processing, choose **LinnDrum / Studio** and step through to the **Direct** sounds. Use the wire mic and dry shell on different tracks. Add **AI Gated Room** after EQ. Set Threshold so that the loud hits open the gate, set Hold for the room length and listen to Release against the next beat. Some local installations have extra user kits. The downloadable projects use included sounds.
 
+**Live Room** adds 112 recorded strikes to VEC. Choose Auto for alternating takes that follow your playing dynamics. Use a pad’s arrows to lock one take. In **AI Sampler**, use the Session menu for four electric bass sounds, Muted Wire, Analog Horn, Bow Ensemble, Prism Lead and Low Rev. Choose Original to return to the six Source programs. See the [playing guide and recording credits](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.4/tools/Session.md) for more detail.
+
 **AI Clean Guitar** models a plucked string, two pickups and an amplifier. Click and drag on the fretboard, then try *Single coil funk*. Pedal sets the centre of the wah. Touch opens it according to pick velocity. Use the modulation wheel for vibrato. Double-click a knob to restore the current patch value.
 
 On the synths, try the Pitch page for glide, vibrato and pitch bend. Choose a log envelope on the Envelopes page and watch the attack and release graph as you edit. Earlier sessions retain their original settings.
