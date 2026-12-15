@@ -1,53 +1,39 @@
 name: Native desktop installers
 
 on:
-  workflow_call:
   workflow_dispatch:
-    inputs:
-      platform:
-        description: "Build and verify one platform or both"
-        type: choice
-        options: [both, linux, macos]
-        default: both
-      host_only:
-        description: "Build and cache the host while instruments are compiling"
-        type: boolean
-        default: false
 
 permissions:
   contents: read
+  actions: read
 
 env:
   MACOSX_DEPLOYMENT_TARGET: "12.0"
 
 jobs:
-  plugins:
-    if: ${{ !inputs.host_only }}
-    uses: ./.github/workflows/native-instruments.yml
-    with:
-      platform: ${{ inputs.platform || 'both' }}
-
-  host:
+  installer:
     strategy:
-      fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.platform == 'linux' && '["ubuntu-24.04"]' || inputs.platform == 'macos' && '["macos-15"]' || '["ubuntu-24.04", "macos-15"]') }}
+        os: [macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
         with:
           submodules: recursive
           persist-credentials: false
-      - uses: actions/cache@v5
-        id: app
+          ref: f89c2fd3ead7ed59c5635c532d9c4c539f12544f
+          fetch-depth: 32
+      - uses: actions/setup-python@v6
         with:
-          key: studio-v1-${{ matrix.os }}-${{ runner.arch }}-juce-8.0.15-${{ hashFiles('native/PerformanceMap.h', 'native/app/**', 'native/vst3host/**', 'plugins/AdvancedVSTi/Source/Hardware.png', 'plugins/AdvancedVSTi/Source/ConsoleHardware.h') }}
-          path: host.tar.gz
-      - name: Install Linux build dependencies
-        if: runner.os == 'Linux' && steps.app.outputs.cache-hit != 'true'
-        run: bash scripts/linux_build_dependencies.sh
+          python-version: "3.12"
+      - name: Check pinned VST sources against the release tree
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = arm64
+          test "$(git rev-parse HEAD)" = f89c2fd3ead7ed59c5635c532d9c4c539f12544f
+          git diff --exit-code --quiet 1539fa3f3aebf7d3cadbbd3ba1243ef2f5860f97 HEAD -- native/fx native/vst3host/Source/EffectsView.h plugins/AdvancedVSTi scripts/build_bundled_vsti.py scripts/build_instrument_group.py
+          git diff --exit-code --quiet df6307c3c718444d960d369db44013216b19d2a8 HEAD -- native/fx native/vst3host/Source/EffectsView.h plugins/AdvancedVSTi scripts/build_bundled_vsti.py scripts/build_instrument_group.py
       - name: Build Mutagen
-        if: steps.app.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           git clone --branch 8.0.15 --depth 1 https://github.com/juce-framework/JUCE.git .cache/JUCE
@@ -55,40 +41,42 @@ jobs:
           cmake --build build/studio --target AIMusicStudioNative --config Release --parallel 3
           cp .cache/JUCE/LICENSE.md build/studio/AIMusicStudioNative_artefacts/Release/JUCE-LICENSE.md
           tar -czf host.tar.gz -C build/studio/AIMusicStudioNative_artefacts/Release .
-      - uses: actions/upload-artifact@v6
-        with:
-          name: host-${{ matrix.os }}
-          path: host.tar.gz
-          retention-days: 7
-          if-no-files-found: error
-
-  installer:
-    needs: [host, plugins]
-    strategy:
-      fail-fast: false
-      matrix:
-        os: ${{ fromJSON(inputs.platform == 'linux' && '["ubuntu-24.04"]' || inputs.platform == 'macos' && '["macos-15"]' || '["ubuntu-24.04", "macos-15"]') }}
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-      - name: Install Linux packaging and test tools
-        if: runner.os == 'Linux'
-        run: bash scripts/linux_build_dependencies.sh
+          mkdir -p inputs
+          cp host.tar.gz inputs/host.tar.gz
       - uses: actions/download-artifact@v8
         with:
-          name: host-${{ matrix.os }}
+          name: 'vst3-macos-15-1'
           path: inputs
+          run-id: 49534952782
+          github-token: ${{ github.token }}
       - uses: actions/download-artifact@v8
         with:
-          pattern: vst3-${{ matrix.os }}-*
-          merge-multiple: true
+          name: 'vst3-macos-15-2'
           path: inputs
+          run-id: 49534952782
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: 'vst3-macos-15-3'
+          path: inputs
+          run-id: 49534952782
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: 'vst3-macos-15-4'
+          path: inputs
+          run-id: 49529362131
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: 'vst3-macos-15-5'
+          path: inputs
+          run-id: 49529362131
+          github-token: ${{ github.token }}
+      - name: Check that all expected groups are present
+        run: |
+          test -f inputs/host.tar.gz
+          for n in 1 2 3 4 5; do test -s "inputs/vst3-$n.tar.gz"; done
       - name: Create installer and portable bundle
         run: |
           tar -xzf inputs/host.tar.gz -C inputs
