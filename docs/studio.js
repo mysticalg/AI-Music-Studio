@@ -349,7 +349,8 @@
       if (row.hidden) continue;
       const slug = row.dataset.song;
       const project = $('.project-file', row);
-      project.href = 'projects/' + (kit ? 'studio-kit/' : '') + slug + '.aims';
+      // Covers have a single, versioned project link in the markup.
+      if (!track.cover) project.href = 'projects/' + (kit ? 'studio-kit/' : '') + slug + '.aims';
       project.download = track.title + (kit ? ' (Studio Kit)' : '') + '.aims';
       project.title = 'Download ' + track.title + ' as a Mutagen project with bundled sounds (.aims)';
       project.setAttribute('aria-label', project.title);

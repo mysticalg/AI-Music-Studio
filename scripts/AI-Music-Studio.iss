@@ -19,6 +19,7 @@
 #endif
 
 [Setup]
+ChangesAssociations=RegisterInstall
 AppId={{7C8459F9-5C5F-40D4-8D67-7B14A409CB31}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
@@ -66,3 +67,4 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoLogo -NoProfile -ExecutionPolicy Bypass -File ""{app}\support\install_ace_step_backend.ps1"""; StatusMsg: "Installing ACE-Step local audio generation backend..."; Flags: runascurrentuser waituntilterminated skipifsilent; Tasks: installacestep
 Filename: "{app}\{#MyAppExeName}"; Description: "Run {#MyAppName} now"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent
+#include "Mutagen-Association.iss"

@@ -34,6 +34,7 @@ UsePreviousAppDir=no
 UsePreviousGroup=no
 CloseApplications=no
 RestartApplications=no
+ChangesAssociations=RegisterInstall
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 [Files]
@@ -42,8 +43,4 @@ Source: "{#SourceRoot}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 Name: "{group}\Mutagen Music Studio"; Filename: "{app}\Mutagen.exe"; WorkingDir: "{app}"; Check: RegisterInstall
 Name: "{group}\Demo Songs"; Filename: "{app}\Demos"; Check: RegisterInstall
 Name: "{autodesktop}\Mutagen Music Studio"; Filename: "{app}\Mutagen.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: RegisterInstall
-[Code]
-function RegisterInstall: Boolean;
-begin
-  Result := ExpandConstant('{param:CHECK|0}') <> '1';
-end;
+#include "Mutagen-Association.iss"
