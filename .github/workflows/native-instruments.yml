@@ -1,0 +1,44 @@
+name: Native VST3 instruments
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  instruments:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+        group: [1, 2, 3]
+    runs-on: ${{ matrix.os }}
+    env:
+      MACOSX_DEPLOYMENT_TARGET: "12.0"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - name: Identify the exact instrument source
+        id: source
+        run: echo "rev=$(git -C plugins/AdvancedVSTi rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v5
+        id: cache
+        with:
+          key: vst3-v1-${{ matrix.os }}-${{ runner.arch }}-juce-8.0.15-${{ steps.source.outputs.rev }}-${{ matrix.group }}
+          path: vst3-${{ matrix.group }}.tar.gz
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux' && steps.cache.outputs.cache-hit != 'true'
+        run: bash scripts/linux_build_dependencies.sh
+      - name: Compile six native instruments
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: python3 scripts/build_instrument_group.py ${{ matrix.group }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: vst3-${{ matrix.os }}-${{ matrix.group }}
+          path: vst3-${{ matrix.group }}.tar.gz
+          if-no-files-found: error
+          retention-days: 7
