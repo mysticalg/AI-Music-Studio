@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end install test for disposable GitHub-hosted macOS and Ubuntu runners.
 set -euo pipefail
+launch="$PWD/scripts/check_native_launch.py"
 cd release-assets
 out="$PWD/../verification"
 mkdir -p "$out"
@@ -21,6 +22,7 @@ case "$(uname -s)" in
     lipo -archs "$app/Contents/MacOS/Mutagen" | grep arm64
     cd "$extracted"
     "$app/Contents/MacOS/Mutagen" --verify-content | tee "$out/render.txt"
+    python3 "$launch" "$app/Contents/MacOS/Mutagen" "$app/Contents/Resources/Demos/Night Bus.aims" "$out"
     ;;
   Linux)
     sha256sum -c ./*.sha256
@@ -33,6 +35,7 @@ case "$(uname -s)" in
     test -x /opt/mutagen/Mutagen
     cd "$extracted"
     xvfb-run -a /opt/mutagen/Mutagen --verify-content | tee "$out/render.txt"
+    xvfb-run -a -s "-screen 0 1600x1000x24" python3 "$launch" /opt/mutagen/Mutagen "/opt/mutagen/Demos/Night Bus.aims" "$out"
     ;;
   *) exit 1 ;;
 esac

@@ -87,6 +87,7 @@ jobs:
           tar -xzf inputs/host.tar.gz -C inputs
           python3 scripts/build_native_installers.py --inputs inputs --output release-assets
       - name: Install and render all demos using the installed studio
+        timeout-minutes: 20
         run: bash scripts/check_native_installer.sh
       - uses: actions/upload-artifact@v6
         with:
