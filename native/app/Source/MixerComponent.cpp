@@ -330,19 +330,21 @@ void MixerComponent::MeterScaleComponent::paint(juce::Graphics& g)
         return;
 
     g.setColour(juce::Colour::fromRGB(205, 212, 222).withAlpha(0.72f));
-    g.setFont(ui::tinyFont());
+    const auto height = juce::jlimit(9.f, 13.f, ui::scaleValue(ui::kTinyTextSize));
+    const auto lineHeight = juce::roundToInt(height) + 1;
+    g.setFont(juce::FontOptions(height));
+    int lastBottom = 0;
 
     for (const auto db : kDbMarks)
     {
         const auto amplitude = 1.f+db/60.f;
-        const auto y = bounds.getBottom() - (bounds.getHeight() * amplitude);
-        g.drawLine(bounds.getRight() - 5.0f, y, bounds.getRight(), y, 1.0f);
-
-        auto labelBounds = bounds.toNearestInt().withY(juce::jmax(0, juce::roundToInt(y) - 5)).withHeight(10);
-        g.drawText(juce::String(db, 0),
-                   labelBounds,
-                   juce::Justification::centredRight,
-                   false);
+        const auto y = bounds.getBottom() - 3.f - (bounds.getHeight() - 6.f) * amplitude;
+        g.drawLine(bounds.getRight() - 3.0f, y, bounds.getRight(), y, 1.0f);
+        const int top = juce::jmax(0, juce::roundToInt(y) - lineHeight / 2);
+        if (top < lastBottom || top + lineHeight > getHeight()) continue;
+        g.drawFittedText(juce::String(db, 0), 0, top, getWidth() - 5, lineHeight,
+                         juce::Justification::centredRight, 1, .75f);
+        lastBottom = top + lineHeight;
     }
 }
 
@@ -793,8 +795,8 @@ void MixerComponent::ChannelStrip::resized()
 
     bottomArea.removeFromBottom(2);
     auto meterArea = bottomArea.removeFromBottom(juce::jmax(60, bottomArea.getHeight() - 24));
-    auto levelLane = meterArea.withSizeKeepingCentre(76, meterArea.getHeight());
-    meterScale.setBounds(levelLane.removeFromLeft(18));
+    auto levelLane = meterArea.withSizeKeepingCentre(86, meterArea.getHeight());
+    meterScale.setBounds(levelLane.removeFromLeft(28));
     meter.setBounds(levelLane.removeFromLeft(15));
     levelLane.removeFromLeft(4);
     volumeSlider.setBounds(levelLane);
@@ -1181,7 +1183,10 @@ MixerComponent::MasterStrip::MasterStrip(ProjectGetter projectGetterIn,
 
     fxSummaryLabel.setJustificationType(juce::Justification::centred);
     fxSummaryLabel.setColour(juce::Label::textColourId, juce::Colour::fromRGB(227, 234, 240));
-    fxSummaryLabel.setFont(ui::font());
+    fxSummaryLabel.setFont(juce::FontOptions(juce::jlimit(11.f, 15.f, ui::scaleValue(ui::kBodyTextSize))));
+    fxSummaryLabel.setBorderSize(juce::BorderSize<int>(1, 2, 1, 2));
+    fxSummaryLabel.addMouseListener(this, false);
+    fxSummaryLabel.setMouseCursor(juce::MouseCursor::PointingHandCursor);
     addAndMakeVisible(fxSummaryLabel);
 
     fxButton.setButtonText("FX");
@@ -1300,7 +1305,8 @@ void MixerComponent::MasterStrip::applyProject(const ProjectState& project)
                                             : "Width  " + juce::String(juce::roundToInt(100 * project.stereoWidth)) + "%");
     if (project.outputCeilingDb < 0)
         rows.add("Peak  " + juce::String(project.outputCeilingDb, 1) + " dB");
-    fxSummaryLabel.setText(rows.joinIntoString("\n"), juce::dontSendNotification);
+    masterSettings = rows;
+    fxSummaryLabel.setTooltip(rows.joinIntoString("\n") + "\nClick to edit master settings");
     fxButton.setTooltip("Master inserts, sidechain, compression, DC removal, stereo width and sample peak ceiling");
     syncFxRows();
 
@@ -1542,16 +1548,22 @@ void MixerComponent::MasterStrip::paint(juce::Graphics& g)
     g.fillRoundedRectangle(topGlow.removeFromTop(30.0f), 5.0f);
 
     const int used = juce::jmax(0,(int)fxRows.size()-fxScrollOffset);
-    for (int i=0;i<fxVisibleRowCount;++i)
+    if (summarySlots > 0)
+    {
+        g.setColour(juce::Colour(0x6611171d));
+        g.fillRoundedRectangle(fxSummaryLabel.getBounds().toFloat(), 4.f);
+    }
+    const auto firstEmpty = used + summarySlots;
+    for (int i=summarySlots;i<fxVisibleRowCount;++i)
     {
         const auto zone=juce::Rectangle<int>(fxListBounds.getX(),fxListBounds.getY()+42*i,fxListBounds.getWidth(),39);
-        g.setColour(juce::Colour(i<used ? 0x38101924 : 0x6611171d));
+        g.setColour(juce::Colour(i<firstEmpty ? 0x38101924 : 0x6611171d));
         g.fillRoundedRectangle(zone.toFloat(),4.f);
-        if (i>=used)
+        if (i>=firstEmpty)
         {
-            g.setColour(juce::Colour(i==used ? 0xffc5cdd3 : 0xff7e8b98));
+            g.setColour(juce::Colour(i==firstEmpty ? 0xffc5cdd3 : 0xff7e8b98));
             g.setFont(ui::font());
-            g.drawText(i==used ? "+ Add FX" : "+",zone,juce::Justification::centred);
+            g.drawText(i==firstEmpty ? "+ Add FX" : "+",zone,juce::Justification::centred);
         }
     }
     if (fxDragActive && fxDropInsertIndex >= 0)
@@ -1581,7 +1593,20 @@ void MixerComponent::MasterStrip::resized()
     auto bottomArea = area.removeFromBottom(juce::jmin(preferredBottomHeight, maxBottomHeight));
 
     fxListBounds = area;
-    fxSummaryLabel.setBounds(fxListBounds);
+    // Keep the master readout and the clickable empty insert slots disjoint.
+    summarySlots = 0;
+    if (fxSummaryLabel.isVisible())
+    {
+        const auto available = (fxListBounds.getHeight() + 3) / 42;
+        const bool bypassed = currentProject.masterFxBypassed;
+        auto lines = bypassed ? juce::StringArray { "Master FX", "Bypassed" } : masterSettings;
+        const int required = (lines.size() * 15 + 6 + 41) / 42;
+        if (required > available && !bypassed)
+            lines = { "Master FX", juce::String(masterSettings.size()) + " active" };
+        summarySlots = juce::jmin(available, (lines.size() * 15 + 6 + 41) / 42);
+        fxSummaryLabel.setBounds(fxListBounds.withHeight(juce::jmax(0, summarySlots * 42 - 3)));
+        fxSummaryLabel.setText(lines.joinIntoString("\n"), juce::dontSendNotification);
+    }
 
     bottomArea.removeFromBottom(2);
     volumeLabel.setBounds(bottomArea.removeFromBottom(14));
@@ -1589,8 +1614,8 @@ void MixerComponent::MasterStrip::resized()
     meterLabel.setBounds(bottomArea.removeFromBottom(12));
     bottomArea.removeFromBottom(2);
     auto meterArea = bottomArea.removeFromBottom(juce::jmax(60, bottomArea.getHeight() - 24));
-    auto levelLane = meterArea.withSizeKeepingCentre(79, meterArea.getHeight());
-    meterScale.setBounds(levelLane.removeFromLeft(18));
+    auto levelLane = meterArea.withSizeKeepingCentre(89, meterArea.getHeight());
+    meterScale.setBounds(levelLane.removeFromLeft(28));
     leftMeter.setBounds(levelLane.removeFromLeft(7));
     levelLane.removeFromLeft(2);
     rightMeter.setBounds(levelLane.removeFromLeft(7));
@@ -1932,6 +1957,11 @@ void MixerComponent::MasterStrip::moveEffectToInsertIndex(int sourceIndex, int i
 void MixerComponent::MasterStrip::mouseDown(const juce::MouseEvent& event)
 {
     const auto point=event.getEventRelativeTo(this).getPosition();
+    if (event.mods.isLeftButtonDown() && summarySlots > 0 && fxSummaryLabel.getBounds().contains(point))
+    {
+        showFxMenu();
+        return;
+    }
     const int row=(point.y-fxListBounds.getY())/42;
     if (event.mods.isLeftButtonDown() && fxListBounds.contains(point) && row<fxVisibleRowCount &&
         row+fxScrollOffset>=(int)fxRows.size())

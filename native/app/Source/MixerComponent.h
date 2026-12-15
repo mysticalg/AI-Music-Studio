@@ -202,6 +202,8 @@ private:
         MasterMeterGetter masterMeterGetter;
         MasterEffectEditorOpener masterEffectEditorOpener;
         ProjectState currentProject;
+        juce::StringArray masterSettings;
+        int summarySlots = 0;
         bool syncing = false;
         bool volumeDragging = false;
 
