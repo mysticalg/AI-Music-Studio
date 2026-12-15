@@ -1,0 +1,101 @@
+name: Native desktop installers
+
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      host_only:
+        description: "Build and cache the host while instruments are compiling"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  MACOSX_DEPLOYMENT_TARGET: "12.0"
+
+jobs:
+  plugins:
+    if: ${{ !inputs.host_only }}
+    uses: ./.github/workflows/native-instruments.yml
+
+  host:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/cache@v5
+        id: app
+        with:
+          key: studio-v1-${{ matrix.os }}-${{ runner.arch }}-juce-8.0.15-${{ hashFiles('native/app/**', 'native/vst3host/**', 'plugins/AdvancedVSTi/Source/Hardware.png', 'plugins/AdvancedVSTi/Source/ConsoleHardware.h') }}
+          path: host.tar.gz
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux' && steps.app.outputs.cache-hit != 'true'
+        run: bash scripts/linux_build_dependencies.sh
+      - name: Build Mutagen
+        if: steps.app.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          git clone --branch 8.0.15 --depth 1 https://github.com/juce-framework/JUCE.git .cache/JUCE
+          cmake -S native/app -B build/studio -DCMAKE_BUILD_TYPE=Release -DJUCE_DIR="$PWD/.cache/JUCE"
+          cmake --build build/studio --target AIMusicStudioNative --config Release --parallel 3
+          cp .cache/JUCE/LICENSE.md build/studio/AIMusicStudioNative_artefacts/Release/JUCE-LICENSE.md
+          tar -czf host.tar.gz -C build/studio/AIMusicStudioNative_artefacts/Release .
+      - uses: actions/upload-artifact@v6
+        with:
+          name: host-${{ matrix.os }}
+          path: host.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  installer:
+    needs: [host, plugins]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install Linux packaging and test tools
+        if: runner.os == 'Linux'
+        run: bash scripts/linux_build_dependencies.sh
+      - uses: actions/download-artifact@v8
+        with:
+          name: host-${{ matrix.os }}
+          path: inputs
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: vst3-${{ matrix.os }}-*
+          merge-multiple: true
+          path: inputs
+      - name: Create installer and portable bundle
+        run: |
+          tar -xzf inputs/host.tar.gz -C inputs
+          python3 scripts/build_native_installers.py --inputs inputs --output release-assets
+      - name: Install and render all demos using the installed studio
+        run: bash scripts/check_native_installer.sh
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Mutagen-${{ matrix.os }}
+          path: release-assets/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: Verification-${{ matrix.os }}
+          path: verification/
+          if-no-files-found: ignore

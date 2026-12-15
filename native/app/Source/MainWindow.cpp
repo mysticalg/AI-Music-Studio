@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "BundledContent.h"
 #include "StudioHardware.h"
 #include "AudioExport.h"
 #include "UiStyle.h"
@@ -9192,6 +9193,10 @@ void discoverBundledVstEntriesRecursive(const juce::File& directory, std::vector
 
 juce::File findBundledVstDirectory()
 {
+    const auto packaged = aims::bundledInstrumentsDirectory();
+    if (packaged.isDirectory())
+        return packaged;
+
     juce::Array<juce::File> baseDirectories;
     baseDirectories.add(juce::File::getSpecialLocation(juce::File::currentApplicationFile).getParentDirectory());
     baseDirectories.add(juce::File::getCurrentWorkingDirectory());
@@ -20822,9 +20827,9 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
             menu.addItem(menuFileNew, "New Project");
             menu.addItem(menuFileOpen, "Open Project...");
             {
-                const auto app = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+                const auto app = juce::File::getSpecialLocation(juce::File::currentApplicationFile);
                 juce::PopupMenu demos;
-                for (auto demo : app.getSiblingFile("Demos").findChildFiles(juce::File::findFiles, false, "*.aims"))
+                for (auto demo : bundledDemosDirectory().findChildFiles(juce::File::findFiles, false, "*.aims"))
                     demos.addItem(demo.getFileNameWithoutExtension(), [app, demo]
                     {
                         app.startAsProcess("--project " + demo.getFullPathName().quoted());

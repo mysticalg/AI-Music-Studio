@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# End-to-end install test for disposable GitHub-hosted macOS and Ubuntu runners.
+set -euo pipefail
+cd release-assets
+out="$PWD/../verification"
+mkdir -p "$out"
+extracted=$(mktemp -d)
+unset MUTAGEN_VEC1_DIR
+
+case "$(uname -s)" in
+  Darwin)
+    shasum -a 256 -c ./*.sha256
+    pkgutil --payload-files ./*.pkg > "$out/contents.txt"
+    sudo installer -pkg ./*.pkg -target /
+    pkgutil --pkg-info com.mutagen.native.pkg | tee "$out/receipt.txt"
+    ditto -x -k ./*.zip "$extracted"
+    app=/Applications/Mutagen.app
+    codesign --verify --deep --strict "$app"
+    codesign --verify --deep --strict "$extracted/Mutagen.app"
+    diff -qr "$extracted/Mutagen.app" "$app"
+    lipo -archs "$app/Contents/MacOS/Mutagen" | grep arm64
+    cd "$extracted"
+    "$app/Contents/MacOS/Mutagen" --verify-content | tee "$out/render.txt"
+    ;;
+  Linux)
+    sha256sum -c ./*.sha256
+    dpkg-deb --contents ./*.deb > "$out/contents.txt"
+    sudo apt-get install -y --no-install-recommends ./*.deb
+    dpkg-query -s mutagen-music-studio | tee "$out/receipt.txt"
+    tar -xzf ./*.tar.gz -C "$extracted"
+    diff -qr "$extracted/Mutagen" /opt/mutagen
+    desktop-file-validate /usr/share/applications/com.mutagen.native.desktop
+    test -x /opt/mutagen/Mutagen
+    cd "$extracted"
+    xvfb-run -a /opt/mutagen/Mutagen --verify-content | tee "$out/render.txt"
+    ;;
+  *) exit 1 ;;
+esac
+grep -Fx "Instruments=18 demos=4" "$out/render.txt"
+grep -Fx "Factory programs=111" "$out/render.txt"
+grep -F "AI VEC1 Drum Pads programs=1 sounding=23/23" "$out/render.txt"
+test "$(grep -c '.aims bpm=' "$out/render.txt")" -eq 4

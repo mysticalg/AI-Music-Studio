@@ -95,6 +95,8 @@ target_sources(AIMusicStudioNative
         Source/MainWindow.h
         Source/AudioExport.cpp
         Source/AudioExport.h
+        Source/BundledContent.h
+        Source/BundledContent.cpp
         Source/AIClient.cpp
         Source/AIClient.h
         Source/AceStepClient.cpp

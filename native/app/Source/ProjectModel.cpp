@@ -1,4 +1,5 @@
 #include "ProjectModel.h"
+#include "BundledContent.h"
 
 #include <algorithm>
 #include <array>
@@ -1639,8 +1640,7 @@ juce::String resolveRackPluginPath(const ProjectState& project, const TrackState
             && juce::StringArray{"Mutagen-0.3.4-local.1", "Mutagen-0.3.4-local.2", "Mutagen-0.3.4-local.3", "Mutagen-0.3.4-local.4", "Mutagen-0.3.4-local.5", "Mutagen-0.3.4-local.6"}.contains(install.getFileName());
         if (plugin.getParentDirectory() == legacy || localSibling)
         {
-            auto current = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
-                               .getSiblingFile("vsti").getChildFile(plugin.getFileName());
+            auto current = bundledInstrumentsDirectory().getChildFile(plugin.getFileName());
             if (current.exists()) return current.getFullPathName();
         }
         return plugin.getFullPathName();
@@ -2330,8 +2330,7 @@ juce::Result loadProjectFile(const juce::File& file, ProjectFileData& outProject
                 const auto bundle = instrument.path.substring(9);
                 if (!bundle.endsWithIgnoreCase(".vst3") || bundle.containsAnyOf("/\\:"))
                     return juce::Result::fail("Invalid bundled instrument reference");
-                auto source = juce::File::getSpecialLocation(juce::File::currentExecutableFile)
-                                  .getSiblingFile("vsti").getChildFile(bundle);
+                auto source = bundledInstrumentsDirectory().getChildFile(bundle);
                 if (!source.exists())
                     source = file.getParentDirectory().getSiblingFile("vsti").getChildFile(bundle);
                 instrument.path = source.getFullPathName();

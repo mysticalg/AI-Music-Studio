@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "BundledContent.h"
 #include "StudioHardware.h"
 #include "UiStyle.h"
 
@@ -226,6 +227,14 @@ public:
 
     void initialise(const juce::String&) override
     {
+        const auto args = getCommandLineParameterArray();
+        if (args.size() == 1 && args[0] == "--verify-content")
+        {
+            setApplicationReturnValue(aims::verifyBundledContent());
+            quit();
+            return;
+        }
+
         lookAndFeel.setDefaultSansSerifTypefaceName(chooseMutagenUiFont());
         juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
 

@@ -1,7 +1,10 @@
-MUTAGEN MUSIC STUDIO    /    Windows x64    /    Version 0.4.0
+MUTAGEN MUSIC STUDIO    /    Version 0.4.0
 
-Open Mutagen.exe, then choose File > Demo Songs. Use Save As to keep your own copy.
-Keep the Demos and vsti directories beside Mutagen.exe. No global plug-in installation is needed for the four demos.
+Choose File > Demo Songs. Use Save As to keep your own copy.
+Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
+Apple silicon  Launch Mutagen.app from Applications. Songs and instruments are inside the app.
+Linux x64      Use the Mutagen entry in your applications menu or run the extracted Mutagen executable. Keep Demos and vsti beside it.
+The four demos use the included instruments. No global plug-in installation is needed.
 
 F2    Bring Transport forward
 F3    Bring Mixer forward
@@ -18,4 +21,4 @@ Afterimage    108 BPM    Progressive synthwave
 The 18 bundled instruments include an original synthesised 23-pad kit in the VEC1-compatible player. The private VEC1 library, sound banks, external insert plug-ins and studio preferences are excluded. Instruments with optional acoustic samples can use their built-in synthesis.
 The Afterimage demo uses the bundled drum machine.
 
-This build is unsigned. No drivers, system sound settings or global VST directories are modified by the installer.
+The Windows and Linux packages are unsigned. The macOS app uses an ad hoc signature and the installer is unsigned and unnotarized. The installers do not change audio drivers, system sound settings or global VST directories.
