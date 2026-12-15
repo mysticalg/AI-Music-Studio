@@ -360,6 +360,8 @@ juce::var serialiseAutomationLane(const AutomationLane& lane)
         points.add(serialiseAutomationPoint(point));
     setObjectProperty(value, "target", lane.target);
     setObjectProperty(value, "enabled", lane.enabled);
+    if (lane.mixReference >= -1.0)
+        setObjectProperty(value, "mix_reference", lane.mixReference);
     setObjectProperty(value, "points", juce::var(points));
     return value;
 }
@@ -631,6 +633,7 @@ void readAutomationLanes(const juce::var& lanesVar, std::vector<AutomationLane>&
             AutomationLane lane;
             lane.target = getStringProperty(laneVar, "target");
             lane.enabled = getBoolProperty(laneVar, "enabled", true);
+            lane.mixReference = getDoubleProperty(laneVar, "mix_reference", -2.0);
             if (auto* pointsArray = getObjectProperty(laneVar, "points").getArray())
             {
                 lane.points.reserve(static_cast<size_t>(pointsArray->size()));
@@ -1474,6 +1477,15 @@ void sanitiseAutomationLanes(TrackState& track)
         AutomationLane sanitisedLane;
         sanitisedLane.target = target;
         sanitisedLane.enabled = lane.enabled;
+        if (!dedupedPoints.empty())
+        {
+            const auto reference = lane.mixReference;
+            if (target.equalsIgnoreCase(kAutomationTargetVolume))
+                sanitisedLane.mixReference = reference >= 1.0e-6 && reference <= 2.0 ? reference
+                                               : track.volume >= 1.0e-6 ? track.volume : 1.0;
+            else if (target.equalsIgnoreCase(kAutomationTargetPan))
+                sanitisedLane.mixReference = reference >= -1.0 && reference <= 1.0 ? reference : track.pan;
+        }
         sanitisedLane.points = std::move(dedupedPoints);
         sanitised.push_back(std::move(sanitisedLane));
     }
@@ -1597,6 +1609,11 @@ int findRackInstrumentIndexByReference(const ProjectState& project, const juce::
     const auto trimmedReference = reference.trim();
     if (trimmedReference.isEmpty())
         return -1;
+
+    if (juce::File::isAbsolutePath(trimmedReference))
+        for (size_t i = 0; i < project.vstRack.size(); ++i)
+            if (project.vstRack[i].path.equalsIgnoreCase(trimmedReference))
+                return static_cast<int>(i);
 
     const auto referenceFile = juce::File(trimmedReference);
     const auto referencePath = referenceFile.getFullPathName();

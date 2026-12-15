@@ -469,6 +469,8 @@ juce::Array<juce::var> buildAutomationPayload(const aims::TrackState& track)
 
         auto* laneObject = new juce::DynamicObject();
         laneObject->setProperty("target", lane.target);
+        if (lane.mixReference >= -1.0)
+            laneObject->setProperty("mix_reference", lane.mixReference);
 
         juce::Array<juce::var> points;
         for (const auto& point : lane.points)

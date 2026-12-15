@@ -66,6 +66,9 @@ struct AutomationLane
     juce::String target;
     bool enabled = true;
     std::vector<AutomationPoint> points;
+    // Absolute automation was written at this fader position. -2 marks
+    // older projects and lanes unrelated to the mixer.
+    double mixReference = -2.0;
 };
 
 struct TempoMarker

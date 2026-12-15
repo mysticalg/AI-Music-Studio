@@ -17,6 +17,39 @@ int main(int argc,char** argv)
  const int bs=argc>3?atoi(argv[3]):128;
  const double rate=argc>4?atof(argv[4]):48000;
  HostComponent host(settings,{},{},false,false,0,!live,live?0:rate,live?0:bs,live?"Windows Audio":"","");
+ if(String(argv[2])=="faders"){
+   auto& engine=host.audioEngine;
+   auto& track=engine.tracks.emplace_back();
+   using Target=HostComponent::AudioEngineAutomationTargetType;
+   auto& level=track.automationLanes.emplace_back();
+   level.type=Target::volume;level.defaultValue=.5f;
+   level.points={{32,.75f},{96,.25f},{200,0.f}};
+   auto& pan=track.automationLanes.emplace_back();
+   pan.type=Target::pan;pan.defaultValue=.125f;pan.points={{0,.25f},{96,.25f}};
+   track.baseVolume=.5f;track.basePan=.125f;
+   AudioBuffer<float> signal(2,bs);
+   auto render=[&]{
+     engine.cachedTicks=bs;
+     for(int i=0;i<bs;i++){
+       engine.mixTicks[(size_t)i]=i;
+       signal.setSample(0,i,1);signal.setSample(1,i,1);
+     }
+     HostComponent::applyAudioEngineTrackMixAutomation(engine,track,signal,0,rate);
+   };
+   if(bs<64||bs>4096)return 2;
+   auto amplitude=[&](int i){return std::hypot(signal.getSample(0,i),signal.getSample(1,i));};
+   render();
+   if(std::abs(amplitude(0)-.5f)>1.e-6f||std::abs(amplitude(32)-.75f)>1.e-6f)return 3;
+   track.baseVolume=0.f;render();
+   if(std::abs(amplitude(32)-.375f)>1.e-6f)return 4;
+   render();if(signal.getMagnitude(0,bs)>1.e-7f)return 5;
+   track.baseVolume=.25f;track.basePan=.875f;render();render();
+   if(std::abs(amplitude(32)-.375f)>1.e-6f||signal.getMagnitude(0,0,bs)>1.e-6f)return 6;
+   track.baseVolume=.5f;track.basePan=.125f;render();render();
+   if(std::abs(amplitude(32)-.75f)>1.e-6f||std::abs(signal.getSample(1,32)-.75f*std::sin(.3125f*MathConstants<float>::pi))>1.e-6f)return 7;
+   std::cout<<"Automated volume, pan, reset and silence passed at "<<rate<<" / "<<bs<<std::endl;
+   return 0;
+ }
  if(String(argv[2])=="held"){
    auto& eng=host.audioEngine;eng.bpm=120;eng.ticksPerBeat=480;eng.running=true;
    auto& tr=eng.tracks.emplace_back();tr.kind=HostComponent::AudioEngineTrackKind::instrument;
@@ -29,7 +62,7 @@ int main(int argc,char** argv)
      auto res=host.setAudioEngineTrackNotesDirect(0,notes.begin(),(int)notes.size(),nullptr,0,nullptr);
      MidiBuffer midi;
      if(tr.pendingNoteEdit)host.reconcileHeldNotes(tr,midi,frame,48000);
-     host.appendAudioEngineNoteEvents(tr,midi,frame,128,48000,false,false,0);
+     host.appendAudioEngineNoteEvents(tr,midi,frame,128,48000,false,false,0,480);
      String out;
      for(const auto item:midi){auto m=item.getMessage();out+=String(m.isNoteOn()?"+":"-")+String(m.getNoteNumber())+"@"+String(item.samplePosition)+" ";}
      bool ok=out.trim()==expected && res.wasOk() && tr.pendingNoteEdit && !tr.transportSeekFlushPending && !tr.chasePending;

@@ -131,6 +131,21 @@ juce::String gainDbLabel(double gain)
     return (gainDb > 0.049 ? "+" : "") + juce::String(gainDb, 1) + " dB";
 }
 
+const AutomationLane* activeMixLane(const TrackState& track, const char* target)
+{
+    for (const auto& lane : track.automationLanes)
+        if (lane.enabled && !lane.points.empty() && lane.target.equalsIgnoreCase(target))
+            return &lane;
+    return nullptr;
+}
+
+juce::String channelGainLabel(const TrackState& track)
+{
+    if (activeMixLane(track, kAutomationTargetVolume))
+        return "A   " + gainDbLabel(track.volume);
+    return gainDbLabel(track.volume);
+}
+
 void configureGainFader(juce::Slider& slider)
 {
     // The project stores 0..2 linear gain. Give unity a repeatable position
@@ -268,7 +283,8 @@ void MixerComponent::ChannelStrip::refreshGain(const TrackState& track)
     currentTrack.pan = track.pan;
     if (!volumeDragging) volumeSlider.setValue(track.volume * 100.0, juce::dontSendNotification);
     if (!panDragging) panSlider.setValue(track.pan * 100.0, juce::dontSendNotification);
-    volumeLabel.setText(gainDbLabel(track.volume), juce::dontSendNotification);
+    volumeLabel.setText(channelGainLabel(track), juce::dontSendNotification);
+    updateMeterTooltip();
 }
 
 void MixerComponent::MasterStrip::refreshGain(double gain)
@@ -445,7 +461,7 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
             return;
 
         currentTrack.volume = volumeSlider.getValue() / 100.0;
-        volumeLabel.setText(gainDbLabel(currentTrack.volume), juce::dontSendNotification);
+        volumeLabel.setText(channelGainLabel(currentTrack), juce::dontSendNotification);
         updateMeterTooltip();
         commitTrackEdit(volumeDragging ? "Drag Mixer Volume" : "Change Mixer Volume");
     };
@@ -454,7 +470,7 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
     {
         volumeDragging = false;
         currentTrack.volume = volumeSlider.getValue() / 100.0;
-        volumeLabel.setText(gainDbLabel(currentTrack.volume), juce::dontSendNotification);
+        volumeLabel.setText(channelGainLabel(currentTrack), juce::dontSendNotification);
         updateMeterTooltip();
         commitTrackEdit("End Mixer Volume");
     };
@@ -540,15 +556,21 @@ void MixerComponent::ChannelStrip::applyTrack(const TrackState& track)
     syncFxRows();
     updateButtonColours(accent);
 
+    const auto* volumeLane = activeMixLane(track, kAutomationTargetVolume);
+    const auto* panLane = activeMixLane(track, kAutomationTargetPan);
+    const auto nominal = volumeLane && volumeLane->mixReference > 0.0 ? volumeLane->mixReference : 1.0;
+    volumeSlider.setDoubleClickReturnValue(true, nominal * 100.0);
+    panSlider.setDoubleClickReturnValue(true, panLane && panLane->mixReference >= -1.0 ? panLane->mixReference * 100.0 : 0.0);
+    panSlider.setTooltip(panLane ? "Offset the pan curve. Double-click to reset." : "Pan. Double-click to centre.");
     if (volumeDragging)
     {
         currentTrack.volume = liveVolume;
-        volumeLabel.setText(gainDbLabel(currentTrack.volume), juce::dontSendNotification);
+        volumeLabel.setText(channelGainLabel(currentTrack), juce::dontSendNotification);
     }
     else
     {
         volumeSlider.setValue(track.volume * 100.0, juce::dontSendNotification);
-        volumeLabel.setText(gainDbLabel(track.volume), juce::dontSendNotification);
+        volumeLabel.setText(channelGainLabel(track), juce::dontSendNotification);
     }
 
     if (panDragging)
@@ -1031,7 +1053,12 @@ void MixerComponent::ChannelStrip::updateMeterTooltip()
     meter.setTooltip(tooltip);
     meterScale.setTooltip("Meter scale in dBFS");
     meterLabel.setTooltip("Peak level: " + peakDbfsLabel(currentMeterLevel));
-    volumeSlider.setTooltip("Fader: " + gainDbLabel(currentTrack.volume));
+    const auto* lane = activeMixLane(currentTrack, kAutomationTargetVolume);
+    const auto relative = lane && lane->mixReference > 0.0 ? currentTrack.volume / lane->mixReference : currentTrack.volume;
+    const auto help = lane ? "Automation trim  " + gainDbLabel(relative) + "   /   Double-click to restore the original curve."
+                           : "Fader  " + gainDbLabel(currentTrack.volume) + "   /   Double-click for unity.";
+    volumeSlider.setTooltip(help);
+    volumeLabel.setTooltip(help);
 }
 
 void MixerComponent::ChannelStrip::clampFxScrollOffset()

@@ -1043,6 +1043,8 @@ void AutomationEditorComponent::resetSelectedLane()
         if (lane.target.equalsIgnoreCase(target))
         {
             lane.points = { { 0, defaultValue } };
+            lane.mixReference = -2.0;
+            sanitiseAutomationLanes(updatedTrack);
             trackWriter(trackIndex, updatedTrack, true, "Reset Automation Lane");
             return;
         }

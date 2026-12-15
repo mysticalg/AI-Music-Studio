@@ -1,6 +1,7 @@
 #include <bitset>
 #include "EffectsView.h"
 #include "StudioDynamics.h"
+#include "MixAutomation.h"
 #include "../../PerformanceMap.h"
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -2065,6 +2066,7 @@ private:
         bool audible = true;
         float audibleGain = 1.0f;
         float previousLeft = -1.0f, previousRight = -1.0f;
+        float previousVolume = 1.0f, previousPan = 0.0f;
         float peakLevel = 0.0f;
         juce::AudioBuffer<float> processBuffer;
         juce::AudioBuffer<float> stereoBuffer;
@@ -7006,6 +7008,8 @@ private:
             stereoBuffer.applyGainRamp(1, 0, stereoBuffer.getNumSamples(), track.previousRight < 0 ? right : track.previousRight, right);
             track.previousLeft = left;
             track.previousRight = right;
+            track.previousVolume = track.baseVolume;
+            track.previousPan = track.basePan;
             return;
         }
 
@@ -7015,6 +7019,16 @@ private:
         const auto firstTick = engineState.cachedTicks ? engineState.mixTicks[0]
                                                        : engineState.frameToTickDouble(chunkStartFrame, sampleRate);
         MixCursor volumes(volumeLane,firstTick), pans(panLane,firstTick), outputGains(outputGainLane,firstTick);
+        const auto sampleCount = stereoBuffer.getNumSamples();
+        const auto reference = volumeLane ? aims::mix::volumeReference(volumeLane->defaultValue) : 1.f;
+        const auto panReference = panLane ? panLane->defaultValue : 0.f;
+        const bool initial = track.previousLeft < 0.f;
+        const aims::mix::FaderRamp trim((initial ? track.baseVolume : track.previousVolume) / reference,
+                                       track.baseVolume / reference, sampleCount);
+        const aims::mix::FaderRamp balance((initial ? track.basePan : track.previousPan) - panReference,
+                                          track.basePan - panReference, sampleCount);
+        track.previousVolume = track.baseVolume;
+        track.previousPan = track.basePan;
         auto lastDb = track.baseOutputGainDb;
         auto linearGain = staticGain;
         auto panValue = track.basePan;
@@ -7029,7 +7043,7 @@ private:
                 : engineState.frameToTickDouble(chunkStartFrame + sample, sampleRate);
             if (sample == engineState.cachedTicks && sample < (int) engineState.mixTicks.size())
                 engineState.mixTicks[(size_t) engineState.cachedTicks++] = tick;
-            const auto volume = volumeLane ? volumes.value(tick) : track.baseVolume;
+            const auto volume = volumeLane ? aims::mix::volumeAt(volumes.value(tick), trim.at(sample)) : trim.at(sample);
             if (outputGainLane)
             {
                 const float db = outputGains.value(tick);
@@ -7039,9 +7053,9 @@ private:
                     linearGain = std::pow(10.f,db/20.f);
                 }
             }
-            if (panLane)
+            if (panLane || balance.moving())
             {
-                const auto pan = juce::jlimit(-1.f,1.f,pans.value(tick));
+                const auto pan = panLane ? aims::mix::panAt(pans.value(tick), balance.at(sample)) : balance.at(sample);
                 if (pan != panValue)
                 {
                     panValue = pan;
@@ -7991,12 +8005,14 @@ private:
                     if (target.equalsIgnoreCase("volume"))
                     {
                         lane.type = AudioEngineAutomationTargetType::volume;
-                        lane.defaultValue = baseVolume;
+                        lane.defaultValue = aims::mix::volumeReference(laneObject->hasProperty("mix_reference")
+                            ? static_cast<float>(laneObject->getProperty("mix_reference")) : baseVolume);
                     }
                     else if (target.equalsIgnoreCase("pan"))
                     {
                         lane.type = AudioEngineAutomationTargetType::pan;
-                        lane.defaultValue = pan;
+                        lane.defaultValue = laneObject->hasProperty("mix_reference")
+                            ? juce::jlimit(-1.f, 1.f, static_cast<float>(laneObject->getProperty("mix_reference"))) : pan;
                     }
                     else if (target.equalsIgnoreCase("vsti_output_gain_db"))
                     {
@@ -8186,6 +8202,8 @@ private:
                     next.editorAudition = old.editorAudition;
                     next.previousLeft = old.previousLeft;
                     next.previousRight = old.previousRight;
+                    next.previousVolume = old.previousVolume;
+                    next.previousPan = old.previousPan;
                     next.audibleGain = old.audibleGain;
                     next.sounding = old.sounding;
                     const bool changed = keepTransportRunning && old.timelineId != next.timelineId;

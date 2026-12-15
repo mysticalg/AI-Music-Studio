@@ -304,6 +304,8 @@ private:
     void removeUserVstFolder(const juce::String& folderPath);
     void assignSelectedTrackRackByReference(const juce::String& reference);
     void addInstrumentTrackFromReference(const juce::String& reference);
+    juce::PopupMenu soundPresetMenu(int destination = -1);
+    juce::Result loadSoundPreset(const juce::File& file, int destination);
     void addSharedEffectBusFromReference(const juce::String& reference, int inputTrackIndex = -1);
     void replaceSharedEffectBusReference(const juce::String& busId, const juce::String& reference);
     void removeSharedEffectBus(const juce::String& busId);

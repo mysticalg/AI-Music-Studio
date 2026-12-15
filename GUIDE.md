@@ -121,9 +121,14 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 - The `V` column shows or hides the live VST editor window.
 - The `Vol` strip beside the track name shows level and opens the mixer on click.
 - Mixer meters and transport meters come from the native shared engine.
+- An **A** beside a fader level means volume automation is active. The fader scales the whole curve. Pull it down to silence the channel, or double-click to restore the programmed level. Hover over the fader to read the trim in dB. The pan knob offsets a pan curve in the same way. Both changes can be undone, saved and exported.
 - F2 brings up transport, F3 brings up the mixer and F4 fits the song. Make the mixer taller to show more effect slots.
 
 ## VST workflow
+
+**File → Add Track From Sound** adds an empty track with an instrument and its inserts. Right-click an existing instrument track and choose **Load Sound and FX** to keep its notes, volume, pan and mixer routing. Any earlier synth parameter automation stays in the project, switched off so it cannot change the new sound. Use Undo to restore the previous setup.
+
+Choose **Open Sounds Folder** from either menu. Put single-track `.aims` projects using bundled plug-ins here, grouped in one level of subfolders if you like. Open one normally to play its example phrase. Loading it as a sound leaves the example notes in the preset file.
 
 - Mutagen uses one live plugin instance per track for playback and editor access.
 - Editor parameter moves apply directly to the running playback instance.

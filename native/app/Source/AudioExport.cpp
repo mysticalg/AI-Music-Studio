@@ -1,4 +1,5 @@
 #include "AudioExport.h"
+#include "../../vst3host/Source/MixAutomation.h"
 
 #include "SampleFileIO.h"
 
@@ -317,6 +318,12 @@ void applyTrackMixAutomationToBuffer(const ProjectState& project,
         return;
     }
 
+    const float volumeReference = mix::volumeReference(static_cast<float>(
+        volumeLane && volumeLane->mixReference >= 0.0 ? volumeLane->mixReference : track.volume));
+    const float trim = static_cast<float>(track.volume) / volumeReference;
+    const float panReference = static_cast<float>(
+        panLane && panLane->mixReference >= -1.0 ? panLane->mixReference : track.pan);
+    const float offset = static_cast<float>(track.pan) - panReference;
     auto* left = buffer.getWritePointer(0);
     auto* right = buffer.getWritePointer(1);
     for (int sample = 0; sample < buffer.getNumSamples(); ++sample)
@@ -325,10 +332,10 @@ void applyTrackMixAutomationToBuffer(const ProjectState& project,
                                             project.bpm,
                                             sampleRate);
         const auto volume = volumeLane != nullptr
-            ? evaluateAutomationLane(*volumeLane, tick, static_cast<float>(track.volume))
+            ? mix::volumeAt(evaluateAutomationLane(*volumeLane, tick, volumeReference), trim)
             : static_cast<float>(track.volume);
         const auto pan = panLane != nullptr
-            ? evaluateAutomationLane(*panLane, tick, static_cast<float>(track.pan))
+            ? mix::panAt(evaluateAutomationLane(*panLane, tick, panReference), offset)
             : static_cast<float>(track.pan);
         const auto outputGainDb = outputGainLane != nullptr
             ? evaluateAutomationLane(*outputGainLane, tick, static_cast<float>(track.vstiOutputGainDb))

@@ -219,6 +219,11 @@ const VstInstrument* findRackEntryByReference(const ProjectState& project,
     if (trimmedReference.isEmpty())
         return nullptr;
 
+    // A full path is an explicit choice, even when two bundles share a stem.
+    if (juce::File::isAbsolutePath(trimmedReference))
+        for (const auto& entry : project.vstRack)
+            if ((!requireEffect || entry.isEffect) && entry.path.equalsIgnoreCase(trimmedReference))
+                return &entry;
     const auto referenceFile = juce::File(trimmedReference);
     const auto referencePath = referenceFile.getFullPathName();
     const auto referenceFileName = referenceFile.getFileName();
@@ -13423,6 +13428,8 @@ void StudioShellComponent::showTrackContextMenu(int rowNumber, juce::Point<int> 
                  "Edit VST",
                  track.trackType != "sample" && track.instrumentMode.containsIgnoreCase("VST"));
     menu.addSubMenu("Assign Rack Instrument", rackMenu, canAssignRack && !rackAssignments.empty());
+    if (track.trackType == "instrument")
+        menu.addSubMenu("Load Sound and FX", soundPresetMenu(rowNumber));
     menu.addSubMenu("Automation Lanes", automationLaneMenu, true);
     menu.addItem(menuAutoAssignRack, "Auto Assign Rack", canAssignRack);
     menu.addItem(menuClearRack, "Clear Rack Assignment", canAssignRack && hasAssignedRack);
@@ -15869,6 +15876,136 @@ void StudioShellComponent::addInstrumentTrackFromReference(const juce::String& r
     applyProjectStateEdit(updatedProject, "Add Instrument Track");
     trackTable.selectRow(tableModel.displayRow(static_cast<int>(documentState.project.tracks.size()) - 1));
     statusLabel.setText("Added instrument track: " + (entryLabel.isNotEmpty() ? entryLabel : "Instrument") + ".", juce::dontSendNotification);
+}
+
+juce::PopupMenu StudioShellComponent::soundPresetMenu(int destination)
+{
+    // The menu only enumerates filenames. Open exactly one project on selection.
+    const auto folder = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                            .getChildFile("Mutagen").getChildFile("Sounds");
+    auto safe = juce::Component::SafePointer<StudioShellComponent>(this);
+    juce::PopupMenu menu;
+    auto list = [safe, destination](const juce::File& path, juce::PopupMenu& group)
+    {
+        auto files = path.findChildFiles(juce::File::findFiles | juce::File::ignoreHiddenFiles, false, "*.aims");
+        files.sort();
+        for (const auto& file : files)
+            group.addItem(file.getFileNameWithoutExtension(), [safe, file, destination]
+            {
+                if (!safe) return;
+                auto result = safe->loadSoundPreset(file, destination);
+                if (result.failed())
+                    safe->statusLabel.setText(result.getErrorMessage(), juce::dontSendNotification);
+            });
+    };
+    auto banks = folder.findChildFiles(juce::File::findDirectories | juce::File::ignoreHiddenFiles, false);
+    banks.sort();
+    for (const auto& bank : banks)
+    {
+        juce::PopupMenu group;
+        list(bank, group);
+        if (group.getNumItems() > 0)
+            menu.addSubMenu(bank.getFileName(), group);
+    }
+    list(folder, menu);
+    if (menu.getNumItems() > 0)
+        menu.addSeparator();
+    menu.addItem("Open Sounds Folder", [folder]
+    {
+        if (folder.createDirectory().wasOk()) folder.startAsProcess();
+    });
+    return menu;
+}
+
+juce::Result StudioShellComponent::loadSoundPreset(const juce::File& file, int destination)
+{
+    using juce::Result;
+    const auto& current = documentState.project;
+    if (destination < -1 || destination >= (int) current.tracks.size()
+        || (destination >= 0 && current.tracks[(size_t)destination].trackType != "instrument"))
+        return Result::fail("Select an instrument track to load a sound.");
+    ProjectFileData data;
+    if (file.getSize() > 16 * 1024 * 1024 || loadProjectFile(file, data).failed()
+        || data.project.tracks.size() != 1 || data.project.tracks.front().trackType != "instrument")
+        return Result::fail("Use a single instrument track saved as an .aims sound.");
+    auto sound = data.project.tracks.front();
+    if (sound.vstiStatePath.isNotEmpty() || sound.rackVst.isEmpty())
+        return Result::fail("Save the sound with a bundled instrument and embedded settings.");
+    // Never follow a plug-in path supplied by a preset. Only resolve entries in
+    // this installation. Existing rack entries and other tracks stay untouched.
+    auto next = current;
+    const auto bundle = bundledInstrumentsDirectory();
+    auto resolve = [&](const juce::String& ref, bool effect)
+    {
+        const auto* entry = findRackEntryByReference(data.project, ref, effect);
+        if (!entry || entry->isEffect != effect || entry->isInstrument == effect)
+            return false;
+        const juce::File fileInRack(entry->path);
+        if (fileInRack.getParentDirectory() != bundle || !fileInRack.hasFileExtension("vst3")
+            || !fileInRack.exists() || fileInRack.getFileNameWithoutExtension() != ref)
+            return false;
+        if (const auto* inUse = findRackEntryByReference(next, ref, false))
+            return inUse->isEffect == effect && juce::File(inUse->path) == fileInRack;
+        auto copy = *entry;
+        copy.name = copy.pluginName = ref;
+        next.vstRack.push_back(std::move(copy));
+        return true;
+    };
+    if (!resolve(sound.rackVst, false))
+        return Result::fail("Check the bundled rack entry for " + sound.rackVst + ".");
+    for (const auto& effect : sound.vstFxChain)
+        if (!resolve(effect, true))
+            return Result::fail("Check the bundled rack entry for " + effect + ".");
+
+    const bool adding = destination == -1;
+    const int index = adding ? (int) next.tracks.size() : destination;
+    if (adding)
+    {
+        // The one-track project's short phrase is an audition, not part of the song.
+        sound.notes.clear();
+        sound.automationLanes.clear();
+        sound.arrangementVisibleAutomationTargets.clear();
+        sound.renderedAudioPath.clear();
+        sound.routingTarget = "master";
+        sound.mixKey = sound.mute = sound.solo = sound.liveArmed = false;
+        sound.midiChannel = index % 16;
+        sound.followThemeTrackColour = true;
+        sound.themeColourSlot = index;
+        sound.colorHex = defaultTrackColour(index).toDisplayString(false);
+        next.tracks.push_back(std::move(sound));
+    }
+    else
+    {
+        // Replace the voice and inserts, retaining performance, mix and routing.
+        auto& target = next.tracks[(size_t)index];
+        const bool differentInstrument = target.rackVst != sound.rackVst;
+        target.instrument = sound.instrument;
+        target.instrumentMode = sound.instrumentMode;
+        target.rackVst = sound.rackVst;
+        target.synthProfile = sound.synthProfile;
+        target.vstiStatePath.clear();
+        target.vstiStateBase64 = sound.vstiStateBase64;
+        target.vstiParameters = sound.vstiParameters;
+        target.vstiWetMix = sound.vstiWetMix;
+        target.vstFxChain = sound.vstFxChain;
+        target.vstFxParameters = sound.vstFxParameters;
+        target.vstFxBypassed = sound.vstFxBypassed;
+        target.vstFxSlotBypassed = sound.vstFxSlotBypassed;
+        target.midiProgram = sound.midiProgram;
+        target.renderedAudioPath.clear();
+        if (differentInstrument)
+        {
+            target.vstiInputBusRoutes.clear();
+            target.vstiOutputBusRoutes.clear();
+        }
+        for (auto& lane : target.automationLanes)
+            if (automationTargetIsVstParameter(lane.target)) lane.enabled = false;
+    }
+    next.recalculateTimeFields();
+    applyProjectStateEdit(next, adding ? "Add Track From Sound" : "Load Sound and FX");
+    setSelectedTrackIndex(index);
+    statusLabel.setText("Loaded " + file.getFileNameWithoutExtension() + " with inserts.", juce::dontSendNotification);
+    return Result::ok();
 }
 
 void StudioShellComponent::addTrackEffectFromReference(int trackIndex, const juce::String& reference)
@@ -19245,11 +19382,18 @@ void StudioShellComponent::syncBundledRackCatalogInProject()
                       + bundled.getFullPathName() + ", " + juce::String(static_cast<int>(discoveredEntries.size())) + " rack entries total.");
 
     std::vector<VstInstrument> mergedEntries = discoveredEntries;
-    std::sort(mergedEntries.begin(),
+    // Both the Windows common plug-in directory and the app can supply a
+    // module with the same name. Prefer the studio version for short names
+    // and preserve the other entries for explicit full-path assignments.
+    std::stable_sort(mergedEntries.begin(),
               mergedEntries.end(),
-              [] (const VstInstrument& lhs, const VstInstrument& rhs)
+              [&bundled] (const VstInstrument& lhs, const VstInstrument& rhs)
               {
-                  return lhs.name.compareIgnoreCase(rhs.name) < 0;
+                  const auto order = lhs.name.compareIgnoreCase(rhs.name);
+                  if (order != 0) return order < 0;
+                  if (lhs.hostSupported != rhs.hostSupported) return lhs.hostSupported;
+                  return juce::File(lhs.path).getParentDirectory() == bundled
+                      && juce::File(rhs.path).getParentDirectory() != bundled;
               });
 
     juce::StringArray updatedPaths;
@@ -21012,6 +21156,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
             menu.addItem(menuFileSaveAs, "Save Project As...");
             menu.addSeparator();
             menu.addItem(menuFileAddTrack, "Add Instrument Track");
+            menu.addSubMenu("Add Track From Sound", shell->soundPresetMenu());
             menu.addItem(menuFileAddSampleTrack, "Add Sample Track");
             menu.addSeparator();
             menu.addItem(menuFileImportJson, "Import JSON Project...");
