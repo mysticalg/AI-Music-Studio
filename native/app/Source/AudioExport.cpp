@@ -891,7 +891,8 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
             return lane.enabled && !lane.points.empty() && lane.target.startsWithIgnoreCase("vsti_parameter:");
         });
     });
-    if (hasParameterMotion || project.timing.active() || project.duckDb > 0 || project.compressorDb < 0)
+    if (hasParameterMotion || project.timing.active() || project.duckDb > 0
+        || project.compressorDb < 0 || project.outputCeilingDb < 0)
     {
         constexpr int block = 256;
         NativeVstHostSession renderer(true);

@@ -20,6 +20,7 @@ Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slip
 2. Set the locators around a passage, choose **Ramp**, **Curve** or **Triangle**, and drag in either timing lane. Use **Clear tempo** or **Clear swing** to remove that lane's automation. Undo restores the previous edit.
 3. Select clips or piano roll notes and quantize. If two events land on the same pitch and tick, right-click and choose **Remove Duplicate Notes**.
 4. Press **F3** and open the master FX menu. Under **Mix dynamics**, select a kick track as **Sidechain source**. Try a **Duck amount** of 3 dB and **Duck release** of 120 ms. Use **Stereo compressor 2:1** to set the threshold or turn it off. Compare at similar listening levels.
+   Choose **Output ceiling (sample peak)** to catch transient peaks after the master fader. The ten songs use −1.5 dBFS. Both channels share one gain envelope with instant attack and a 40 ms release. The ceiling adds no lookahead delay and also applies to WAV export. Master bypass disables it. It is off when opening a project saved without this setting. Leave extra headroom for intersample peaks and lossy encoding.
 
 The [online player](https://mysticalg.github.io/AI-Music-Studio/#listen) plays the bundled arrangements. **Play album** advances through them in order. Each row has a waveform for seeking and a download button for that MP3.
 

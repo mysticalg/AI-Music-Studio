@@ -20565,6 +20565,7 @@ void StudioShellComponent::setProjectStateInternal(const ProjectState& updatedPr
     const bool projectMasterStateChanged = previousProject.duckDb != documentState.project.duckDb
         || previousProject.duckReleaseMs != documentState.project.duckReleaseMs
         || previousProject.compressorDb != documentState.project.compressorDb
+        || previousProject.outputCeilingDb != documentState.project.outputCeilingDb
         || std::abs(previousProject.masterVolume - documentState.project.masterVolume) > 1.0e-6
         || previousProject.masterFxBypassed != documentState.project.masterFxBypassed
         || !sameStringArray(previousProject.masterFxChain, documentState.project.masterFxChain)

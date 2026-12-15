@@ -1,5 +1,6 @@
 #include "BundledContent.h"
 #include "AudioExport.h"
+#include "../../vst3host/Source/StudioDynamics.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -155,6 +156,53 @@ bool checkPlugin(juce::AudioPluginFormatManager& formats, const juce::File& file
     return sounding == count;
 }
 
+bool checkOutputCeiling()
+{
+    const auto cap = juce::Decibels::decibelsToGain(-1.5f);
+    for (int rate : { 44100, 48000, 96000, 192000 })
+    {
+        StudioDynamics dynamics;
+        juce::AudioBuffer<float> signal(2, 128);
+        signal.clear();
+        signal.setSample(0, 127, -2.f);
+        signal.setSample(1, 127, 1.f);
+        dynamics.configure(juce::var{}, false);
+        dynamics.prepare(rate);
+        dynamics.limitOutput(signal);
+        if (signal.getSample(0, 127) != -2.f) return false;
+
+        juce::var config(new juce::DynamicObject());
+        config.getDynamicObject()->setProperty("output_ceiling", -1.5);
+        dynamics.configure(config, true);
+        dynamics.prepare(rate);
+        signal.setSample(1, 126, 0.4f);
+        dynamics.limitOutput(signal);
+        if (signal.getSample(1, 126) != 0.4f || signal.getSample(0, 127) != -cap
+            || signal.getSample(1, 127) != cap * .5f) return false;
+
+        // A peak on the last sample must retain its gain into the next block.
+        // Preserve this state when an unrelated mix parameter changes.
+        dynamics.configure(config, true);
+        dynamics.prepare(rate);
+        signal.clear();
+        signal.setSample(0, 0, .5f);
+        dynamics.limitOutput(signal);
+        if (signal.getSample(0, 0) >= .25f || signal.getSample(0, 0) <= 0) return false;
+        signal.clear();
+        for (int i = 0; i < rate; i += signal.getNumSamples())
+            dynamics.limitOutput(signal);
+        signal.setSample(0, 0, .5f);
+        dynamics.limitOutput(signal);
+        if (signal.getSample(0, 0) != .5f) return false;
+        dynamics.configure(juce::var{}, true);
+        signal.setSample(1, 0, 2.f);
+        dynamics.limitOutput(signal);
+        if (signal.getSample(1, 0) != 2.f) return false;
+    }
+    std::cout << "Output ceiling: stereo, boundary, release and off passed" << std::endl;
+    return true;
+}
+
 bool checkSong(const juce::File& file)
 {
     ProjectFileData document;
@@ -165,6 +213,12 @@ bool checkSong(const juce::File& file)
         return false;
     }
     const auto& project = document.project;
+    if (project.outputCeilingDb >= 0 || project.masterFxBypassed) return false;
+    const juce::TemporaryFile saved(".aims");
+    ProjectFileData reloaded;
+    if (saveProjectFile(saved.getFile(), document).failed()
+        || loadProjectFile(saved.getFile(), reloaded).failed()
+        || reloaded.project.outputCeilingDb != project.outputCeilingDb) return false;
     for (const auto& track : project.tracks)
     {
         const auto plugin = juce::File(resolveRackPluginPath(project, track));
@@ -219,7 +273,8 @@ bool checkSong(const juce::File& file)
     }
     std::cout << file.getFileName() << " bpm=" << project.bpm << " tracks=" << summary.renderedInstrumentTrackCount
               << " inserts=" << inserts << " frames=" << summary.frameCount << " peak=" << peak << std::endl;
-    return std::isfinite(peak) && peak > 0.001f && peak < 1.0f;
+    const auto cap = juce::Decibels::decibelsToGain(static_cast<float>(project.outputCeilingDb));
+    return std::isfinite(peak) && peak > 0.001f && peak <= cap + 1.0e-6f;
 }
 } // namespace
 
@@ -233,7 +288,7 @@ int verifyBundledContent()
     juce::AudioPluginFormatManager formats;
     formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
     int programs = 0, instruments = 0, effects = 0;
-    bool ok = true;
+    bool ok = checkOutputCeiling();
     for (const auto& plugin : plugins)
         if (!checkPlugin(formats, plugin, programs, instruments, effects))
         {

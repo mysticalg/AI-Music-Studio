@@ -9,11 +9,12 @@ struct StudioDynamics
     int key = -1;
     float depth = 0, releaseMs = 120, threshold = 0;
     float duck = 0, rms = 0, busGain = 1;
-    double rate = 0;
+    float ceiling = 0, peakRelease = 0;
+    double rate = 0, peakGain = 1;
     float keyAttack = 0, keyRelease = 0, attack = 0, release = 0, smoothing = 0;
     int hold = 0, holdSamples = 0;
 
-    void reset() noexcept { duck = rms = 0; busGain = 1; hold = 0; }
+    void reset() noexcept { duck = rms = 0; busGain = 1; peakGain = 1; hold = 0; }
 
     void configure(const juce::var& spec, bool preserve)
     {
@@ -21,6 +22,11 @@ struct StudioDynamics
         const int next = obj ? int(obj->getProperty("key")) : -1;
         const float db = obj ? float(obj->getProperty("depth")) : 0;
         const float comp = obj ? float(obj->getProperty("threshold")) : 0;
+        const float limit = obj ? float(obj->getProperty("output_ceiling")) : 0;
+        const auto nextCeiling = limit < 0 ? juce::Decibels::decibelsToGain(juce::jmax(-12.f,limit)) : 0.f;
+        if (ceiling == 0 || nextCeiling == 0)
+            peakGain = 1.f;
+        ceiling = nextCeiling;
         const auto ms = obj ? float(obj->getProperty("release")) : 120.0f;
         if (!preserve || key != next) reset();
         key = next;
@@ -41,6 +47,7 @@ struct StudioDynamics
         attack = smooth(16.0);
         release = smooth(128.0);
         smoothing = smooth(3.0);
+        peakRelease = smooth(40.0);
     }
 
     void blend(juce::AudioBuffer<float>& output, int start, int count,
@@ -81,6 +88,31 @@ struct StudioDynamics
             busGain += smoothing * (target-busGain);
             l[i] *= busGain;
             r[i] *= busGain;
+        }
+    }
+
+    // Optional final sample-peak stage, after the master fader. Both channels
+    // use the same gain. No lookahead, block-size dependency or makeup gain.
+    void limitOutput(juce::AudioBuffer<float>& stereo) noexcept
+    {
+        if (ceiling <= 0.f) return;
+        auto* l = stereo.getWritePointer(0);
+        auto* r = stereo.getWritePointer(1);
+        for (int i = 0; i < stereo.getNumSamples(); ++i)
+        {
+            if (!std::isfinite(l[i])) l[i] = 0.f;
+            if (!std::isfinite(r[i])) r[i] = 0.f;
+            const double peak = juce::jmax(std::abs(l[i]), std::abs(r[i]));
+            if (peakGain == 1.0 && peak <= ceiling) continue;
+            if (peakGain < 1.0)
+            {
+                peakGain += peakRelease * (1.0 - peakGain);
+                if (peakGain > 0.99999999) peakGain = 1.0;
+            }
+            if (peak * peakGain > ceiling)
+                peakGain = ceiling / peak;
+            l[i] = static_cast<float>(l[i] * peakGain);
+            r[i] = static_cast<float>(r[i] * peakGain);
         }
     }
 };

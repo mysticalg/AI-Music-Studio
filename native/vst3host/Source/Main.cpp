@@ -5616,6 +5616,16 @@ private:
             );
         }
 
+        // The bundled VEC1 processor flushes pending pad loads on state capture.
+        // Finish selection while staging the instance. A synchronous export may
+        // not dispatch any UI messages between loading the song and rendering it.
+        if (descriptions[0]->manufacturerName == "AI Music Studio"
+            && descriptions[0]->name == "AI VEC1 Drum Pads")
+        {
+            juce::MemoryBlock snapshot;
+            instance->getStateInformation(snapshot);
+        }
+
         // TAL has a measured first-block initialization cost. Prime this
         // specific instrument only, on the staging thread before publication.
         // A generic silent block would advance arbitrary sequencers and FX.
@@ -8742,6 +8752,8 @@ private:
                 const float master = juce::jmax(0.0f, audioEngine.masterVolume);
                 masterSlice.applyGainRamp(0, chunkSamples, lastMaster, master);
                 lastMaster = master;
+                if (!audioEngine.masterFxBypassed)
+                    dynamics.limitOutput(masterSlice);
             }
 
             if (transportRunning)

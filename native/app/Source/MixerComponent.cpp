@@ -1280,6 +1280,7 @@ void MixerComponent::MasterStrip::applyProject(const ProjectState& project)
     currentProject.duckDb = project.duckDb;
     currentProject.duckReleaseMs = project.duckReleaseMs;
     currentProject.compressorDb = project.compressorDb;
+    currentProject.outputCeilingDb = project.outputCeilingDb;
     currentProject.masterFxChain = project.masterFxChain;
     currentProject.masterFxSlotBypassed = project.masterFxSlotBypassed;
     currentProject.masterFxBypassed = project.masterFxBypassed;
@@ -1290,8 +1291,10 @@ void MixerComponent::MasterStrip::applyProject(const ProjectState& project)
         rows.add("Duck  " + juce::String(project.duckDb, 1) + " dB");
     if (project.compressorDb < 0)
         rows.add("Bus comp  2:1");
+    if (project.outputCeilingDb < 0)
+        rows.add("Peak  " + juce::String(project.outputCeilingDb, 1) + " dB");
     fxSummaryLabel.setText(rows.joinIntoString("\n"), juce::dontSendNotification);
-    fxButton.setTooltip("Master inserts, kick sidechain and stereo compression");
+    fxButton.setTooltip("Master inserts, sidechain, bus compression and post-fader sample peak ceiling");
     syncFxRows();
 
     if (volumeDragging)
@@ -1447,7 +1450,8 @@ void MixerComponent::MasterStrip::syncFxRows()
         row->removeButton->setVisible(true);
     }
 
-    fxSummaryLabel.setVisible(fxRows.empty() && (currentProject.duckDb > 0 || currentProject.compressorDb < 0));
+    fxSummaryLabel.setVisible(fxRows.empty() && (currentProject.duckDb > 0 || currentProject.compressorDb < 0
+                                                || currentProject.outputCeilingDb < 0));
     clampFxScrollOffset();
     resized();
 }
@@ -1604,7 +1608,8 @@ void MixerComponent::MasterStrip::resized()
     }
     fxBypassButton.setButtonText(overflow ? "B" : "Byp");
     fxBypassButton.setBounds(fxButtons);
-    fxBypassButton.setEnabled(!fxRows.empty() || currentProject.duckDb > 0 || currentProject.compressorDb < 0 || currentProject.masterFxBypassed);
+    fxBypassButton.setEnabled(!fxRows.empty() || currentProject.duckDb > 0 || currentProject.compressorDb < 0
+                              || currentProject.outputCeilingDb < 0 || currentProject.masterFxBypassed);
 
     const int rowHeight = 39;
     const int rowGap = 3;
@@ -1688,7 +1693,7 @@ void MixerComponent::MasterStrip::showFxMenu()
     int nextId = 100;
     std::vector<std::pair<int, juce::String>> effectAssignments;
 
-    juce::PopupMenu key, depth, release, compressor;
+    juce::PopupMenu key, depth, release, compressor, ceiling;
     bool found = false;
     for (size_t i = 0; i < project.tracks.size(); ++i)
     {
@@ -1706,11 +1711,16 @@ void MixerComponent::MasterStrip::showFxMenu()
     compressor.addItem(4000, "Off", true, project.compressorDb == 0);
     for (int n = 10; n <= 32; ++n)
         compressor.addItem(4000 + n, juce::String(-n) + " dB", true, project.compressorDb == -n);
+    ceiling.addItem(5000, "Off", true, project.outputCeilingDb == 0);
+    for (int tenths : { 3, 5, 10, 15, 20, 30, 60, 90, 120 })
+        ceiling.addItem(5000 + tenths, juce::String(-tenths / 10.0, 1) + " dBFS", true,
+                        std::abs(project.outputCeilingDb + tenths / 10.0) < .001);
     menu.addSectionHeader("Mix dynamics");
     menu.addSubMenu("Sidechain source", key);
     menu.addSubMenu("Duck amount", depth);
     menu.addSubMenu("Duck release", release);
     menu.addSubMenu("Stereo compressor  2:1", compressor);
+    menu.addSubMenu("Output ceiling  (sample peak)", ceiling);
     menu.addSeparator();
     menu.addItem(menuClearFx, "Clear Master Inserts", currentProject.masterFxChain.size() > 0);
     menu.addSeparator();
@@ -1751,6 +1761,7 @@ void MixerComponent::MasterStrip::showFxMenu()
                                    for (int i = 0; i < (int)state.tracks.size(); ++i)
                                        state.tracks[(size_t)i].mixKey = i == result - 10001;
                                }
+                               else if (result >= 5000) state.outputCeilingDb = (5000 - result) / 10.0;
                                else if (result >= 4000) state.compressorDb = 4000 - result;
                                else if (result >= 3000) state.duckReleaseMs = result - 3000;
                                else state.duckDb = (result - 2000) * 0.5;

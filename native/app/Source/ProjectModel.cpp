@@ -567,6 +567,7 @@ juce::var serialiseProjectState(const ProjectState& project)
     setObjectProperty(value, "duck_db", project.duckDb);
     setObjectProperty(value, "duck_release_ms", project.duckReleaseMs);
     setObjectProperty(value, "compressor_db", project.compressorDb);
+    setObjectProperty(value, "output_ceiling_db", project.outputCeilingDb);
     setObjectProperty(value, "master_fx_chain", makeStringArrayVar(project.masterFxChain));
     setObjectProperty(value, "master_fx_bypassed", project.masterFxBypassed);
     setObjectProperty(value, "master_fx_slot_bypassed",
@@ -2307,6 +2308,7 @@ juce::Result loadProjectFile(const juce::File& file, ProjectFileData& outProject
     loaded.project.duckDb = getDoubleProperty(projectRoot, "duck_db", 0, 0, 12);
     loaded.project.duckReleaseMs = getDoubleProperty(projectRoot, "duck_release_ms", 120, 30, 400);
     loaded.project.compressorDb = getDoubleProperty(projectRoot, "compressor_db", 0, -42, 0);
+    loaded.project.outputCeilingDb = getDoubleProperty(projectRoot, "output_ceiling_db", 0, -12, 0);
     loaded.project.masterFxChain = readStringArray(getObjectProperty(projectRoot, "master_fx_chain"));
     loaded.project.masterFxBypassed = getBoolProperty(projectRoot, "master_fx_bypassed", false);
     loaded.project.masterFxSlotBypassed = normaliseBoolVector(readBoolVector(getObjectProperty(projectRoot, "master_fx_slot_bypassed")),
@@ -2551,6 +2553,7 @@ juce::Result saveProjectFile(const juce::File& file, const ProjectFileData& proj
     setObjectProperty(projectVar, "duck_db", normalisedProject.duckDb);
     setObjectProperty(projectVar, "duck_release_ms", normalisedProject.duckReleaseMs);
     setObjectProperty(projectVar, "compressor_db", normalisedProject.compressorDb);
+    setObjectProperty(projectVar, "output_ceiling_db", normalisedProject.outputCeilingDb);
     setObjectProperty(projectVar, "master_fx_chain", makeStringArrayVar(normalisedProject.masterFxChain));
     setObjectProperty(projectVar, "master_fx_bypassed", normalisedProject.masterFxBypassed);
     setObjectProperty(projectVar, "master_fx_slot_bypassed",

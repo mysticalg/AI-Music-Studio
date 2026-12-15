@@ -94188,7 +94188,8 @@
   ],
   "duck_db": 4,
   "duck_release_ms": 90,
-  "compressor_db": -17
+  "compressor_db": -17,
+  "output_ceiling_db": -1.5
  },
  "ui": {}
 }

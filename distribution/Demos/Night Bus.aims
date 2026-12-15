@@ -46124,6 +46124,7 @@
   "duck_db": 2,
   "duck_release_ms": 180,
   "compressor_db": -20,
+  "output_ceiling_db": -1.5,
   "performance_map": {
    "step": 120,
    "amount": 0,

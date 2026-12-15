@@ -27,6 +27,7 @@ Want to hear the new effects first? [Flip between dry keys and stereo echoes](ht
 - **Follow the dynamics.** The sessions include 119 editable inserts. Open the output gain lanes on *Relay Theory* to see how the mix drops away before the beat returns.
 - **Draw the groove.** Use Swing beside the tempo control, then open Timing to draw ramps, curves and triangles for either lane.
 - **Give the kick room.** Pick a sidechain source, set the duck amount and release, and bring the stereo compressor in from the master FX menu.
+- **Catch the last few peaks.** The new stereo output ceiling works after the master fader without adding delay. Phase Lines uses −1.5 dBFS. Existing projects open with it off.
 - **Layer a new sound.** Shape three oscillators in Virus Synth and audition 36 extra one-shots in the 59-sample Studio Kit.
 - **Edit during playback.** Right-click to remove duplicate notes after quantizing. The engine shares timing calculations across automated tracks and reuses the note boundary for each block.
 - **Keep playing while you mix.** Bundled insert windows now open and close independently of audio processing. Synth voices reuse steady envelope values, skip inaudible modulation calculations and keep their oscillators in phase.

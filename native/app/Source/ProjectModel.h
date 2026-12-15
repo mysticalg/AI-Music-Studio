@@ -207,6 +207,7 @@ struct ProjectState
     double playheadSec = 0.0;
     double masterVolume = 1.0;
     double duckDb = 0.0, duckReleaseMs = 120.0, compressorDb = 0.0;
+    double outputCeilingDb = 0.0; // Zero preserves the unbounded float output of older sessions.
     juce::StringArray masterFxChain;
     bool masterFxBypassed = false;
     std::vector<bool> masterFxSlotBypassed;
