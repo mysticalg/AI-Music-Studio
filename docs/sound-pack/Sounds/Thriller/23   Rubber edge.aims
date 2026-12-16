@@ -1,0 +1,610 @@
+{
+ "format": "ai_music_studio_project",
+ "version": 12,
+ "saved_at_unix": 1797304660,
+ "project": {
+  "bpm": 118,
+  "time_signature_numerator": 4,
+  "time_signature_denominator": 4,
+  "default_pattern_ticks": 7680,
+  "default_pattern_bars": 4,
+  "quantize_enabled": true,
+  "quantize_div": 16,
+  "quantize_triplet": false,
+  "key_quantize_root": 0,
+  "key_quantize_scale": "chromatic",
+  "piano_roll_visible_pitch_min": 12,
+  "piano_roll_visible_pitch_max": 120,
+  "arrangement_snap_ticks": 120,
+  "loop_enabled": false,
+  "metronome_enabled": false,
+  "left_locator_tick": 0,
+  "right_locator_tick": 7680,
+  "playhead_tick": 0,
+  "left_locator_sec": 0.0,
+  "right_locator_sec": 8.135593220338983,
+  "playhead_sec": 0,
+  "master_volume": 1.0,
+  "master_fx_chain": [],
+  "master_fx_bypassed": false,
+  "master_fx_slot_bypassed": [],
+  "shared_fx_buses": [],
+  "tracks": [
+   {
+    "name": "Rubber edge",
+    "track_type": "instrument",
+    "notes": [
+     {
+      "start_tick": 4,
+      "duration_tick": 324,
+      "pitch": 33,
+      "velocity": 115,
+      "selected": false
+     },
+     {
+      "start_tick": 724,
+      "duration_tick": 103,
+      "pitch": 45,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 844,
+      "duration_tick": 223,
+      "pitch": 35,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1084,
+      "duration_tick": 223,
+      "pitch": 36,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1324,
+      "duration_tick": 103,
+      "pitch": 35,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1444,
+      "duration_tick": 223,
+      "pitch": 33,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1684,
+      "duration_tick": 223,
+      "pitch": 45,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1924,
+      "duration_tick": 324,
+      "pitch": 44,
+      "velocity": 115,
+      "selected": false
+     },
+     {
+      "start_tick": 2764,
+      "duration_tick": 103,
+      "pitch": 39,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 2884,
+      "duration_tick": 324,
+      "pitch": 32,
+      "velocity": 115,
+      "selected": false
+     },
+     {
+      "start_tick": 3604,
+      "duration_tick": 223,
+      "pitch": 31,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 3844,
+      "duration_tick": 324,
+      "pitch": 32,
+      "velocity": 115,
+      "selected": false
+     },
+     {
+      "start_tick": 4804,
+      "duration_tick": 223,
+      "pitch": 32,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5044,
+      "duration_tick": 103,
+      "pitch": 42,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5164,
+      "duration_tick": 103,
+      "pitch": 44,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5284,
+      "duration_tick": 103,
+      "pitch": 40,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5404,
+      "duration_tick": 103,
+      "pitch": 37,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5524,
+      "duration_tick": 103,
+      "pitch": 35,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5644,
+      "duration_tick": 103,
+      "pitch": 37,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5763,
+      "duration_tick": 104,
+      "pitch": 35,
+      "velocity": 108,
+      "selected": false
+     }
+    ],
+    "volume": 0.4151657674085796,
+    "pan": 0.0,
+    "instrument": "Virus Synth",
+    "instrument_mode": "VSTI Rack",
+    "rack_vsti": "Virus Synth",
+    "plugins": [],
+    "vsti_parameters": {
+     "Preset": 0.0,
+     "Osc Type": 22.2222233,
+     "Osc 2 Type": 11.1111116,
+     "Osc 3 Type": 0.0,
+     "Sample Bank": 0.0,
+     "Sample Start": 0.0,
+     "Sample End": 100.0,
+     "Master Level": 55.3333359,
+     "Mono Enabled": 100.0,
+     "Unison": 100.0,
+     "Detune": 2.0,
+     "FM Amount": 0.0,
+     "Sync": 0.0,
+     "Osc Note Length Gate": 99.8748474,
+     "Portamento": 0.0,
+     "Osc 1 Semitone": 50.0,
+     "Osc 1 Detune": 50.0,
+     "Osc 1 Pulse Width": 16.666666,
+     "Osc 2 Pulse Width": 37.7777786,
+     "Osc 3 Semitone": 50.0,
+     "Osc 3 Detune": 51.0,
+     "Osc 3 Pulse Width": 38.8888893,
+     "Osc 2 Semitone": 75.0,
+     "Osc 2 Detune": 52.0,
+     "Osc 2 Mix": 62.0,
+     "Sub Osc Level": 24.0,
+     "Osc 3 Enabled": 100.0,
+     "Noise Level": 0.0,
+     "Ring Mod": 2.0,
+     "Ring Mod Enabled": 100.0,
+     "FM Enabled": 100.0,
+     "Sync Enabled": 100.0,
+     "Amp Attack": 0.0,
+     "Amp Decay": 1.1001101,
+     "Amp Sustain": 21.0,
+     "Amp Release": 0.30003,
+     "Filter Attack": 0.0,
+     "Filter Decay": 1.2001201,
+     "Filter Sustain": 3.0,
+     "Filter Release": 0.7000701,
+     "Envelope Curve": 42.5,
+     "Filter Type": 0.0,
+     "Filter 2 Type": 66.6666718,
+     "Filter 1 Enabled": 100.0,
+     "Filter 2 Enabled": 0.0,
+     "Cutoff": 1.4814814,
+     "Cutoff 2": 26.9269257,
+     "Resonance": 30.9090919,
+     "Resonance 2": 1.4141417,
+     "Filter Env Amount": 16.0,
+     "Filter Balance": 28.0,
+     "Panorama": 50.0,
+     "Keyfollow": 0.0,
+     "LFO1 Rate": 0.3254067,
+     "LFO1 Shape": 0.0,
+     "LFO1 Enabled": 0.0,
+     "LFO1 Env Mode": 0.0,
+     "LFO1 Amount": 50.0,
+     "LFO1 Destination": 0.0,
+     "LFO1 Assign Destination": 0.0,
+     "LFO1 -> Pitch": 0.0,
+     "LFO2 Rate": 0.4255319,
+     "LFO2 Shape": 0.0,
+     "LFO2 Enabled": 0.0,
+     "LFO2 Env Mode": 0.0,
+     "LFO2 Amount": 50.0,
+     "LFO2 Destination": 50.0,
+     "LFO2 Assign Destination": 0.0,
+     "LFO2 -> Filter": 0.0,
+     "Arp Mode": 0.0,
+     "Arp Enabled": 0.0,
+     "Arp Pattern": 0.0,
+     "Arp Octaves": 0.0,
+     "Arp Rate": 23.8095245,
+     "Arp Swing": 0.0,
+     "Arp Gate": 54.2253571,
+     "Rhythm Gate Rate": 24.4094486,
+     "LFO3 Enabled": 0.0,
+     "LFO3 Shape": 0.0,
+     "LFO3 Env Mode": 100.0,
+     "LFO3 Amount": 0.0,
+     "LFO3 Destination": 100.0,
+     "LFO3 Assign Destination": 30.0000019,
+     "Rhythm Gate Depth": 0.0,
+     "FX Type": 42.8571434,
+     "Saturation Type": 0.0,
+     "FX Mix": 0.0,
+     "FX Intensity": 0.0,
+     "FX Rate": 3.3388979,
+     "FX Colour": 53.9999962,
+     "FX Spread": 48.0,
+     "Delay Send": 0.0,
+     "Delay Time": 26.9565201,
+     "Delay Feedback": 30.434782,
+     "Reverb Mix": 0.0,
+     "Reverb Time": 42.2222214,
+     "Reverb Damping": 39.9999962,
+     "Low EQ Gain": 50.0,
+     "Low EQ Freq": 15.5172405,
+     "Low EQ Q": 22.727272,
+     "Mid EQ Gain": 50.0,
+     "Mid EQ Freq": 16.2436543,
+     "Mid EQ Q": 10.3896093,
+     "High EQ Gain": 50.0,
+     "High EQ Freq": 25.6756744,
+     "High EQ Q": 22.727272,
+     "Matrix 1 Source": 0.0,
+     "Matrix 1 Target 1 Amount": 50.0,
+     "Matrix 1 Target 1 Destination": 0.0,
+     "Matrix 1 Target 2 Amount": 50.0,
+     "Matrix 1 Target 2 Destination": 0.0,
+     "Matrix 1 Target 3 Amount": 50.0,
+     "Matrix 1 Target 3 Destination": 0.0,
+     "Matrix 2 Source": 0.0,
+     "Matrix 2 Target 1 Amount": 50.0,
+     "Matrix 2 Target 1 Destination": 0.0,
+     "Matrix 2 Target 2 Amount": 50.0,
+     "Matrix 2 Target 2 Destination": 0.0,
+     "Matrix 2 Target 3 Amount": 50.0,
+     "Matrix 2 Target 3 Destination": 0.0,
+     "Matrix 3 Source": 0.0,
+     "Matrix 3 Target 1 Amount": 50.0,
+     "Matrix 3 Target 1 Destination": 0.0,
+     "Matrix 3 Target 2 Amount": 50.0,
+     "Matrix 3 Target 2 Destination": 0.0,
+     "Matrix 3 Target 3 Amount": 50.0,
+     "Matrix 3 Target 3 Destination": 0.0,
+     "Matrix 4 Source": 0.0,
+     "Matrix 4 Target 1 Amount": 50.0,
+     "Matrix 4 Target 1 Destination": 0.0,
+     "Matrix 4 Target 2 Amount": 50.0,
+     "Matrix 4 Target 2 Destination": 0.0,
+     "Matrix 4 Target 3 Amount": 50.0,
+     "Matrix 4 Target 3 Destination": 0.0,
+     "Matrix 5 Source": 0.0,
+     "Matrix 5 Target 1 Amount": 50.0,
+     "Matrix 5 Target 1 Destination": 0.0,
+     "Matrix 5 Target 2 Amount": 50.0,
+     "Matrix 5 Target 2 Destination": 0.0,
+     "Matrix 5 Target 3 Amount": 50.0,
+     "Matrix 5 Target 3 Destination": 0.0,
+     "Matrix 6 Source": 0.0,
+     "Matrix 6 Target 1 Amount": 50.0,
+     "Matrix 6 Target 1 Destination": 0.0,
+     "Matrix 6 Target 2 Amount": 50.0,
+     "Matrix 6 Target 2 Destination": 0.0,
+     "Matrix 6 Target 3 Amount": 50.0,
+     "Matrix 6 Target 3 Destination": 0.0,
+     "Filter Slope": 0.0,
+     "Filter 2 Slope": 0.0,
+     "Filter Bypass": 0.0,
+     "Automation Bypass": 0.0,
+     "Log Envelope": 100.0,
+     "Glide Mode": 66.6666718,
+     "Pitch Offset": 50.0833321,
+     "Pitch Bend Range": 8.333334,
+     "Vibrato Rate": 42.5210075,
+     "Vibrato Depth": 0.0,
+     "Vibrato Delay": 4.9999995,
+     "Vibrato Fade": 9.5,
+     "Wheel Vibrato": 33.3333359,
+     "Voice Stack": 12.5,
+     "Stack Phase": 32.0,
+     "Osc Brightness": 31.0
+    },
+    "vsti_state_path": "",
+    "vsti_state_b64": "VkMyIbQjAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VlNUM1BsdWdpblN0YXRlPjxJQ29tcG9uZW50PjY3NzcuVk1qTGdQaUYuLi5PK2ZXYXJBaGNrSTJibzhsYThIUkx0LmlIZlRsYWk4RllvNDFZOEhSVVRZVEszSHhPOS5CT1BFalRBMFRRVFVqVFNBeFRURURVRThrVUVJMFRJOGpTOEh4TGgzQ09QRWpUQTBESG9RVk9oRFRTUEVEVVRFelBLSUJIMUVGYTBVVk9oLmlLdi5TTHYuQ0x2LkNMdlB5TXpqeU16VFNMaDdoTzcuVVBSRVRTZmpGWThIUlBNQUVRRU1UUFlJQkgxRUZhMFVWT2guaUt3RFNMdi5DTHYuU0x6TENMMERTTDBIeEs5dkNUQUlVUE1BUlpqMGlIQTBEVFJVRFNFRXpURUlCSDFFRmEwVVZPaC5pS3ZMQ0w0alNONGpTTnpqeUx5WENMMEhpSHUzQ09QRWpUQTBESG9RVk9oRFRTUE1VVVNRVVBJNGpIZlhXWHJVV1k4SEJMdEhDTDRqU040alNOeVBDTXlQQ040RGlIdTNDT1BFalRBMERIb1FWT2hEalRQVWpTQUlEU0VJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEFJRVRHRURVRUlCSDFFRmEwVVZPaC5pSzNUQ0x2LkNMdkh5TDNQU0wzVHlNNEh4Szl2Q1RBSVVQTUFSWmowaUhBSUVUTThEUUVJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEFJRVRPTURVQVlVUVNJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEFJRVRQRURVVFVqVE5JQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEFJRVRSRURVRUlCSDFFRmEwVVZPaFBpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIQUlFVFNjVVJOY2pIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oRFRVVDhUU0FRVVJPNGpQWUFVUFNNa0hmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hIVFFOUWpUQTR6UUVJQkgxRUZhMFVWT2hIaUt2SHhLOXZDVEFJVVBNQVJaajBpSENVRVVPWWpRaC5oY2d3VmNrMGlIeURpTXQuaUh1M0NPUEVqVEEwREhvUVZPaExUVVQ4alFGSWlIZlhXWHJVV1k4SFJNei5DTHQuaUh1M0NPUEVqVEEwREhvUVZPaFBUUUxFVFZGVVRRRElUUENzakhmWFdYclVXWThIQkx0SENOdi5DTHYuQ0x3RFNOeC5TTnhqaUh1M0NPUEVqVEEwREhvUVZPaFBUUUxFVFZTVWpTRElCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIRFVEU0FrRVVJMFRRaC5oY2d3VmNrMGlIdjN4TDEuQ0x2LkNMd1B5THZUU0x3UHlNaDdoTzcuVVBSRVRTZmpGWThIQlFFUVVVTlVqSGZYV1hyVVdZOEhCTHQuU0w0alNONGpTTjRUU014amlNMERpTWg3aE83LlVQUkVUU2ZqRlk4SFJRTlkwUFVJa1VFSUJIMUVGYTBVVk9oekJMdERTTXYuQ0x2LnlMMGJpTXhiQ04xamlIdTNDT1BFalRBMERIb1FWT2hYVFJMUVVQVFFVUENzakhmWFdYclVXWThIQkx0LkNMdy5DTHYuQ0x2LkNNMlBTTjJQU013SHhLOXZDVEFJVVBNQVJaajBpSEZrRFNUUVRRQ0VUVmguaGNnd1ZjazBpSHYzUkx4LlNONGpTTjRqeUx6UHlMemZTTmg3aE83LlVQUkVUU2ZqRlk4SGhRSXdEVUVJVUxFNFRQQndUUWguaGNnd1ZjazBpSHczQkxoN2hPNy5VUFJFVFNmakZZOEhoUUl3RFVFSWtMRTRUUEJ3VFFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIaFFJd0RVRUlrTFN3elNQVWpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oWFRSTFFVUVJJQ1VZQVVRaC5oY2d3VmNrMGlIeDNCTGg3aE83LlVQUkVUU2ZqRlk4SGhRSXdEVUVJa1BBd1RQTk1UUWguaGNnd1ZjazBpSHYzaEwzLkNMdi5DTHZEU0w0SENMNEhTTmg3aE83LlVQUkVUU2ZqRlk4SGhRSXdEVUVJa1BZQVVQU01rSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaFhUUkxRVVFSVWpTVkVUU09Va1NUSUJIMUVGYTBVVk9oLmlLd1RTTjRqU040amlNekh5TDJIU0x5SHhLOXZDVEFJVVBNQVJaajBpSEZrRFNUVWpUU3d6U1BVakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hYVFJMUVVRUlFVVlBVakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hYVFJMUWtURXdUUUFNVVFoLmhjZ3dWY2swaUh2M0JMMkRDTHYuQ0x2SHlMeFBTTTNEU0wwSHhLOXZDVEFJVVBNQVJaajBpSEZrRFNUTVVVU1FVUEk0akhmWFdYclVXWThIQkx0LmlMNGpTTjRqU040TGlMNFBDTTJiU01oN2hPNy5VUFJFVFNmakZZOEhoUU1FVFNPVWtTVElCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIRjBUUU5FalBMVWpIZlhXWHJVV1k4SFJMdC5pSHUzQ09QRWpUQTBESG9RVk9oWERWQzhEU09Va1RoLmhjZ3dWY2swaUh2M1JNeWpTTjRqU04xRENOMExDTHhieUxoN2hPNy5VUFJFVFNmakZZOEhoUVhralNUVWpTU2tEVVlJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEZnVVNJZ2tIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oWERWUkVEVUVJQkgxRUZhMFVWT2guaUt6RFNONGpTTjRmaU0zZmlNNGJDTndIeEs5dkNUQUlVUE1BUlpqMGlIRmcwVFBJVVFBUWpIZlhXWHJVV1k4SEJMdFB5TTRqU040akNONEh5TXdEaU15amlIdTNDT1BFalRBMERIb1FWT2hYRFZUa0VURUlCSDFFRmEwVVZPaExpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIR3dUUkRVVFNPUVRRaC5oY2d3VmNrMGlIeDNCTGg3aE83LlVQUkVUU2ZqRlk4SEJSSWNEUkVFa1FSVVRUaC5oY2d3VmNrMGlIMC5DTHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCUkljRFJFRTBRQWtqU2guaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCUkljRFJFRVVUaC5oY2d3VmNrMGlIdjNCTnYuQ0x2LkNMd0RTTnguU054amlIdTNDT1BFalRBMERIb1FWT2hyVFFZWXpTTHd6U1dJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSExZelN3RFRTT1VrU1RJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSExZelN3RHpUU2t6UU5RVFFTUWtIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9odmpRT0VDUUVNRVVoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOFRMRTRUUEJ3VFFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOFRMRTRqVU04RFFFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMWXpTdy5VUlRNRFJoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOFRMUkVEVUVJQkgxRUZhMFVWT2guaUt3YlNONGpTTjRqaUx4VFNMeWppTXhIeEs5dkNUQUlVUE1BUlpqMGlITFl6U3dMRVJBQVVRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SEJTRjhqTEEwelNVNERVaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SEJTRjhqTEFNMFRJY2pTRFV6VFRJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSExZelN4UFRRU1FrSGZYV1hyVVdZOEhSTXQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9JU1FORWpQTFVqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9JU1FOWVVTT1FUUWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCU0Y4akxGa0RTVFVqVGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCU0Y4akxSRURVRUlCSDFFRmEwVVZPaC5pS3hEU040alNONGpDTjMueU00LnlNd0h4Szl2Q1RBSVVQTUFSWmowaUhMWXpTeExFUkFBVVFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOHpMQTB6U1U0RFVoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOHpMQU0wVEljalNEVXpUVElCSDFFRmEwVVZPaERpTHQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9NQ1FFTUVVaC5oY2d3VmNrMGlIdy5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITFl6U3lUalNBSURTRUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITFl6U3lUalNWMHpTRFVqSGZYV1hyVVdZOEhSTHQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9NeVRIRURURUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITDh6UUU0alVoLmhjZ3dWY2swaUh3M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNPY1VRUVlqVEVFa0hmWFdYclVXWThIaEx4LmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMOHpVRUUwUUFralNoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNPY1VRUUVrSGZYV1hyVVdZOEhCTHRmQ0x2LkNMdi5TTHdqaUx2amlMNEh4Szl2Q1RBSVVQTUFSWmowaUhNRXpUVFVqVExValVFd2pIZlhXWHJVV1k4SEJMdGZpTDRqU040akNOeUxTTHZYU040VGlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWEVTUE04VFVOUVVMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnVUxBMHpTVTREVXhIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWd0RUU09Va1NUTWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhFQ1FFTUVVd0hCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFZ3UFRRU1FrTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ1VMRFV6VFRNaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWEV5VE9Va1RDVWpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhJU1BNOFRVTlFVTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ2tMQTB6U1U0RFV4SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVnhEVFNPVWtTVE1pSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYSUNRRU1FVXdIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWeFBUUVNRa0xoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdrTERVelRUTWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhJeVRPVWtUQ1VqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYTVNQTThUVU5RVUxoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWcwTEEwelNVNERVeEhCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFZ5RFRTT1VrU1RNaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWE1DUUVNRVV3SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVnlQVFFTUWtMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnMExEVXpUVE1pSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYTXlUT1VrVENVakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWFFTUE04VFVOUVVMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnRU1BMHpTVTREVXhIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWekRUU09Va1NUTWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhRQ1FFTUVVd0hCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFZ6UFRRU1FrTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ0VNRFV6VFRNaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWFF5VE9Va1RDVWpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhVU1BNOFRVTlFVTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ1VNQTB6U1U0RFV4SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVjBEVFNPVWtTVE1pSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYVUNRRU1FVXdIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWMFBUUVNRa0xoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdVTURVelRUTWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhVeVRPVWtUQ1VqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYWVNQTThUVU5RVUxoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdrTUEwelNVNERVeEhCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFYxRFRTT1VrU1RNaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWFlDUUVNRVV3SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVjFQVFFTUWtMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElna01EVXpUVE1pSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYWXlUT1VrVENVakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFJEVVRURklVUVFJQkgxRUZhMFVWT2hEQ012LmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNa0RRRUUwUUFralNoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNJUVRRUUVrSGZYV1hyVVdZOEhSTHQuU040alNONGpDTHpYeUx4VGlNM0h4Szl2Q1RBSVVQTUFSWmowaUhNOGpTT1VqU0FJRFNFSUJIMUVGYTBVVk9oRGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhOOFRSU1VEU0VZVVFMSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQd1BUUVRVa1NFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQdy4wVWguaGNnd1ZjazBpSHYzUkw0alNONGpTTjNmQ0wyakNMMkRpSHUzQ09QRWpUQTBESG9RVk9oN3pUQ0V5VEUwVFJUOGpTRUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIT00wUHhQVFFUVWtTRUlCSDFFRmEwVVZPaC5pS3ZMU040alNONFhTTDNUeUx2SHlNeVBpSHUzQ09QRWpUQTBESG9RVk9oN3pUQ0lTU0lna0hmWFdYclVXWThIQkx0WGlMdi5DTHYuQ0x6YmlNM0x5TXdYaUh1M0NPUEVqVEEwREhvUVZPaDd6VENJQ1RXSUJIMUVGYTBVVk9oLmlLeWpDTHYuQ0x2RFNNemp5TXgueU0xSHhLOXZDVEFJVVBNQVJaajBpSE9NMFB4TFVRTWtEVU80VFFoLmhjZ3dWY2swaUh3SGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQeFBVVlBVakhmWFdYclVXWThIUkx0LmlIdTNDT1BFalRBMERIb1FWT2g3elRDTUNRRVFVVU5VakhmWFdYclVXWThIQkx0LlNMNGpTTjRqQ052amlMMVRTTHlYeU1oN2hPNy5VUFJFVFNmakZZOEh4U1NNekxFNFRQQndUUWguaGNnd1ZjazBpSHczQkxoN2hPNy5VUFJFVFNmakZZOEh4U1NNekxQY2tIZlhXWHJVV1k4SEJMdFBDTHYuQ0x2LkNMMGppTXZQaU16VGlIdTNDT1BFalRBMERIb1FWT2g3elRDTXlURTBUUlQ4alNFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQeVBVVlBVakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2g3elRDY1RQVFVqSGZYV1hyVVdZOEh4TXRqU052LkNMdkhDTTJqU00wTGlMeEh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQVDhqU0VJQkgxRUZhMFVWT2guaUt5RENMdi5DTHYuaUx5ZkNNd2ZTTTNIeEs5dkNUQUlVUE1BUlpqMGlIT00wUFRrRVRFSUJIMUVGYTBVVk9oSGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhQRWpTT0lVUE1FakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2guVVJUTURST1lqUVNVRFVoLmhjZ3dWY2swaUh2M0JMd2pTTjRqU012UENMM2p5TDBUQ00ySHhLOXZDVEFJVVBNQVJaajBpSFA4alRURVRTRTREVU9JQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSFBJVVFTVURVaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SGhURU0wU05FalNDVWpIZlhXWHJVV1k4SHhMdERTTTRqU040ZkNNMlBTTHhEQ0w0SHhLOXZDVEFJVVBNQVJaajBpSFJVelRPNFRQTk1UUXhIQkgxRUZhMFVWT2guaUt4UENMdi5DTHYuU04wTGlNMlB5THhIeEs5dkNUQUlVUE1BUlpqMGlIUlVqVUVJa1BERVRTUElCSDFFRmEwVVZPaC5pS3lqU040alNONGJpTXdUQ053UGlMd0h4Szl2Q1RBSVVQTUFSWmowaUhSVWpVRUlrUE1rRFZoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIaFRFWVVRUklEVUkwVFFoLmhjZ3dWY2swaUh2M0JNMmpTTjRqU04zamlMMkRTTDFMU05oN2hPNy5VUFJFVFNmakZZOEhoVEhrRVVIMHpRQVFVUWVRVFFQUUVSaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SGhUSGtFVUgwelFBUVVRZUlVUFRVakhmWFdYclVXWThIQk50LmlIdTNDT1BFalRBMERIb1FWT2hIVVJOY1RTT1FqSGZYV1hyVVdZOEhCTHQuU0w0alNONGpTTjRUU014amlNMERpTWg3aE83LlVQUkVUU2ZqRlk4SGhUSTR6UU04RFFFNFRQQndUUWguaGNnd1ZjazBpSHczQkxoN2hPNy5VUFJFVFNmakZZOEh4VEEwRFRMVWpQQTR6UmguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEh4VEEwRFRMVVRRTlFqSGZYV1hyVVdZOEhSTHQuaUh1M0NPUEVqVEEwREhvUVZPaExVUE1BRVNFTUVVQUlFVWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEh4VEFRVVVSRURVSThqU1RrRVRFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhTUVVQQ3NEVEhFelRFSUJIMUVGYTBVVk9oLmlLeURTTjRqU040amlMM1B5TXpQaUwxSHhLOXZDVEFJVVBNQVJaajBpSFNRVVBDc2pVT2t6UEVNa0hmWFdYclVXWThIUkx0LmlIdTNDT1BFalRBMERIb1FWT2hMVVVCOHpUQ3dUUVZVRFNoLmhjZ3dWY2swaUh2M2hMeWpTTjRqU040UGlNeVRTTTNIaUh1M0NPUEVqVEEwREhvUVZPaExVVk5NakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hMVVZOTVRRTkVqUExVakhmWFdYclVXWThIUkx0LmlIdTNDT1BFalRBMERIb1FWT2hUa1NJTTBTTklCSDFFRmEwVVZPaEhpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIVmtqUERVRFNBa2tIZlhXWHJVV1k4SEJMdC5TTjRqU040alNOei55TDRUeUwwVGlMaDdoTzcuVVBSRVRTZmpGWThIaFVJSURRRUFFVUhJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSFZralBGRURRRUlCSDFFRmEwVVZPaC5pS3dmU040alNONGp5TTFEU00zRENNeEh4Szl2Q1RBSVVQTUFSWmowaUhWa2pQUkVEVUVJQkgxRUZhMFVWT2hUaUt3VFNONGpTTjNQeU16RGlMdy5TTmg3aE83LlVQUkVUU2ZqRlk4SHhVSFVUUUxRVFFQUUVSaC5oY2d3VmNrMGlIei5pS3ZIeEs5dnlLUEVqVEEwVFFUVWpUUzRDLi4uLi4uLi4uLi5mUlVNVFFQSVdaMUVGY2tRVFh6RUYuQURmUDRBV1h5TUcuQUR2Li56QS4uLi4uLi4uLkpVMFBFQWtib1lXWHpVRlFnUVdYPC9JQ29tcG9uZW50PjwvVlNUM1BsdWdpblN0YXRlPgA=",
+    "vsti_output_gain_db": 0,
+    "vsti_wet_mix": 100.0,
+    "vsti_output_bus_routes": [],
+    "vsti_input_bus_routes": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ",
+     "AI Chorus"
+    ],
+    "vst_fx_bypassed": false,
+    "vst_fx_slot_bypassed": [
+     false,
+     false
+    ],
+    "midi_program": 1,
+    "midi_channel": 0,
+    "synth_profile": "keys",
+    "rendered_audio_path": "",
+    "mute": false,
+    "solo": false,
+    "live_armed": false,
+    "color_hex": "DA61E4",
+    "theme_track_colour": true,
+    "theme_colour_slot": 0,
+    "automation_lanes": [],
+    "arrangement_visible_automation_targets": [],
+    "routing_target": "master",
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 25.0,
+      "Param EQ Gain 2": 30.555555555555557,
+      "Param EQ Gain 3": 44.44444444444444,
+      "Param EQ Gain 4": 52.77777777777778,
+      "Param EQ Gain 5": 61.72222222222222,
+      "Param EQ Gain 6": 53.361111111111114,
+      "Param EQ Gain 7": 42.77777777777778,
+      "Param EQ Freq 5": 50.96940525018881,
+      "Param EQ Q 5": 6.324786324786325
+     },
+     "AI Chorus": {
+      "FX Mix": 8,
+      "Timing Mode": 0,
+      "FX Rate": 1.0183639398998328,
+      "FX Intensity": 19,
+      "FX Spread": 25,
+      "FX Colour": 54
+     }
+    },
+    "mix_key": false
+   }
+  ],
+  "vsti_paths": [],
+  "vsti_folder_paths": [],
+  "sample_paths": [],
+  "vsti_rack": [
+   {
+    "name": "Virus Synth",
+    "path": "@bundled/Virus Synth.vst3",
+    "plugin_name": "Virus Synth",
+    "is_instrument": true,
+    "is_effect": false,
+    "category": "Instrument",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Parametric EQ",
+    "path": "@bundled/AI Parametric EQ.vst3",
+    "plugin_name": "AI Parametric EQ",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Chorus",
+    "path": "@bundled/AI Chorus.vst3",
+    "plugin_name": "AI Chorus",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   }
+  ],
+  "sample_assets": [],
+  "sample_clips": [],
+  "midi_patterns": [
+   {
+    "id": "rubber-edge-1-1",
+    "name": "Rubber edge",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "notes": [
+     {
+      "start_tick": 4,
+      "duration_tick": 324,
+      "pitch": 33,
+      "velocity": 115,
+      "selected": false
+     },
+     {
+      "start_tick": 724,
+      "duration_tick": 103,
+      "pitch": 45,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 844,
+      "duration_tick": 223,
+      "pitch": 35,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1084,
+      "duration_tick": 223,
+      "pitch": 36,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1324,
+      "duration_tick": 103,
+      "pitch": 35,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1444,
+      "duration_tick": 223,
+      "pitch": 33,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1684,
+      "duration_tick": 223,
+      "pitch": 45,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1924,
+      "duration_tick": 324,
+      "pitch": 44,
+      "velocity": 115,
+      "selected": false
+     },
+     {
+      "start_tick": 2764,
+      "duration_tick": 103,
+      "pitch": 39,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 2884,
+      "duration_tick": 324,
+      "pitch": 32,
+      "velocity": 115,
+      "selected": false
+     },
+     {
+      "start_tick": 3604,
+      "duration_tick": 223,
+      "pitch": 31,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 3844,
+      "duration_tick": 324,
+      "pitch": 32,
+      "velocity": 115,
+      "selected": false
+     },
+     {
+      "start_tick": 4804,
+      "duration_tick": 223,
+      "pitch": 32,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5044,
+      "duration_tick": 103,
+      "pitch": 42,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5164,
+      "duration_tick": 103,
+      "pitch": 44,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5284,
+      "duration_tick": 103,
+      "pitch": 40,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5404,
+      "duration_tick": 103,
+      "pitch": 37,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5524,
+      "duration_tick": 103,
+      "pitch": 35,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5644,
+      "duration_tick": 103,
+      "pitch": 37,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5763,
+      "duration_tick": 104,
+      "pitch": 35,
+      "velocity": 108,
+      "selected": false
+     }
+    ]
+   }
+  ],
+  "midi_sections": [
+   {
+    "track_index": 0,
+    "pattern_id": "rubber-edge-1-1",
+    "name": "Rubber edge",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "start_tick": 0,
+    "start_sec": 0.0,
+    "duration_sec": 8.135593220338983
+   }
+  ],
+  "duck_db": 0.0,
+  "duck_release_ms": 132,
+  "compressor_db": -9,
+  "output_ceiling_db": -1.5,
+  "stereo_width": 1.0,
+  "remove_dc": true
+ },
+ "ui": {}
+}

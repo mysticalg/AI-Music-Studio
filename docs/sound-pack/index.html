@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cover sounds · Mutagen AI Music Studio</title>
+  <meta name="theme-color" content="#10100f">
+  <meta name="description" content="Audition 94 drum, guitar, bass and synth sounds from Knight Rider, Thriller, Good Life and Discovery. Download the Mutagen tracks with effects or the dry VST3 patches.">
+  <link rel="icon" href="studio.svg">
+  <link rel="stylesheet" href="bank.css">
+  <script src="catalog.js" defer></script>
+  <script src="bank.js" defer></script>
+</head>
+<body>
+  <svg aria-hidden="true" width="0" height="0" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="get" viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 16v4h16v-4"/></symbol>
+    <symbol id="search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="guitar" viewBox="0 0 32 32"><path d="M22 3l4 4m-7 6 8-8 2 2-8 8M15 10c-4-.8-5 2-6 5s-6 .6-6 6c0 4 4 8 8 8 5.5 0 3-5 6-6s5.8-2 5-6M8 20l4 4"/><circle cx="14.5" cy="17.5" r="2"/></symbol>
+    <symbol id="all" viewBox="0 0 32 32"><path d="M4 4h9v9H4zM19 4h9v9h-9zM4 19h9v9H4zM19 19h9v9h-9z"/></symbol>
+  </svg>
+  <header>
+    <a class="brand" href="../#covers"><img src="studio.svg" width="38" height="27" alt="">Mutagen</a>
+    <span class="label">Sound library</span>
+    <a class="back" href="../#covers">←&nbsp; Covers</a>
+  </header>
+  <main>
+    <section class="title">
+      <div><h1>Cover sounds<span>.</span></h1><p>94 performances · 86 distinct patches · 10 instruments</p></div>
+      <a class="pack" href="../projects/mutagen-cover-sounds.zip" download><svg><use href="#get"/></svg> Download all <small>ZIP</small></a>
+    </section>
+    <details>
+      <summary>Using the sounds in Mutagen</summary>
+      <div class="help">
+        <p><strong>Hear the phrase</strong>Open a .aims file in Mutagen 0.4.4 or later. Adjust the notes, automation and effects to taste. The preview levels are matched for browsing.</p>
+        <p><strong>Install the banks</strong>Choose File → Add Track From Sound → Open Sounds Folder. Copy the five folders inside Sounds there, then choose a sound from the same menu.</p>
+        <p><strong>Keep your notes</strong>Right-click an instrument track and choose Load Sound and FX. This replaces the sound and inserts, and disables existing plug-in automation. Undo restores them.</p>
+        <p><strong>Start dry</strong>Load the .vstpreset in a compatible host with the named Mutagen instrument. It includes the instrument settings without the studio inserts or MIDI phrase.</p>
+      </div>
+    </details>
+    <nav id="banks" aria-label="Sound banks"></nav>
+    <div class="filters">
+      <label class="search"><svg><use href="#search"/></svg><input id="q" type="search" aria-label="Search sounds and effects" placeholder="Search sounds and effects" autocomplete="off"></label>
+      <select id="instrument" aria-label="Instrument"><option value="">All instruments</option></select>
+      <output id="summary" aria-live="polite"></output>
+    </div>
+    <div id="error" role="alert"></div>
+    <div class="columns"><span>Sound / Instrument</span><span>Preview</span><span>Insert chain</span><span>Download</span></div>
+    <ol id="sounds" aria-label="Sounds"></ol>
+    <section id="empty" hidden><p>No matching sounds</p><button>Clear filters</button></section>
+    <noscript>Turn on JavaScript to hear the previews. The full pack is also available as a ZIP.</noscript>
+    <audio preload="none"></audio>
+  </main>
+  <footer><span>Mutagen AI Music Studio · 0.4.4</span><a href="#top">Back to top ↑</a></footer>
+</body>
+</html>

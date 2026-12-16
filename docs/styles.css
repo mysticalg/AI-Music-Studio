@@ -686,6 +686,10 @@ footer nav { color: var(--muted); font-size: 13px; }
 .play-all { min-height: 36px; }
 .album-line button:hover, .projects:hover, .show-all:hover { text-decoration: underline; }
 .playlist .session-note { text-align: center; }
+.cover-bank { display: inline-flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+.cover-bank a { color: var(--accent); font-weight: 600; }
+.cover-bank a:hover { text-decoration: underline; }
+.cover-bank a:last-child { color: var(--muted); font-weight: 500; }
 .playlist ol { max-height: 311px; overflow-y: auto; scrollbar-color: var(--dim) transparent; scrollbar-width: thin; padding-right: 8px; }
 .track .tempo .song-key { display: block; margin-top: 3px; font-size: 11px; }
 .playlist .track { padding-inline: 4px; }

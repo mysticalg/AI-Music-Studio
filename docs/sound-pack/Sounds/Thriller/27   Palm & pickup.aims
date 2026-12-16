@@ -1,0 +1,1181 @@
+{
+ "format": "ai_music_studio_project",
+ "version": 12,
+ "saved_at_unix": 1797304660,
+ "project": {
+  "bpm": 118,
+  "time_signature_numerator": 4,
+  "time_signature_denominator": 4,
+  "default_pattern_ticks": 7680,
+  "default_pattern_bars": 4,
+  "quantize_enabled": true,
+  "quantize_div": 16,
+  "quantize_triplet": false,
+  "key_quantize_root": 0,
+  "key_quantize_scale": "chromatic",
+  "piano_roll_visible_pitch_min": 12,
+  "piano_roll_visible_pitch_max": 120,
+  "arrangement_snap_ticks": 120,
+  "loop_enabled": false,
+  "metronome_enabled": false,
+  "left_locator_tick": 0,
+  "right_locator_tick": 7680,
+  "playhead_tick": 0,
+  "left_locator_sec": 0.0,
+  "right_locator_sec": 8.135593220338983,
+  "playhead_sec": 0,
+  "master_volume": 1.0,
+  "master_fx_chain": [],
+  "master_fx_bypassed": false,
+  "master_fx_slot_bypassed": [],
+  "shared_fx_buses": [],
+  "tracks": [
+   {
+    "name": "Palm & pickup",
+    "track_type": "instrument",
+    "notes": [
+     {
+      "start_tick": 365,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 368,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 372,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 375,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 725,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 728,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 732,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 735,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 965,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 968,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 972,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 975,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1325,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 1328,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 1332,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 1335,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 1685,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1688,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1692,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1695,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1925,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1928,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1932,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1935,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2285,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2288,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2292,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2295,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2645,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2648,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2652,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2655,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2885,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2888,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2892,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2895,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3245,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 3248,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 3252,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 3255,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 3605,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3608,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3612,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3615,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3845,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3848,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3852,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3855,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4205,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 4208,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 4212,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 4215,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 4565,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4568,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4572,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4575,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4805,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4808,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4812,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4815,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 5165,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 5168,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 5172,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 5175,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 5525,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 5528,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 5532,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 5535,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     }
+    ],
+    "volume": 0.5400769868813627,
+    "pan": 0.0,
+    "instrument": "AI Clean Guitar",
+    "instrument_mode": "VSTI Rack",
+    "rack_vsti": "AI Clean Guitar",
+    "plugins": [],
+    "vsti_parameters": {
+     "Preset": 0.0,
+     "Pickup": 63.0,
+     "Pick point": 30.0000019,
+     "Hardness": 68.0,
+     "Palm mute": 43.0,
+     "String age": 28.0,
+     "Sustain": 44.0,
+     "Release": 14.0,
+     "Fret noise": 33.0,
+     "Tone": 76.0,
+     "Body": 35.0,
+     "Drive": 18.0,
+     "Width": 32.0,
+     "Fine tune": 50.0,
+     "Vibrato": 3.3333335,
+     "Rate": 44.0336151,
+     "Level": 63.0,
+     "Wah mix": 0.0,
+     "Pedal": 57.0,
+     "Resonance": 46.0,
+     "Touch": 32.0,
+     "Automation Bypass": 0.0
+    },
+    "vsti_state_path": "",
+    "vsti_state_b64": "VkMyIfkEAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VlNUM1BsdWdpblN0YXRlPjxJQ29tcG9uZW50Pjg3Ny5WTWpMZ2Z4Li4uLk8rZldhckFoY2tJMmJvOGxhOEhSTHQuaUhmVGxhaThGWW80MVk4SFJVVFlUSzNIeE85LkJPRXdUUUNRa1RJTURIdkVGY2lnVk9oLmlIOXZDVEFJVVBNQVJaajBpSEFVRVVPMFRQVGt6U05JVFZQRXpUU0lCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIQjhEUVlJQkgxRUZhMFVWT2hMU010LmlIdTNDT1BFalRBMERIb1FWT2hQalRJWVVRaC5oY2d3VmNrMGlId2ZpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIRmtqU0VJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEZJVVFUSUJIMUVGYTBVVk9oTHlMdC5pSHUzQ09QRWpUQTBESG9RVk9oZlRQUlFqU0VNMFRoLmhjZ3dWY2swaUgxZmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMVWpVRXdqSGZYV1hyVVdZOEhoTXkzQkxoN2hPNy5VUFJFVFNmakZZOEhCVEF3VFNoLmhjZ3dWY2swaUh6TGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhQa3pQS0EwU0k0RFVoLmhjZ3dWY2swaUh5LmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhQa3pQS1VFVGguaGNnd1ZjazBpSDFMaUt2SHhLOXZDVEFJVVBNQVJaajBpSFBJVVFTVURVaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SGhURXdUUUFNVVFoLmhjZ3dWY2swaUh3UGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhSa2pTR0lCSDFFRmEwVVZPaFBDTXQuaUh1M0NPUEVqVEEwREhvUVZPaFAwU05VakhmWFdYclVXWThIeE0xM0JMaDdoTzcuVVBSRVRTZmpGWThIaFVJSURRRUFFVUhJQkgxRUZhMFVWT2hIaUt2SHhLOXZDVEFJVVBNQVJaajBpSFZralBSRURVRUlCSDFFRmEwVVZPaFRpS3lMU040alNOMWJTTTJUQ0wyTGlMaDdoTzcuVVBSRVRTZmpGWThIeFVBZ1RTSWdrSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaGJVUEhBMFNTSUJIMUVGYTBVVk9oVHlNdC5pSHUzQ09QRWpUQTBESG9RVk9oYlVQSElVUVNJQkgxRUZhMFVWT2hQaU10LmlIdTNDT1BFalRBMERIb1FWT2hiVVBITTBVRVVEVGguaGNnd1ZjazBpSHlIaUt2SHhLOXZDVEFJVVBNQVJaajBpSFdVVFBSSUJIMUVGYTBVVk9oSENOdC5pSHUzQ09QRWpUQTBESG9RVk9oYlVSRFFFUmguaGNnd1ZjazBpSHlIaUt2SHhLOXZ5S0V3VFFDUWtUSU1qTy4uLi4uLi4uLi4uLkpVMFBFQWtib1lXWHpVRlFnUVdYLkRQLkJrR2JnTTJiLkRQLkMuUEcuLi4uLi4uLi5uVFVDVURUeGtsY2dRV1lERUZjZ0E8L0lDb21wb25lbnQ+PC9WU1QzUGx1Z2luU3RhdGU+AA==",
+    "vsti_output_gain_db": 0,
+    "vsti_wet_mix": 100.0,
+    "vsti_output_bus_routes": [],
+    "vsti_input_bus_routes": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ",
+     "AI Compressor",
+     "AI Reverb"
+    ],
+    "vst_fx_bypassed": false,
+    "vst_fx_slot_bypassed": [
+     false,
+     false,
+     false
+    ],
+    "midi_program": 1,
+    "midi_channel": 0,
+    "synth_profile": "keys",
+    "rendered_audio_path": "",
+    "mute": false,
+    "solo": false,
+    "live_armed": false,
+    "color_hex": "DA61E4",
+    "theme_track_colour": true,
+    "theme_colour_slot": 0,
+    "automation_lanes": [
+     {
+      "target": "volume",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": 0.5400769868813627
+       },
+       {
+        "tick": 1920,
+        "value": 0.46137276208233763
+       },
+       {
+        "tick": 5812,
+        "value": 0.45403731189189794
+       }
+      ]
+     }
+    ],
+    "arrangement_visible_automation_targets": [],
+    "routing_target": "master",
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 19.444444444444443,
+      "Param EQ Gain 2": 36.111111111111114,
+      "Param EQ Gain 3": 54.166666666666664,
+      "Param EQ Freq 3": 27.472584495290132,
+      "Param EQ Q 3": 4.273504273504273,
+      "Param EQ Gain 4": 46.111111111111114,
+      "Param EQ Freq 4": 33.26238325577844,
+      "Param EQ Q 4": 9.4017094017094,
+      "Param EQ Gain 5": 56.666666666666664,
+      "Param EQ Freq 5": 47.78893531242467,
+      "Param EQ Q 5": 8.461538461538462,
+      "Param EQ Gain 6": 53.361111111111114,
+      "Param EQ Gain 7": 44.44444444444444
+     },
+     "AI Compressor": {
+      "FX Mix": 59,
+      "Threshold": 52.083333333333336,
+      "Ratio": 9.473684210526315,
+      "Comp Attack": 4.452226113056528,
+      "Comp Release": 12.727272727272727,
+      "Makeup Gain": 5
+     },
+     "AI Reverb": {
+      "FX Mix": 6,
+      "Reverb Time": 11,
+      "Reverb Damping": 61,
+      "FX Spread": 61
+     }
+    },
+    "mix_key": false
+   }
+  ],
+  "vsti_paths": [],
+  "vsti_folder_paths": [],
+  "sample_paths": [],
+  "vsti_rack": [
+   {
+    "name": "AI Clean Guitar",
+    "path": "@bundled/AI Clean Guitar.vst3",
+    "plugin_name": "AI Clean Guitar",
+    "is_instrument": true,
+    "is_effect": false,
+    "category": "Instrument",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Parametric EQ",
+    "path": "@bundled/AI Parametric EQ.vst3",
+    "plugin_name": "AI Parametric EQ",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Compressor",
+    "path": "@bundled/AI Compressor.vst3",
+    "plugin_name": "AI Compressor",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Reverb",
+    "path": "@bundled/AI Reverb.vst3",
+    "plugin_name": "AI Reverb",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   }
+  ],
+  "sample_assets": [],
+  "sample_clips": [],
+  "midi_patterns": [
+   {
+    "id": "palm-&-pickup-1-1",
+    "name": "Palm & pickup",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "notes": [
+     {
+      "start_tick": 365,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 368,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 372,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 375,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 725,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 728,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 732,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 735,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 965,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 968,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 972,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 975,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1325,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 1328,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 1332,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 1335,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 1685,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1688,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1692,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1695,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1925,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1928,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1932,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 1935,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2285,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2288,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2292,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2295,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2645,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2648,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2652,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2655,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2885,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2888,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2892,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 2895,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3245,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 3248,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 3252,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 3255,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 3605,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3608,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3612,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3615,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3845,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3848,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3852,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3855,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4205,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 4208,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 4212,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 4215,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 4565,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4568,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4572,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4575,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4805,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4808,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4812,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4815,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 5165,
+      "duration_tick": 67,
+      "pitch": 54,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 5168,
+      "duration_tick": 67,
+      "pitch": 58,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 5172,
+      "duration_tick": 67,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 5175,
+      "duration_tick": 67,
+      "pitch": 66,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 5525,
+      "duration_tick": 158,
+      "pitch": 54,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 5528,
+      "duration_tick": 158,
+      "pitch": 58,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 5532,
+      "duration_tick": 158,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 5535,
+      "duration_tick": 158,
+      "pitch": 66,
+      "velocity": 96,
+      "selected": false
+     }
+    ]
+   }
+  ],
+  "midi_sections": [
+   {
+    "track_index": 0,
+    "pattern_id": "palm-&-pickup-1-1",
+    "name": "Palm & pickup",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "start_tick": 0,
+    "start_sec": 0.0,
+    "duration_sec": 8.135593220338983
+   }
+  ],
+  "duck_db": 0.0,
+  "duck_release_ms": 132,
+  "compressor_db": -9,
+  "output_ceiling_db": -1.5,
+  "stereo_width": 1.0,
+  "remove_dc": true
+ },
+ "ui": {}
+}

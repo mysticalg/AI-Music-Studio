@@ -1,0 +1,2048 @@
+{
+ "format": "ai_music_studio_project",
+ "version": 12,
+ "saved_at_unix": 1797304660,
+ "project": {
+  "bpm": 121,
+  "time_signature_numerator": 4,
+  "time_signature_denominator": 4,
+  "default_pattern_ticks": 7680,
+  "default_pattern_bars": 4,
+  "quantize_enabled": true,
+  "quantize_div": 16,
+  "quantize_triplet": false,
+  "key_quantize_root": 0,
+  "key_quantize_scale": "chromatic",
+  "piano_roll_visible_pitch_min": 12,
+  "piano_roll_visible_pitch_max": 120,
+  "arrangement_snap_ticks": 120,
+  "loop_enabled": false,
+  "metronome_enabled": false,
+  "left_locator_tick": 0,
+  "right_locator_tick": 7680,
+  "playhead_tick": 0,
+  "left_locator_sec": 0.0,
+  "right_locator_sec": 7.933884297520661,
+  "playhead_sec": 0,
+  "master_volume": 1.0,
+  "master_fx_chain": [],
+  "master_fx_bypassed": false,
+  "master_fx_slot_bypassed": [],
+  "shared_fx_buses": [],
+  "tracks": [
+   {
+    "name": "Detroit stab",
+    "track_type": "instrument",
+    "notes": [
+     {
+      "start_tick": 120,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 120,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 120,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 99,
+      "selected": false
+     },
+     {
+      "start_tick": 240,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 240,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 240,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 360,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 360,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 360,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 480,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 60,
+      "selected": false
+     },
+     {
+      "start_tick": 480,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 480,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 600,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 600,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 600,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 720,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 720,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 720,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 960,
+      "duration_tick": 69,
+      "pitch": 40,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 960,
+      "duration_tick": 69,
+      "pitch": 43,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 960,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 1080,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 107,
+      "selected": false
+     },
+     {
+      "start_tick": 1080,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 1080,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 1320,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 1320,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 1320,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1440,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 1440,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 1440,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1560,
+      "duration_tick": 69,
+      "pitch": 40,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 1560,
+      "duration_tick": 69,
+      "pitch": 43,
+      "velocity": 58,
+      "selected": false
+     },
+     {
+      "start_tick": 1560,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 56,
+      "selected": false
+     },
+     {
+      "start_tick": 1680,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 110,
+      "selected": false
+     },
+     {
+      "start_tick": 1680,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 1680,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 1800,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 64,
+      "selected": false
+     },
+     {
+      "start_tick": 1800,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 63,
+      "selected": false
+     },
+     {
+      "start_tick": 1800,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 1920,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 1920,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 1920,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 2040,
+      "duration_tick": 58,
+      "pitch": 47,
+      "velocity": 70,
+      "selected": false
+     },
+     {
+      "start_tick": 2040,
+      "duration_tick": 58,
+      "pitch": 50,
+      "velocity": 69,
+      "selected": false
+     },
+     {
+      "start_tick": 2040,
+      "duration_tick": 58,
+      "pitch": 54,
+      "velocity": 67,
+      "selected": false
+     },
+     {
+      "start_tick": 2160,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 66,
+      "selected": false
+     },
+     {
+      "start_tick": 2160,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 64,
+      "selected": false
+     },
+     {
+      "start_tick": 2160,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 2280,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 2280,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 103,
+      "selected": false
+     },
+     {
+      "start_tick": 2280,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 100,
+      "selected": false
+     },
+     {
+      "start_tick": 2520,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 67,
+      "selected": false
+     },
+     {
+      "start_tick": 2520,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 66,
+      "selected": false
+     },
+     {
+      "start_tick": 2520,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 64,
+      "selected": false
+     },
+     {
+      "start_tick": 2640,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 2640,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 2640,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 2880,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 63,
+      "selected": false
+     },
+     {
+      "start_tick": 2880,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 2880,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 60,
+      "selected": false
+     },
+     {
+      "start_tick": 3000,
+      "duration_tick": 95,
+      "pitch": 42,
+      "velocity": 111,
+      "selected": false
+     },
+     {
+      "start_tick": 3000,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 109,
+      "selected": false
+     },
+     {
+      "start_tick": 3000,
+      "duration_tick": 95,
+      "pitch": 49,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 3240,
+      "duration_tick": 69,
+      "pitch": 42,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 3240,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 60,
+      "selected": false
+     },
+     {
+      "start_tick": 3240,
+      "duration_tick": 69,
+      "pitch": 49,
+      "velocity": 58,
+      "selected": false
+     },
+     {
+      "start_tick": 3360,
+      "duration_tick": 95,
+      "pitch": 42,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 3360,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 3360,
+      "duration_tick": 95,
+      "pitch": 49,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 3600,
+      "duration_tick": 69,
+      "pitch": 42,
+      "velocity": 66,
+      "selected": false
+     },
+     {
+      "start_tick": 3600,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 65,
+      "selected": false
+     },
+     {
+      "start_tick": 3600,
+      "duration_tick": 69,
+      "pitch": 49,
+      "velocity": 63,
+      "selected": false
+     },
+     {
+      "start_tick": 3720,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 3720,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 3720,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 3960,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 3960,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 3960,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 99,
+      "selected": false
+     },
+     {
+      "start_tick": 4080,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 4080,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 4080,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 4200,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 4200,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 4200,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 4320,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 60,
+      "selected": false
+     },
+     {
+      "start_tick": 4320,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 4320,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 4440,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 4440,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 4440,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 4560,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 4560,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 4560,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 4800,
+      "duration_tick": 69,
+      "pitch": 40,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 4800,
+      "duration_tick": 69,
+      "pitch": 43,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 4800,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 4920,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 107,
+      "selected": false
+     },
+     {
+      "start_tick": 4920,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 4920,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 5160,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 5160,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 5160,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5280,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 5280,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 5280,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5400,
+      "duration_tick": 69,
+      "pitch": 40,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 5400,
+      "duration_tick": 69,
+      "pitch": 43,
+      "velocity": 58,
+      "selected": false
+     },
+     {
+      "start_tick": 5400,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 56,
+      "selected": false
+     },
+     {
+      "start_tick": 5520,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 110,
+      "selected": false
+     },
+     {
+      "start_tick": 5520,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 5520,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 5640,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 64,
+      "selected": false
+     },
+     {
+      "start_tick": 5640,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 63,
+      "selected": false
+     },
+     {
+      "start_tick": 5640,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 5760,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 5760,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 5760,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     }
+    ],
+    "volume": 0.5396096865303999,
+    "pan": 0.0,
+    "instrument": "Virus Synth",
+    "instrument_mode": "VSTI Rack",
+    "rack_vsti": "Virus Synth",
+    "plugins": [],
+    "vsti_parameters": {
+     "Preset": 0.0,
+     "Osc Type": 11.1111116,
+     "Osc 2 Type": 11.1111116,
+     "Osc 3 Type": 0.0,
+     "Sample Bank": 0.0,
+     "Sample Start": 0.0,
+     "Sample End": 100.0,
+     "Master Level": 28.0,
+     "Mono Enabled": 0.0,
+     "Unison": 100.0,
+     "Detune": 4.0,
+     "FM Amount": 5.0999999,
+     "Sync": 1.0,
+     "Osc Note Length Gate": 89.9874878,
+     "Portamento": 0.0,
+     "Osc 1 Semitone": 50.0,
+     "Osc 1 Detune": 50.0,
+     "Osc 1 Pulse Width": 45.5555573,
+     "Osc 2 Pulse Width": 63.3333321,
+     "Osc 3 Semitone": 50.0,
+     "Osc 3 Detune": 47.5,
+     "Osc 3 Pulse Width": 34.4444466,
+     "Osc 2 Semitone": 75.0,
+     "Osc 2 Detune": 52.4999962,
+     "Osc 2 Mix": 39.9999962,
+     "Sub Osc Level": 9.0,
+     "Osc 3 Enabled": 100.0,
+     "Noise Level": 14.999999,
+     "Ring Mod": 4.0,
+     "Ring Mod Enabled": 100.0,
+     "FM Enabled": 100.0,
+     "Sync Enabled": 100.0,
+     "Amp Attack": 0.0,
+     "Amp Decay": 1.9001901,
+     "Amp Sustain": 22.0,
+     "Amp Release": 0.8000801,
+     "Filter Attack": 0.0,
+     "Filter Decay": 1.1001101,
+     "Filter Sustain": 18.0,
+     "Filter Release": 0.90009,
+     "Envelope Curve": 26.0,
+     "Filter Type": 0.0,
+     "Filter 2 Type": 66.6666718,
+     "Filter 1 Enabled": 100.0,
+     "Filter 2 Enabled": 0.0,
+     "Cutoff": 14.1641645,
+     "Cutoff 2": 26.9269257,
+     "Resonance": 6.969697,
+     "Resonance 2": 1.4141417,
+     "Filter Env Amount": 47.0,
+     "Filter Balance": 28.0,
+     "Panorama": 50.0,
+     "Keyfollow": 0.0,
+     "LFO1 Rate": 0.3254067,
+     "LFO1 Shape": 0.0,
+     "LFO1 Enabled": 0.0,
+     "LFO1 Env Mode": 0.0,
+     "LFO1 Amount": 50.0,
+     "LFO1 Destination": 0.0,
+     "LFO1 Assign Destination": 0.0,
+     "LFO1 -> Pitch": 0.0,
+     "LFO2 Rate": 0.4255319,
+     "LFO2 Shape": 0.0,
+     "LFO2 Enabled": 0.0,
+     "LFO2 Env Mode": 0.0,
+     "LFO2 Amount": 50.0,
+     "LFO2 Destination": 50.0,
+     "LFO2 Assign Destination": 0.0,
+     "LFO2 -> Filter": 0.0,
+     "Arp Mode": 0.0,
+     "Arp Enabled": 0.0,
+     "Arp Pattern": 0.0,
+     "Arp Octaves": 0.0,
+     "Arp Rate": 23.8095245,
+     "Arp Swing": 0.0,
+     "Arp Gate": 54.2253571,
+     "Rhythm Gate Rate": 24.4094486,
+     "LFO3 Enabled": 0.0,
+     "LFO3 Shape": 0.0,
+     "LFO3 Env Mode": 100.0,
+     "LFO3 Amount": 0.0,
+     "LFO3 Destination": 100.0,
+     "LFO3 Assign Destination": 30.0000019,
+     "Rhythm Gate Depth": 0.0,
+     "FX Type": 42.8571434,
+     "Saturation Type": 0.0,
+     "FX Mix": 0.0,
+     "FX Intensity": 0.0,
+     "FX Rate": 3.3388979,
+     "FX Colour": 53.9999962,
+     "FX Spread": 48.0,
+     "Delay Send": 0.0,
+     "Delay Time": 26.9565201,
+     "Delay Feedback": 30.434782,
+     "Reverb Mix": 0.0,
+     "Reverb Time": 42.2222214,
+     "Reverb Damping": 39.9999962,
+     "Low EQ Gain": 50.0,
+     "Low EQ Freq": 15.5172405,
+     "Low EQ Q": 22.727272,
+     "Mid EQ Gain": 50.0,
+     "Mid EQ Freq": 16.2436543,
+     "Mid EQ Q": 10.3896093,
+     "High EQ Gain": 50.0,
+     "High EQ Freq": 25.6756744,
+     "High EQ Q": 22.727272,
+     "Matrix 1 Source": 0.0,
+     "Matrix 1 Target 1 Amount": 50.0,
+     "Matrix 1 Target 1 Destination": 0.0,
+     "Matrix 1 Target 2 Amount": 50.0,
+     "Matrix 1 Target 2 Destination": 0.0,
+     "Matrix 1 Target 3 Amount": 50.0,
+     "Matrix 1 Target 3 Destination": 0.0,
+     "Matrix 2 Source": 0.0,
+     "Matrix 2 Target 1 Amount": 50.0,
+     "Matrix 2 Target 1 Destination": 0.0,
+     "Matrix 2 Target 2 Amount": 50.0,
+     "Matrix 2 Target 2 Destination": 0.0,
+     "Matrix 2 Target 3 Amount": 50.0,
+     "Matrix 2 Target 3 Destination": 0.0,
+     "Matrix 3 Source": 0.0,
+     "Matrix 3 Target 1 Amount": 50.0,
+     "Matrix 3 Target 1 Destination": 0.0,
+     "Matrix 3 Target 2 Amount": 50.0,
+     "Matrix 3 Target 2 Destination": 0.0,
+     "Matrix 3 Target 3 Amount": 50.0,
+     "Matrix 3 Target 3 Destination": 0.0,
+     "Matrix 4 Source": 0.0,
+     "Matrix 4 Target 1 Amount": 50.0,
+     "Matrix 4 Target 1 Destination": 0.0,
+     "Matrix 4 Target 2 Amount": 50.0,
+     "Matrix 4 Target 2 Destination": 0.0,
+     "Matrix 4 Target 3 Amount": 50.0,
+     "Matrix 4 Target 3 Destination": 0.0,
+     "Matrix 5 Source": 0.0,
+     "Matrix 5 Target 1 Amount": 50.0,
+     "Matrix 5 Target 1 Destination": 0.0,
+     "Matrix 5 Target 2 Amount": 50.0,
+     "Matrix 5 Target 2 Destination": 0.0,
+     "Matrix 5 Target 3 Amount": 50.0,
+     "Matrix 5 Target 3 Destination": 0.0,
+     "Matrix 6 Source": 0.0,
+     "Matrix 6 Target 1 Amount": 50.0,
+     "Matrix 6 Target 1 Destination": 0.0,
+     "Matrix 6 Target 2 Amount": 50.0,
+     "Matrix 6 Target 2 Destination": 0.0,
+     "Matrix 6 Target 3 Amount": 50.0,
+     "Matrix 6 Target 3 Destination": 0.0,
+     "Filter Slope": 0.0,
+     "Filter 2 Slope": 0.0,
+     "Filter Bypass": 0.0,
+     "Automation Bypass": 0.0,
+     "Log Envelope": 100.0,
+     "Glide Mode": 66.6666718,
+     "Pitch Offset": 49.7083321,
+     "Pitch Bend Range": 8.333334,
+     "Vibrato Rate": 42.5210075,
+     "Vibrato Depth": 0.0,
+     "Vibrato Delay": 4.9999995,
+     "Vibrato Fade": 9.5,
+     "Wheel Vibrato": 33.3333359,
+     "Voice Stack": 25.0,
+     "Stack Phase": 35.0,
+     "Osc Brightness": 85.0
+    },
+    "vsti_state_path": "",
+    "vsti_state_b64": "VkMyIecjAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VlNUM1BsdWdpblN0YXRlPjxJQ29tcG9uZW50PjY4MTUuVk1qTGdua0YuLi5PK2ZXYXJBaGNrSTJibzhsYThIUkx0LmlIZlRsYWk4RllvNDFZOEhSVVRZVEszSHhPOS5CT1BFalRBMFRRVFVqVFNBeFRURURVRThrVUVJMFRJOGpTOEh4TGgzQ09QRWpUQTBESG9RVk9oRFRTUEVEVVRFelBLSUJIMUVGYTBVVk9oLmlLdi5TTHYuQ0x2LkNMdlB5TXpqeU16VFNMaDdoTzcuVVBSRVRTZmpGWThIUlBNQUVRRU1UUFlJQkgxRUZhMFVWT2guaUt3akNMNGpTTjRqU04xUGlMeWJpTHdIeEs5dkNUQUlVUE1BUlpqMGlIQTBEVFJVRFNFRXpURUlCSDFFRmEwVVZPaC5pS3ZmU0x2LkNMdi5DTHhMQ056RENOMGZpSHUzQ09QRWpUQTBESG9RVk9oRFRTUE1VVVNRVVBJNGpIZlhXWHJVV1k4SEJMdEhTTDRqU040alNOM2ZDTDJqQ0wyRGlIdTNDT1BFalRBMERIb1FWT2hEalRQVWpTQUlEU0VJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEFJRVRHRURVRUlCSDFFRmEwVVZPaC5pSzNUQ0x2LkNMdkh5TDNQU0wzVHlNNEh4Szl2Q1RBSVVQTUFSWmowaUhBSUVUTThEUUVJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEFJRVRPTURVQVlVUVNJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEFJRVRQRURVVFVqVE5JQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEFJRVRSRURVRUlCSDFFRmEwVVZPaFBpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIQUlFVFNjVVJOY2pIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oRFRVVDhUU0FRVVJPNGpQWUFVUFNNa0hmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hIVFFOUWpUQTR6UUVJQkgxRUZhMFVWT2hIaUt2SHhLOXZDVEFJVVBNQVJaajBpSENVRVVPWWpRaC5oY2d3VmNrMGlIeGZTTXYzQkxoN2hPNy5VUFJFVFNmakZZOEh4UFVRMFNGWWpMaC5oY2d3VmNrMGlIMFBDTHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCUUV3VFBZWVRRRVFqUEFNelJoLmhjZ3dWY2swaUh2M2hMMy5DTHYuQ0x2RFNMNEhDTDRIU05oN2hPNy5VUFJFVFNmakZZOEhCUUV3VFBZTVVRTlFqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaFBUUUxFVFZUa1RTRUlCSDFFRmEwVVZPaC5pS3lYQ0x2LkNMdkRDTXkuU013RENNMkh4Szl2Q1RBSVVQTUFSWmowaUhEVURVVTRUUWguaGNnd1ZjazBpSHYzQkx5alNONGpTTjRqU0x2VFNOeS55THlIeEs5dkNUQUlVUE1BUlpqMGlIRTRqVUNVa1RWVWpIZlhXWHJVV1k4SFJLdjNCTTMuQ0x2LkNMd2pDTDJMQ00zWHlMaDdoTzcuVVBSRVRTZmpGWThIaFFJd0RVQVFFVUFNelJoLmhjZ3dWY2swaUh2M0JMdkRDTHYuQ0x2LkNMemJDTTRiQ00wRGlIdTNDT1BFalRBMERIb1FWT2hYVFJMUUVRRU1UUFlJQkgxRUZhMFVWT2guaUt3RFNMdi5DTHYuU0x6TENMMERTTDBIeEs5dkNUQUlVUE1BUlpqMGlIRmtEU1RValR3VGpTQUlEU0VJQkgxRUZhMFVWT2hEaUt2SHhLOXZDVEFJVVBNQVJaajBpSEZrRFNUVWpUeFRqU0FJRFNFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhGa0RTVFVqVHhMRVNPQVVRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SGhRSXdEVUVJa0xUa0VURUlCSDFFRmEwVVZPaEhpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIRmtEU1RValRCRURTQTR6UEVJQkgxRUZhMFVWT2guaUt4ZkNMdi5DTHYuU0x3amlMdmppTDRIeEs5dkNUQUlVUE1BUlpqMGlIRmtEU1RValRCa0VUQU0wVGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhoUUl3RFVFSVVRTllVUE04VFVOUWtIZlhXWHJVV1k4SEJMdFBpTTRqU040alNOM2ZDTDJqQ0wyRGlIdTNDT1BFalRBMERIb1FWT2hYVFJMUVVRUk1FU09BVVFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIaFFJd0RVRUlFVVlBVVFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIaFFJd0RVUlVEU0VFelRFSUJIMUVGYTBVVk9oLmlLdmpDTDRqU040akNOd1RpTHhUaU12RGlIdTNDT1BFalRBMERIb1FWT2hYVFJMUTBUVU1FVUFralNoLmhjZ3dWY2swaUh2M1JMMmpTTjRqU040SGlMMER5TDRYaUxoN2hPNy5VUFJFVFNmakZZOEhoUU1FVFNPVWtTVElCSDFFRmEwVVZPaFRTTHQuaUh1M0NPUEVqVEEwREhvUVZPaFhUU0U0VFBCd1RRaC5oY2d3VmNrMGlIdzNCTGg3aE83LlVQUkVUU2ZqRlk4SGhRWE16U0w4VFVSSUJIMUVGYTBVVk9oLmlLMExTTjRqU040WFNMM1R5THZIeU15SHhLOXZDVEFJVVBNQVJaajBpSEZnVVJOUVVRTk1VUlRra0hmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hYRFZNa0RWaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SGhRWElVUFRVakhmWFdYclVXWThIQkx0UFNMNGpTTjRqQ04xZkNOMWp5TTNEaUh1M0NPUEVqVEEwREhvUVZPaFhEVlNBa1RFRURRaC5oY2d3VmNrMGlIdjNCTTJqU040alNOM2ppTDJEU0wxTFNOaDdoTzcuVVBSRVRTZmpGWThIaFFYUVVWUFVqSGZYV1hyVVdZOEh4THQuaUh1M0NPUEVqVEEwREhvUVZPaGJEU0lRVFFNOERRRUlCSDFFRmEwVVZPaEhpS3ZIeEs5dkNUQUlVUE1BUlpqMGlISGt6UUhVVFRGSVVRUUlCSDFFRmEwVVZPaFRDTHYuaUt2SHhLOXZDVEFJVVBNQVJaajBpSEhrelFIVVRUR0VUUk5JQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEhrelFIVVRUUUlCSDFFRmEwVVZPaC5pSzMuQ0x2LkNMdkRTTDRIQ0w0SFNOaDdoTzcuVVBSRVRTZmpGWThIeFJFa2tRT3dEU09ja0hmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h2alFPRVNQTThUVU5Ra0hmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h2alFPRVNQU01VUkc0RFFFTUVVaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SEJTRjhUTERVelRUSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMWXpTd1RqU0FJRFNFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMWXpTd1RqU1YwelNEVWpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9odmpRT0VDVElRMFBISUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMWXpTd0hVUFRVakhmWFdYclVXWThIQkx0RHlNNGpTTjRqU054SFNNd0xTTjFIaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9FeVRIRURURUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITFl6U3hEVFNPVWtTVElCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITFl6U3hEelRTa3pRTlFUUVNRa0hmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h2alFPSUNRRU1FVWguaGNnd1ZjazBpSDAzQkxoN2hPNy5VUFJFVFNmakZZOEhCU0Y4akxFNFRQQndUUWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCU0Y4akxFNGpVTThEUUVJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSExZelN4WFRSTFFVUVJJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSExZelN4SFVQVFVqSGZYV1hyVVdZOEhCTHRIU0w0alNONGpTTjNmQ0wyakNMMkRpSHUzQ09QRWpUQTBESG9RVk9odmpRT0l5VEhFRFRFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMWXpTeURUU09Va1NUSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMWXpTeUR6VFNrelFOUVRRU1FrSGZYV1hyVVdZOEhSTHgzQkxoN2hPNy5VUFJFVFNmakZZOEhCU0Y4ekxEVXpUVElCSDFFRmEwVVZPaERDTHQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9NU1FORWpQTFVqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9NU1FOWVVTT1FUUWguaGNnd1ZjazBpSHczQkxoN2hPNy5VUFJFVFNmakZZOEhCU0Y4ekxTZ1RQUFVqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHZ6U0dValNWSUJIMUVGYTBVVk9oRGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMOHpVRUVrUVJVVFRoLmhjZ3dWY2swaUh4SENMdC5pSHUzQ09QRWpUQTBESG9RVk9odnpTV1VUVEdFVFJOSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMOHpVRUVVVGguaGNnd1ZjazBpSHYzQk52LkNMdi5DTHdEU054LlNOeGppSHUzQ09QRWpUQTBESG9RVk9oelRQU1FVUVJ3VFFWVURTaC5oY2d3VmNrMGlIdjNCTXdqU040alNOM1hDTjNYU04yZlNMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdVTEEwelNVNERVd0hCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFZ3RFRTT1VrU1RJaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWEVTUE04VFVOUTBMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnVUxEVXpUVEVpSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYRUNRRU1FVXhIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWd1BUUVNRMExoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdVTFM4VFVSTVRRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElna0xBMHpTVTREVXdIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWeERUU09Va1NUSWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhJU1BNOFRVTlEwTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ2tMRFV6VFRFaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWElDUUVNRVV4SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVnhQVFFTUTBMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElna0xTOFRVUk1UUWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZzBMQTB6U1U0RFV3SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVnlEVFNPVWtTVElpSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYTVNQTThUVU5RMExoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWcwTERVelRURWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhNQ1FFTUVVeEhCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFZ5UFRRU1EwTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZzBMUzhUVVJNVFFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdFTUEwelNVNERVd0hCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFZ6RFRTT1VrU1RJaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWFFTUE04VFVOUTBMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnRU1EVXpUVEVpSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYUUNRRU1FVXhIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWelBUUVNRMExoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdFTVM4VFVSTVRRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnVU1BMHpTVTREVXdIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWMERUU09Va1NUSWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhVU1BNOFRVTlEwTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ1VNRFV6VFRFaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWFVDUUVNRVV4SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVjBQVFFTUTBMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnVU1TOFRVUk1UUWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ2tNQTB6U1U0RFV3SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVjFEVFNPVWtTVElpSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYWVNQTThUVU5RMExoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdrTURVelRURWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhZQ1FFTUVVeEhCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFYxUFRRU1EwTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ2tNUzhUVVJNVFFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNJUVRRUVlqVEVFa0hmWFdYclVXWThIUkx6LkNMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRSRFVUVEdFVFJOSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNa0RRRUVVVGguaGNnd1ZjazBpSHczQkw0alNONGpTTnZQaU15SFNNMWZpSHUzQ09QRWpUQTBESG9RVk9oenpTTjhUUU5FalBMVWpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oM3pTSU1VUUxValVFd2pIZlhXWHJVV1k4SEJMdERDTTRqU040alNOdy5TTTRMQ0x5TGlIdTNDT1BFalRBMERIb1FWT2g3elRDRUNRRVFVVU5VakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2g3elRDRUNUV0lCSDFFRmEwVVZPaC5pS3pYQ0x2LkNMdi5DTnlQQ00xVENMeUh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQd0xVUU1rRFVPNFRRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SHhTU01qTERVRFVVNFRRaC5oY2d3VmNrMGlIdjNCTHpqU040alNOMEh5THdYaUwzUFNMM0h4Szl2Q1RBSVVQTUFSWmowaUhPTTBQeHpUUlhJQkgxRUZhMFVWT2guaUt5alNONGpTTjRiaU13VENOd1BpTHdIeEs5dkNUQUlVUE1BUlpqMGlIT00wUHguMFVoLmhjZ3dWY2swaUh2M2hNeC5DTHYuQ0x2UHlNMWZ5TDJEaU1oN2hPNy5VUFJFVFNmakZZOEh4U1NNakxTVVRTSVEwU05VakhmWFdYclVXWThIUkx4M0JMaDdoTzcuVVBSRVRTZmpGWThIeFNTTWpMVGtFVEVJQkgxRUZhMFVWT2hEaUt2SHhLOXZDVEFJVVBNQVJaajBpSE9NMFB5UFRRVFVrU0VJQkgxRUZhMFVWT2h6Qkx0LlNNdi5DTHYuU0x3amlMdmppTDNqaU1oN2hPNy5VUFJFVFNmakZZOEh4U1NNekxFNFRQQndUUWguaGNnd1ZjazBpSHczQkxoN2hPNy5VUFJFVFNmakZZOEh4U1NNekxQY2tIZlhXWHJVV1k4SEJMdExpTXYuQ0x2LlNMekxDTDBEU0x6YmlIdTNDT1BFalRBMERIb1FWT2g3elRDTXlURTBUUlQ4alNFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQeVBVVlBVakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2g3elRDY1RQVFVqSGZYV1hyVVdZOEh4TXRIQ0x2LkNMdkhDTjFEQ0x4SFNOMEh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQVDhqU0VJQkgxRUZhMFVWT2guaUszUFNONGpTTjRYQ014THlNeER5THdIeEs5dkNUQUlVUE1BUlpqMGlIT00wUFRrRVRFSUJIMUVGYTBVVk9oRGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhQRWpTT0lVUE1FakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2guVVJUTURST1lqUVNVRFVoLmhjZ3dWY2swaUhzLmlLdmJDTHYuQ0wxUENOempDTjBMU013WGlIdTNDT1BFalRBMERIb1FWT2guMFNSUVVQTVVqU1Q4akhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2gua1RFTVVRVElCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIUlV6VE80VFBOTVRRaC5oY2d3VmNrMGlIdjN4TTQuQ0x2LkNMeERDTTBiaU0ySFNMaDdoTzcuVVBSRVRTZmpGWThIaFRFTTBTTkVqU0NVakxoLmhjZ3dWY2swaUh2M2hMei5DTHYuQ0x2alNNeVh5TXpMaUxoN2hPNy5VUFJFVFNmakZZOEhoVEVZVVFSSURRQTBEVGguaGNnd1ZjazBpSHYzeEw0alNONGpTTjJYU0wwZlNMekhTTGg3aE83LlVQUkVUU2ZqRlk4SGhURVlVUVJJVFNJZ2tIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oSFVRVlVqVEJRVVJNVWpIZlhXWHJVV1k4SEJMdFB5TTRqU040akNONEh5TXdEaU15amlIdTNDT1BFalRBMERIb1FWT2hIRVJZUUVSTWNUUFRVeldEVURUVGdqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaEhFUllRRVJNY1RQVFV6V1JFRFVFSUJIMUVGYTBVVk9oZmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhSa2pTRzB6U0RJQkgxRUZhMFVWT2guaUt2TFNONGpTTjRqU053LlNNNExDTHlMaUh1M0NPUEVqVEEwREhvUVZPaEhVUk5jVFNPUVRRTkVqUExVakhmWFdYclVXWThIUkx0LmlIdTNDT1BFalRBMERIb1FWT2hMVVBNQUVTRUlUUE5zakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hMVVBNQUVTRVVqU0RJQkgxRUZhMFVWT2hEaUt2SHhLOXZDVEFJVVBNQVJaajBpSFNFVFNQd1RRU1FVUFJRa0hmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hMVVBUVWtUQVFVUk80RFVZQVVRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SHhUVEV6UEtBRVJBTVVRaC5oY2d3VmNrMGlIdjN4THpqU040alNONFBDTHlqU015VFNNaDdoTzcuVVBSRVRTZmpGWThIeFRURXpQS1kwU0lNVFFTSUJIMUVGYTBVVk9oSGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhTVWtQT00wUExValVFd2pIZlhXWHJVV1k4SEJMdC5DTjRqU040alNOMURpTDBYU04zLlNOaDdoTzcuVVBSRVRTZmpGWThIeFRZNHpQaC5oY2d3VmNrMGlIdjNCTHlqU040alNONGpTTHZUU055LnlMeUh4Szl2Q1RBSVVQTUFSWmowaUhTa2tTQ1VqU0FJRFNFSUJIMUVGYTBVVk9oRGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhVNFRSUzhqU2guaGNnd1ZjazBpSHgzQkxoN2hPNy5VUFJFVFNmakZZOEhoVUlJRFFFd1RQWUlCSDFFRmEwVVZPaC5pS3ZqU040alNONGpDTXZMU04wTFNNMEhpSHUzQ09QRWpUQTBESG9RVk9oWFVSQlFUUVBRRVJoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIaFVJSWpRQVFUUWguaGNnd1ZjazBpSHYzUkwzalNONGpTTjRiaU13VENOd1BpTGg3aE83LlVQUkVUU2ZqRlk4SGhVSUlqVEFRVVFoLmhjZ3dWY2swaUgwM1JMMGpTTjRqQ056YkNNd0hTTHZqaUh1M0NPUEVqVEEwREhvUVZPaGJFUkVVRFNEVURUVGdqSGZYV1hyVVdZOEhCTXYzQkxoN2hPNzdCVEFJVVBNVURVRUkwVDkuLi4uLi4uLi4uLi5uVFVDVURUeGtsY2dRV1lERUZjZ0FQLkFIVGR2RTFieUFQLkFMLi5jLi4uLi4uLi4uZlJVTVRRUElXWjFFRmNrUVRYekVGPC9JQ29tcG9uZW50PjwvVlNUM1BsdWdpblN0YXRlPgA=",
+    "vsti_output_gain_db": 0,
+    "vsti_wet_mix": 100.0,
+    "vsti_output_bus_routes": [],
+    "vsti_input_bus_routes": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ",
+     "AI Bit Crusher",
+     "AI Chorus",
+     "AI Reverb"
+    ],
+    "vst_fx_bypassed": false,
+    "vst_fx_slot_bypassed": [
+     false,
+     false,
+     false,
+     false
+    ],
+    "midi_program": 1,
+    "midi_channel": 0,
+    "synth_profile": "keys",
+    "rendered_audio_path": "",
+    "mute": false,
+    "solo": false,
+    "live_armed": false,
+    "color_hex": "DA61E4",
+    "theme_track_colour": true,
+    "theme_colour_slot": 0,
+    "automation_lanes": [
+     {
+      "target": "vsti_parameter:Cutoff",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": 33.40941
+       },
+       {
+        "tick": 5760,
+        "value": 30.430431
+       },
+       {
+        "tick": 5828,
+        "value": 30.379947
+       }
+      ]
+     },
+     {
+      "target": "volume",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": 0.5396096865304
+       },
+       {
+        "tick": 5828,
+        "value": 0.525984153648884
+       }
+      ]
+     }
+    ],
+    "arrangement_visible_automation_targets": [],
+    "routing_target": "master",
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 25.72222222222222,
+      "Param EQ Gain 2": 52.861111111111114,
+      "Param EQ Gain 3": 43.30555555555556,
+      "Param EQ Gain 4": 55.36111111111111,
+      "Param EQ Gain 5": 49.02777777777778,
+      "Param EQ Freq 5": 52.04964225566995,
+      "Param EQ Q 5": 3.5042735042735047,
+      "Param EQ Gain 6": 71.25,
+      "Param EQ Gain 7": 64.75,
+      "Param EQ Freq 2": 24.31375611077815,
+      "Param EQ Q 2": 5.47008547008547,
+      "Param EQ Freq 3": 28.47373046061331,
+      "Param EQ Q 3": 5.47008547008547,
+      "Param EQ Freq 4": 41.147323377627,
+      "Param EQ Q 4": 5.299145299145301,
+      "Param EQ Freq 6": 63.15275988338359,
+      "Param EQ Q 6": 7.863247863247864,
+      "Param EQ Freq 7": 84.80356261356644,
+      "Param EQ Q 7": 4.017094017094017
+     },
+     "AI Bit Crusher": {
+      "FX Mix": 18,
+      "Bit Depth": 42.857142857142854,
+      "Sample Reduce": 3.225806451612903,
+      "Input Gain": 62.5,
+      "Output Gain": 37.5
+     },
+     "AI Chorus": {
+      "FX Mix": 32,
+      "Timing Mode": 0,
+      "FX Rate": 3.0884808013355594,
+      "FX Intensity": 47,
+      "FX Spread": 92,
+      "FX Colour": 54
+     },
+     "AI Reverb": {
+      "FX Mix": 13,
+      "Reverb Time": 24,
+      "Reverb Damping": 63,
+      "FX Spread": 66
+     }
+    },
+    "mix_key": false
+   }
+  ],
+  "vsti_paths": [],
+  "vsti_folder_paths": [],
+  "sample_paths": [],
+  "vsti_rack": [
+   {
+    "name": "Virus Synth",
+    "path": "@bundled/Virus Synth.vst3",
+    "plugin_name": "Virus Synth",
+    "is_instrument": true,
+    "is_effect": false,
+    "category": "Instrument",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Parametric EQ",
+    "path": "@bundled/AI Parametric EQ.vst3",
+    "plugin_name": "AI Parametric EQ",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Bit Crusher",
+    "path": "@bundled/AI Bit Crusher.vst3",
+    "plugin_name": "AI Bit Crusher",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Chorus",
+    "path": "@bundled/AI Chorus.vst3",
+    "plugin_name": "AI Chorus",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Reverb",
+    "path": "@bundled/AI Reverb.vst3",
+    "plugin_name": "AI Reverb",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   }
+  ],
+  "sample_assets": [],
+  "sample_clips": [],
+  "midi_patterns": [
+   {
+    "id": "detroit-stab-1-1",
+    "name": "Detroit stab",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "notes": [
+     {
+      "start_tick": 120,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 120,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 120,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 99,
+      "selected": false
+     },
+     {
+      "start_tick": 240,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 240,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 240,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 360,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 360,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 360,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 480,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 60,
+      "selected": false
+     },
+     {
+      "start_tick": 480,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 480,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 600,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 600,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 600,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 720,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 720,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 720,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 960,
+      "duration_tick": 69,
+      "pitch": 40,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 960,
+      "duration_tick": 69,
+      "pitch": 43,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 960,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 1080,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 107,
+      "selected": false
+     },
+     {
+      "start_tick": 1080,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 1080,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 1320,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 1320,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 1320,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1440,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 1440,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 1440,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1560,
+      "duration_tick": 69,
+      "pitch": 40,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 1560,
+      "duration_tick": 69,
+      "pitch": 43,
+      "velocity": 58,
+      "selected": false
+     },
+     {
+      "start_tick": 1560,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 56,
+      "selected": false
+     },
+     {
+      "start_tick": 1680,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 110,
+      "selected": false
+     },
+     {
+      "start_tick": 1680,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 1680,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 1800,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 64,
+      "selected": false
+     },
+     {
+      "start_tick": 1800,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 63,
+      "selected": false
+     },
+     {
+      "start_tick": 1800,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 1920,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 1920,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 1920,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 2040,
+      "duration_tick": 58,
+      "pitch": 47,
+      "velocity": 70,
+      "selected": false
+     },
+     {
+      "start_tick": 2040,
+      "duration_tick": 58,
+      "pitch": 50,
+      "velocity": 69,
+      "selected": false
+     },
+     {
+      "start_tick": 2040,
+      "duration_tick": 58,
+      "pitch": 54,
+      "velocity": 67,
+      "selected": false
+     },
+     {
+      "start_tick": 2160,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 66,
+      "selected": false
+     },
+     {
+      "start_tick": 2160,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 64,
+      "selected": false
+     },
+     {
+      "start_tick": 2160,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 2280,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 2280,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 103,
+      "selected": false
+     },
+     {
+      "start_tick": 2280,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 100,
+      "selected": false
+     },
+     {
+      "start_tick": 2520,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 67,
+      "selected": false
+     },
+     {
+      "start_tick": 2520,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 66,
+      "selected": false
+     },
+     {
+      "start_tick": 2520,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 64,
+      "selected": false
+     },
+     {
+      "start_tick": 2640,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 2640,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 2640,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 2880,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 63,
+      "selected": false
+     },
+     {
+      "start_tick": 2880,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 2880,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 60,
+      "selected": false
+     },
+     {
+      "start_tick": 3000,
+      "duration_tick": 95,
+      "pitch": 42,
+      "velocity": 111,
+      "selected": false
+     },
+     {
+      "start_tick": 3000,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 109,
+      "selected": false
+     },
+     {
+      "start_tick": 3000,
+      "duration_tick": 95,
+      "pitch": 49,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 3240,
+      "duration_tick": 69,
+      "pitch": 42,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 3240,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 60,
+      "selected": false
+     },
+     {
+      "start_tick": 3240,
+      "duration_tick": 69,
+      "pitch": 49,
+      "velocity": 58,
+      "selected": false
+     },
+     {
+      "start_tick": 3360,
+      "duration_tick": 95,
+      "pitch": 42,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 3360,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 3360,
+      "duration_tick": 95,
+      "pitch": 49,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 3600,
+      "duration_tick": 69,
+      "pitch": 42,
+      "velocity": 66,
+      "selected": false
+     },
+     {
+      "start_tick": 3600,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 65,
+      "selected": false
+     },
+     {
+      "start_tick": 3600,
+      "duration_tick": 69,
+      "pitch": 49,
+      "velocity": 63,
+      "selected": false
+     },
+     {
+      "start_tick": 3720,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 3720,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 3720,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 3960,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 3960,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 3960,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 99,
+      "selected": false
+     },
+     {
+      "start_tick": 4080,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 62,
+      "selected": false
+     },
+     {
+      "start_tick": 4080,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 4080,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 4200,
+      "duration_tick": 95,
+      "pitch": 45,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 4200,
+      "duration_tick": 95,
+      "pitch": 48,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 4200,
+      "duration_tick": 95,
+      "pitch": 52,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 4320,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 60,
+      "selected": false
+     },
+     {
+      "start_tick": 4320,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 4320,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 4440,
+      "duration_tick": 69,
+      "pitch": 45,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 4440,
+      "duration_tick": 69,
+      "pitch": 48,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 4440,
+      "duration_tick": 69,
+      "pitch": 52,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 4560,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 4560,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 4560,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 4800,
+      "duration_tick": 69,
+      "pitch": 40,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 4800,
+      "duration_tick": 69,
+      "pitch": 43,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 4800,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 57,
+      "selected": false
+     },
+     {
+      "start_tick": 4920,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 107,
+      "selected": false
+     },
+     {
+      "start_tick": 4920,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 4920,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 5160,
+      "duration_tick": 95,
+      "pitch": 40,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 5160,
+      "duration_tick": 95,
+      "pitch": 43,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 5160,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5280,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 5280,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 5280,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 5400,
+      "duration_tick": 69,
+      "pitch": 40,
+      "velocity": 59,
+      "selected": false
+     },
+     {
+      "start_tick": 5400,
+      "duration_tick": 69,
+      "pitch": 43,
+      "velocity": 58,
+      "selected": false
+     },
+     {
+      "start_tick": 5400,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 56,
+      "selected": false
+     },
+     {
+      "start_tick": 5520,
+      "duration_tick": 95,
+      "pitch": 47,
+      "velocity": 110,
+      "selected": false
+     },
+     {
+      "start_tick": 5520,
+      "duration_tick": 95,
+      "pitch": 50,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 5520,
+      "duration_tick": 95,
+      "pitch": 54,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 5640,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 64,
+      "selected": false
+     },
+     {
+      "start_tick": 5640,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 63,
+      "selected": false
+     },
+     {
+      "start_tick": 5640,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 61,
+      "selected": false
+     },
+     {
+      "start_tick": 5760,
+      "duration_tick": 69,
+      "pitch": 47,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 5760,
+      "duration_tick": 69,
+      "pitch": 50,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 5760,
+      "duration_tick": 69,
+      "pitch": 54,
+      "velocity": 102,
+      "selected": false
+     }
+    ]
+   }
+  ],
+  "midi_sections": [
+   {
+    "track_index": 0,
+    "pattern_id": "detroit-stab-1-1",
+    "name": "Detroit stab",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "start_tick": 0,
+    "start_sec": 0.0,
+    "duration_sec": 7.933884297520661
+   }
+  ],
+  "duck_db": 0.0,
+  "duck_release_ms": 132,
+  "compressor_db": -9,
+  "output_ceiling_db": -1.5,
+  "stereo_width": 1.0,
+  "remove_dc": true
+ },
+ "ui": {}
+}

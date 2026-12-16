@@ -1,0 +1,46 @@
+Mutagen   /   Cover sounds
+Studio 0.4.4
+
+Extract the whole archive and open index.html to audition the sounds offline.
+Use the search field for a sound, instrument, effect or song. Click the
+waveform to hear a particular moment. Starting another example stops the
+previous one. Previews have been level matched for quick comparison.
+
+94 examples   /   86 distinct instrument states   /   10 instruments
+
+Knight Rider          25
+Thriller              34
+Good Life             13
+Discovery             20
+Guitar variations      2
+
+Some sounds share the same instrument patch. Their notes, processing or
+articulation differ. The Discovery drums use modeled kits. The private
+recordings and sample libraries used for reference are not included.
+
+Listen and edit
+Open any .aims file in Sounds with Mutagen 0.4.4 or later to hear the
+one-track example. You can change the notes, effects and automation.
+Save your own copy to keep the original intact.
+
+Use the banks
+In Mutagen choose File > Add Track From Sound > Open Sounds Folder.
+Copy the five folders inside Sounds to that folder. Reopen the menu
+and pick a sound to add an empty track with its instrument and effects.
+
+To keep existing notes, right-click an instrument track and choose
+Load Sound and FX. This replaces the instrument and inserts and disables
+the previous plug-in automation. Undo restores the previous settings.
+
+Use a dry patch
+Choose a file under VST3 Presets for the matching instrument in a
+host that supports .vstpreset. The instrument state includes any internal
+processing. The external insert chain and example notes are in .aims.
+
+Studio, installers and complete cover sessions
+https://mysticalg.github.io/AI-Music-Studio/#covers
+
+Session instrument sources and credits
+https://github.com/mysticalg/AI-Music-Studio-VST/blob/68780b8/tools/Session.md
+
+The Archivo and IBM Plex Mono licenses are in fonts.

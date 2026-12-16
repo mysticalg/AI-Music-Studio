@@ -16,11 +16,19 @@ Download an **.aims** file beside any song on the [demo player](https://mystical
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.4 · Play the Linn Mix
+## Mutagen 0.4.4 · Play the cover sessions
+
+**Start with a single sound.** [Audition 94 parts from Knight Rider, Thriller, Good Life and Discovery](https://mysticalg.github.io/AI-Music-Studio/sound-pack/). Pick a track with its complete effects chain or download just the dry VST3 preset. In the studio, choose **File → Add Track From Sound**. You can also [download the whole pack](https://mysticalg.github.io/AI-Music-Studio/projects/mutagen-cover-sounds.zip) and browse it offline.
+
+**Keep your automation.** Push a channel fader while its volume lane is playing. The fader adjusts the level across the curve and the moves you wrote stay in place. Live changes to master processing go straight to the engine without rebuilding the song.
 
 **One pad, two beaters.** Open VEC and choose **Linn Mix**. Hit C1 for a tight attack with a second, lower kick just behind it. Try D1 for the crack of the shell and the rush of wires. Switch to **LinnDrum / Studio** and use the pad arrows to pick the direct sounds. Now you can build the backbeat yourself with the new **Gated Room** insert.
 
-Ten original drum kits give you **429 articulations** across 23 pads. Try the clipped attack of LM-1 / Studio, the softer Cassette version, the electronic toms in Pulse or the rain, footsteps and doors in Soundstage. These models are synthesized and ready to play offline.
+VEC now has **11 kits and 541 named articulations** across 23 pads. Try the clipped attack of LM-1 / Studio, the softer Cassette version, the electronic toms in Pulse or the rain, footsteps and doors in Soundstage. Ten kits use original synthesis. The eleventh, **Live Room**, adds 112 acoustic hits.
+
+**New in AI Sampler.** Pull up Finger DI, switch to Pick DI for more attack or play a chord with Bow Ensemble. All nine Session voices work offline. [Session library credits and playing tips](https://github.com/mysticalg/AI-Music-Studio-VST/blob/68780b8402ec50424c337cb203e43e9171e3a7fc/tools/Session.md)
+
+The generated Strings, Violin, Flute, Saxophone and Bass Guitar voices now play at concert pitch. If you transposed an older project to compensate, check those parts before saving.
 
 **Play the strings.** Pluck the new Clean Guitar fretboard, move the pickup towards the bridge and turn up Touch to hear the wah open on harder strokes. All ten guitar sounds respond to performance controls. The synths add glide, pitch modulation, vibrato and a choice of envelope shapes. Existing sessions keep their saved contours.
 

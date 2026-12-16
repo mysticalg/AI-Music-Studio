@@ -1,0 +1,962 @@
+{
+ "format": "ai_music_studio_project",
+ "version": 12,
+ "saved_at_unix": 1797304660,
+ "project": {
+  "bpm": 115,
+  "time_signature_numerator": 4,
+  "time_signature_denominator": 4,
+  "default_pattern_ticks": 7680,
+  "default_pattern_bars": 4,
+  "quantize_enabled": true,
+  "quantize_div": 16,
+  "quantize_triplet": false,
+  "key_quantize_root": 0,
+  "key_quantize_scale": "chromatic",
+  "piano_roll_visible_pitch_min": 12,
+  "piano_roll_visible_pitch_max": 120,
+  "arrangement_snap_ticks": 120,
+  "loop_enabled": false,
+  "metronome_enabled": false,
+  "left_locator_tick": 0,
+  "right_locator_tick": 7680,
+  "playhead_tick": 0,
+  "left_locator_sec": 0.0,
+  "right_locator_sec": 8.347826086956522,
+  "playhead_sec": 0,
+  "master_volume": 1.0,
+  "master_fx_chain": [],
+  "master_fx_bypassed": false,
+  "master_fx_slot_bypassed": [],
+  "shared_fx_buses": [],
+  "tracks": [
+   {
+    "name": "Scanner relay",
+    "track_type": "instrument",
+    "notes": [
+     {
+      "start_tick": 13,
+      "duration_tick": 108,
+      "pitch": 61,
+      "velocity": 97,
+      "selected": false
+     },
+     {
+      "start_tick": 139,
+      "duration_tick": 109,
+      "pitch": 61,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 256,
+      "duration_tick": 109,
+      "pitch": 61,
+      "velocity": 109,
+      "selected": false
+     },
+     {
+      "start_tick": 503,
+      "duration_tick": 108,
+      "pitch": 62,
+      "velocity": 76,
+      "selected": false
+     },
+     {
+      "start_tick": 613,
+      "duration_tick": 106,
+      "pitch": 61,
+      "velocity": 66,
+      "selected": false
+     },
+     {
+      "start_tick": 739,
+      "duration_tick": 104,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 848,
+      "duration_tick": 102,
+      "pitch": 62,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 975,
+      "duration_tick": 101,
+      "pitch": 61,
+      "velocity": 83,
+      "selected": false
+     },
+     {
+      "start_tick": 1098,
+      "duration_tick": 101,
+      "pitch": 61,
+      "velocity": 68,
+      "selected": false
+     },
+     {
+      "start_tick": 1213,
+      "duration_tick": 102,
+      "pitch": 62,
+      "velocity": 93,
+      "selected": false
+     },
+     {
+      "start_tick": 1339,
+      "duration_tick": 104,
+      "pitch": 61,
+      "velocity": 94,
+      "selected": false
+     },
+     {
+      "start_tick": 1463,
+      "duration_tick": 106,
+      "pitch": 61,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 1575,
+      "duration_tick": 107,
+      "pitch": 61,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1679,
+      "duration_tick": 109,
+      "pitch": 60,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 1801,
+      "duration_tick": 109,
+      "pitch": 61,
+      "velocity": 97,
+      "selected": false
+     },
+     {
+      "start_tick": 1939,
+      "duration_tick": 108,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2056,
+      "duration_tick": 107,
+      "pitch": 61,
+      "velocity": 114,
+      "selected": false
+     },
+     {
+      "start_tick": 2162,
+      "duration_tick": 105,
+      "pitch": 59,
+      "velocity": 107,
+      "selected": false
+     },
+     {
+      "start_tick": 2420,
+      "duration_tick": 103,
+      "pitch": 60,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 2543,
+      "duration_tick": 101,
+      "pitch": 59,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 2649,
+      "duration_tick": 101,
+      "pitch": 59,
+      "velocity": 95,
+      "selected": false
+     },
+     {
+      "start_tick": 2781,
+      "duration_tick": 102,
+      "pitch": 60,
+      "velocity": 92,
+      "selected": false
+     },
+     {
+      "start_tick": 2896,
+      "duration_tick": 103,
+      "pitch": 59,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3021,
+      "duration_tick": 105,
+      "pitch": 59,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 3138,
+      "duration_tick": 107,
+      "pitch": 60,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 3253,
+      "duration_tick": 108,
+      "pitch": 59,
+      "velocity": 95,
+      "selected": false
+     },
+     {
+      "start_tick": 3372,
+      "duration_tick": 109,
+      "pitch": 59,
+      "velocity": 91,
+      "selected": false
+     },
+     {
+      "start_tick": 3491,
+      "duration_tick": 109,
+      "pitch": 59,
+      "velocity": 93,
+      "selected": false
+     },
+     {
+      "start_tick": 3597,
+      "duration_tick": 107,
+      "pitch": 58,
+      "velocity": 94,
+      "selected": false
+     },
+     {
+      "start_tick": 3718,
+      "duration_tick": 105,
+      "pitch": 59,
+      "velocity": 95,
+      "selected": false
+     },
+     {
+      "start_tick": 3857,
+      "duration_tick": 103,
+      "pitch": 59,
+      "velocity": 99,
+      "selected": false
+     },
+     {
+      "start_tick": 3978,
+      "duration_tick": 102,
+      "pitch": 59,
+      "velocity": 98,
+      "selected": false
+     },
+     {
+      "start_tick": 4088,
+      "duration_tick": 101,
+      "pitch": 59,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 4339,
+      "duration_tick": 101,
+      "pitch": 60,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4462,
+      "duration_tick": 103,
+      "pitch": 59,
+      "velocity": 81,
+      "selected": false
+     },
+     {
+      "start_tick": 4577,
+      "duration_tick": 104,
+      "pitch": 59,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 4701,
+      "duration_tick": 106,
+      "pitch": 60,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 4806,
+      "duration_tick": 108,
+      "pitch": 59,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 4938,
+      "duration_tick": 109,
+      "pitch": 59,
+      "velocity": 94,
+      "selected": false
+     },
+     {
+      "start_tick": 5044,
+      "duration_tick": 109,
+      "pitch": 60,
+      "velocity": 91,
+      "selected": false
+     },
+     {
+      "start_tick": 5176,
+      "duration_tick": 108,
+      "pitch": 59,
+      "velocity": 76,
+      "selected": false
+     },
+     {
+      "start_tick": 5286,
+      "duration_tick": 106,
+      "pitch": 59,
+      "velocity": 95,
+      "selected": false
+     },
+     {
+      "start_tick": 5414,
+      "duration_tick": 104,
+      "pitch": 59,
+      "velocity": 93,
+      "selected": false
+     },
+     {
+      "start_tick": 5541,
+      "duration_tick": 102,
+      "pitch": 58,
+      "velocity": 91,
+      "selected": false
+     },
+     {
+      "start_tick": 5652,
+      "duration_tick": 101,
+      "pitch": 59,
+      "velocity": 107,
+      "selected": false
+     },
+     {
+      "start_tick": 5781,
+      "duration_tick": 92,
+      "pitch": 59,
+      "velocity": 107,
+      "selected": false
+     }
+    ],
+    "volume": 0.650679643975235,
+    "pan": 0.0,
+    "instrument": "AI Sampler",
+    "instrument_mode": "VSTI Rack",
+    "rack_vsti": "AI Sampler",
+    "plugins": [],
+    "vsti_parameters": {
+     "Preset": 0.0,
+     "Osc Type": 100.0,
+     "Osc 2 Type": 25.0,
+     "Sample Bank": 0.0,
+     "Sample Start": 0.0,
+     "Sample End": 100.0,
+     "Detune": 0.0,
+     "FM Amount": 0.0,
+     "Sync": 0.0,
+     "Osc Note Length Gate": 100.0,
+     "Osc 2 Semitone": 50.0,
+     "Osc 2 Detune": 51.0,
+     "Osc 2 Mix": 35.0,
+     "Sub Osc Level": 0.0,
+     "Noise Level": 0.0,
+     "Ring Mod": 0.0,
+     "Amp Attack": 0.0,
+     "Amp Decay": 1.2001201,
+     "Amp Sustain": 69.0,
+     "Amp Release": 0.40004,
+     "Filter Attack": 0.0,
+     "Filter Decay": 3.0002999,
+     "Filter Sustain": 76.0,
+     "Filter Release": 3.2003202,
+     "Envelope Curve": 44.0,
+     "Filter Type": 0.0,
+     "Filter 2 Type": 0.0,
+     "Cutoff": 31.6916904,
+     "Cutoff 2": 11.911912,
+     "Resonance": 5.454545,
+     "Filter Env Amount": 0.0,
+     "Filter Balance": 0.0,
+     "LFO1 Rate": 0.1251564,
+     "LFO1 Shape": 0.0,
+     "LFO1 -> Pitch": 0.0,
+     "LFO2 Rate": 0.1251564,
+     "LFO2 Shape": 0.0,
+     "LFO2 -> Filter": 0.0,
+     "Arp Mode": 0.0,
+     "Arp Rate": 23.8095245,
+     "Rhythm Gate Rate": 24.4094486,
+     "Rhythm Gate Depth": 0.0,
+     "FX Type": 0.0,
+     "FX Mix": 0.0,
+     "FX Intensity": 0.0,
+     "Delay Send": 0.0,
+     "Delay Time": 25.2173862,
+     "Delay Feedback": 27.173912,
+     "Reverb Mix": 0.0,
+     "Filter Slope": 0.0,
+     "Filter 2 Slope": 0.0,
+     "Filter Bypass": 0.0,
+     "Automation Bypass": 0.0,
+     "Log Envelope": 100.0,
+     "Mono Enabled": 0.0,
+     "Portamento": 0.0,
+     "Glide Mode": 100.0,
+     "Pitch Offset": 49.2083321,
+     "Pitch Bend Range": 8.333334,
+     "Vibrato Rate": 42.5210075,
+     "Vibrato Depth": 0.0,
+     "Vibrato Delay": 4.9999995,
+     "Vibrato Fade": 9.5,
+     "Wheel Vibrato": 33.3333359,
+     "Session Voice": 44.4444466
+    },
+    "vsti_state_path": "",
+    "vsti_state_b64": "VkMyIb4OAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VlNUM1BsdWdpblN0YXRlPjxJQ29tcG9uZW50PjI3NTIuVk1qTGdybUIuLi5PK2ZXYXJBaGNrSTJibzhsYThIUkx0LmlIZlRsYWk4RllvNDFZOEhSVVRZVEszSHhPOS5CT1BFalRBMFRRVFVqVFNBeFRURURVRThrVUVJMFRJOGpTOEh4TGgzQ09QRWpUQTBESG9RVk9oRFRTUEVEVVRFelBLSUJIMUVGYTBVVk9oLmlLdi5TTHYuQ0x2LkNMdlB5TXpqeU16VFNMaDdoTzcuVVBSRVRTZmpGWThIUlBNQUVRRU1UUFlJQkgxRUZhMFVWT2guaUt3SENMNGpTTjRqU055UENNeVBDTjRIeEs5dkNUQUlVUE1BUlpqMGlIQTBEVFJVRFNFRXpURUlCSDFFRmEwVVZPaC5pS3ZQQ0w0alNONGp5TXoueU13anlNNFRpSHUzQ09QRWpUQTBESG9RVk9oRFRTUE1VVVNRVVBJNGpIZlhXWHJVV1k4SEJMdFhDTjRqU040alNOMlhTTDBmU0x6SGlIdTNDT1BFalRBMERIb1FWT2hEalRQMHpTRFVqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaERqVFBJVVBUVWpIZlhXWHJVV1k4SEJNdC5pSHUzQ09QRWpUQTBESG9RVk9oRFRVVDhUU0FRVVJPNGpQWUFVUFNNa0hmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hIVFFOUWpUQTR6UUVJQkgxRUZhMFVWT2hIaUt2SHhLOXZDVEFJVVBNQVJaajBpSENVRVVPWWpRaC5oY2d3VmNrMGlIMUxTTXgzQkxoN2hPNy5VUFJFVFNmakZZOEh4UFVRMFNGWWpMaC5oY2d3VmNrMGlIeFBDTHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCUUV3VFBZWVRRRVFqUEFNelJoLmhjZ3dWY2swaUh2M2hMMEh4Szl2Q1RBSVVQTUFSWmowaUhEVURTQWswVEU0RFFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlFFd1RQWVFVUk1VakhmWFdYclVXWThIQkx0THlMNGpTTjRqeU15YnlNeWpTTTFMaUh1M0NPUEVqVEEwREhvUVZPaFBUUVRVa1NFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhFNGpVQ1VrVFZVakhmWFdYclVXWThIUkt2M1JMeC5DTHYuQ0x2UHlNMWZ5TDJEaU1oN2hPNy5VUFJFVFNmakZZOEhoUUl3RFVBUUVVQU16UmguaGNnd1ZjazBpSHYzQkx2RENMdi5DTHYuQ0x6YkNNNGJDTTBEaUh1M0NPUEVqVEEwREhvUVZPaFhUUkxRRVFFTVRQWUlCSDFFRmEwVVZPaC5pS3kuQ0w0alNONFhTTnhQQ012LnlMeUh4Szl2Q1RBSVVQTUFSWmowaUhGa0RTVFVqVHhMRVNPQVVRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SGhRSXdEVUVJa0xUa0VURUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIRmtEU1RValRCRURTQTR6UEVJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEZrRFNUVWpUQmtFVEFNMFRoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIaFFJd0RVRUlVUU5ZVVBNOFRVTlFrSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaFhUUkxRVVFSTUVTT0FVUWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhoUUl3RFVFSUVVWUFVUWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhoUUl3RFVSVURTRUV6VEVJQkgxRUZhMFVWT2guaUt5SENMNGpTTjRiU040YmlMM0xTTnpIeEs5dkNUQUlVUE1BUlpqMGlIRmtEU1RNVVVTUVVQSTRqSGZYV1hyVVdZOEhCTHRiU000alNONGpTTnZQaU15SFNNMWZpSHUzQ09QRWpUQTBESG9RVk9oWFRTQTB6U1U0RFVoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIaFFYa2pTVFVqU1NrRFVZSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhGZ1VTSWdrSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaFhEVlRrRVRFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhHd1RSRFVUU09RVFFoLmhjZ3dWY2swaUh4M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOFRMUGtEVUNnakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h2alFPRWlUQVFVUWguaGNnd1ZjazBpSHYzQkw0alNONGpTTjRQQ0x5alNNeVRTTXhIeEs5dkNUQUlVUE1BUlpqMGlITFl6U3dMRVJBQVVRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SEJTRjhqTEZrRFNUVWpUaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SEJTRjhqTFJFRFVFSUJIMUVGYTBVVk9oLmlLdmpTTjRqU040akNNdkxTTjBMU00wSGlIdTNDT1BFalRBMERIb1FWT2h2alFPSXlUSEVEVEVJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEw4elFFNGpVaC5oY2d3VmNrMGlIdzNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTTzR6U0U0VFBCd1RRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SGhTT2t6VEV3VFFWVURTaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SHhTU01qTERVRFVVNFRRaC5oY2d3VmNrMGlIdjNCTHdqU040alNOMy5TTnhYU013TGlNMkh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQeHpUUlhJQkgxRUZhMFVWT2guaUt5UFNONGpTTjRqQ012TFNOMExTTTBIeEs5dkNUQUlVUE1BUlpqMGlIT00wUHhMVVFNa0RVTzRUUWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEh4U1NNakxUa0VURUlCSDFFRmEwVVZPaERpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIT00wUEdFRFVFSUJIMUVGYTBVVk9oZmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQVGtFVEVJQkgxRUZhMFVWT2hQaUt2SHhLOXZDVEFJVVBNQVJaajBpSFBrRFVDZ3pTRll6VEVRa0hmWFdYclVXWThIUkt2M1JMNC5DTHYuU015UENMMGJpTXdiaUxoN2hPNy5VUFJFVFNmakZZOEhCVE9JRVVBMFRRTlEwU2guaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCVFJVelRFUWtIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oSFVRUzhqU0E0elBFSUJIMUVGYTBVVk9oLmlLMUxTTjRqU040ZlNNMWpDTTNmU015SHhLOXZDVEFJVVBNQVJaajBpSFJValVFSWtQTWtEVmguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhoVEhrRVVIMHpRQVFVUWVRVFFQUUVSaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SGhUSGtFVUgwelFBUVVRZUlVUFRVakhmWFdYclVXWThIQk50LmlIdTNDT1BFalRBMERIb1FWT2hIVVJOY1RTT1FqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaExVUE1BRVNFSVRQTnNqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaExVUE1BRVNFVWpTRElCSDFFRmEwVVZPaERpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIU0VUU1B3VFFTUVVQUlFrSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaExVUVNNVVJPNGpVT2t6UEVJQkgxRUZhMFVWT2hQaUt2SHhLOXZDVEFJVVBNQVJaajBpSFNVa1BPTTBQTFVqVUV3akhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hMVVZOTWpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oWFVSQlFUUUxFVFZoLmhjZ3dWY2swaUh2M0JMNGpTTjRqU040UENMeWpTTXlUU014SHhLOXZDVEFJVVBNQVJaajBpSFZralBEVURUVGdqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaFhVUkJZVFBEVWpIZlhXWHJVV1k4SEJMdERDTjRqU040alNOMlhTTDBmU0x6SGlIdTNDT1BFalRBMERIb1FWT2hYVVJCSVVQVFVqSGZYV1hyVVdZOEhSTXREU000alNONGZDTTJQU0x4RENMNEh4Szl2Q1RBSVVQTUFSWmowaUhXZ1RRRXdEUUVBRVVISUJIMUVGYTBVVk9oUENMdC5pSHUzQ091LlVQUkVUU0VRVVFSTWtPLi4uLi4uLi4uLi4uSlUwUEVBa2JvWVdYelVGUWdRV1guRFAuQmtHYmdNMmIuRFAuQy5QRy4uLi4uLi4uLm5UVUNVRFR4a2xjZ1FXWURFRmNnQTwvSUNvbXBvbmVudD48L1ZTVDNQbHVnaW5TdGF0ZT4A",
+    "vsti_output_gain_db": 0,
+    "vsti_wet_mix": 100.0,
+    "vsti_output_bus_routes": [],
+    "vsti_input_bus_routes": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ",
+     "AI Phaser",
+     "AI Flanger",
+     "AI Reverb"
+    ],
+    "vst_fx_bypassed": false,
+    "vst_fx_slot_bypassed": [
+     false,
+     false,
+     false,
+     false
+    ],
+    "midi_program": 1,
+    "midi_channel": 0,
+    "synth_profile": "keys",
+    "rendered_audio_path": "",
+    "mute": false,
+    "solo": false,
+    "live_armed": false,
+    "color_hex": "DA61E4",
+    "theme_track_colour": true,
+    "theme_colour_slot": 0,
+    "automation_lanes": [
+     {
+      "target": "volume",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": 0.6246010140114707
+       },
+       {
+        "tick": 360,
+        "value": 0.6225568464845116
+       },
+       {
+        "tick": 2280,
+        "value": 0.6506805595819048
+       },
+       {
+        "tick": 2400,
+        "value": 0.6476471274948807
+       },
+       {
+        "tick": 4200,
+        "value": 0.5601370658189881
+       },
+       {
+        "tick": 4680,
+        "value": 0.5766779443398855
+       },
+       {
+        "tick": 5760,
+        "value": 0.4008443735891841
+       },
+       {
+        "tick": 5872,
+        "value": 0.3821866564480529
+       }
+      ]
+     }
+    ],
+    "arrangement_visible_automation_targets": [],
+    "routing_target": "master",
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 30.555555555555557,
+      "Param EQ Gain 2": 42.333333333333336,
+      "Param EQ Freq 2": 29.391748035273924,
+      "Param EQ Q 2": 14.017094017094019,
+      "Param EQ Gain 3": 50.583333333333336,
+      "Param EQ Freq 3": 36.11680071839066,
+      "Param EQ Q 3": 16.495726495726498,
+      "Param EQ Gain 4": 54.416666666666664,
+      "Param EQ Freq 4": 40.60190051335767,
+      "Param EQ Q 4": 10.76923076923077,
+      "Param EQ Gain 5": 53.69444444444444,
+      "Param EQ Freq 5": 46.80893126826175,
+      "Param EQ Q 5": 15.470085470085468,
+      "Param EQ Gain 6": 47.861111111111114,
+      "Param EQ Freq 6": 52.54683089499633,
+      "Param EQ Q 6": 8.632478632478634,
+      "Param EQ Gain 7": 45.30555555555556,
+      "Param EQ Freq 7": 59.36523094805944,
+      "Param EQ Q 7": 7.435897435897435
+     },
+     "AI Phaser": {
+      "FX Mix": 16,
+      "Timing Mode": 0,
+      "FX Rate": 3.272120200333889,
+      "FX Intensity": 42,
+      "FX Spread": 43,
+      "FX Colour": 52
+     },
+     "AI Flanger": {
+      "FX Mix": 13,
+      "Timing Mode": 0,
+      "FX Rate": 1.69449081803005,
+      "FX Intensity": 48,
+      "FX Spread": 32,
+      "FX Colour": 41
+     },
+     "AI Reverb": {
+      "FX Mix": 21,
+      "Reverb Time": 17,
+      "Reverb Damping": 54,
+      "FX Spread": 51
+     }
+    },
+    "mix_key": false
+   }
+  ],
+  "vsti_paths": [],
+  "vsti_folder_paths": [],
+  "sample_paths": [],
+  "vsti_rack": [
+   {
+    "name": "AI Sampler",
+    "path": "@bundled/AI Sampler.vst3",
+    "plugin_name": "AI Sampler",
+    "is_instrument": true,
+    "is_effect": false,
+    "category": "Instrument",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Parametric EQ",
+    "path": "@bundled/AI Parametric EQ.vst3",
+    "plugin_name": "AI Parametric EQ",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Phaser",
+    "path": "@bundled/AI Phaser.vst3",
+    "plugin_name": "AI Phaser",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Flanger",
+    "path": "@bundled/AI Flanger.vst3",
+    "plugin_name": "AI Flanger",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Reverb",
+    "path": "@bundled/AI Reverb.vst3",
+    "plugin_name": "AI Reverb",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   }
+  ],
+  "sample_assets": [],
+  "sample_clips": [],
+  "midi_patterns": [
+   {
+    "id": "scanner-relay-1-1",
+    "name": "Scanner relay",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "notes": [
+     {
+      "start_tick": 13,
+      "duration_tick": 108,
+      "pitch": 61,
+      "velocity": 97,
+      "selected": false
+     },
+     {
+      "start_tick": 139,
+      "duration_tick": 109,
+      "pitch": 61,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 256,
+      "duration_tick": 109,
+      "pitch": 61,
+      "velocity": 109,
+      "selected": false
+     },
+     {
+      "start_tick": 503,
+      "duration_tick": 108,
+      "pitch": 62,
+      "velocity": 76,
+      "selected": false
+     },
+     {
+      "start_tick": 613,
+      "duration_tick": 106,
+      "pitch": 61,
+      "velocity": 66,
+      "selected": false
+     },
+     {
+      "start_tick": 739,
+      "duration_tick": 104,
+      "pitch": 61,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 848,
+      "duration_tick": 102,
+      "pitch": 62,
+      "velocity": 108,
+      "selected": false
+     },
+     {
+      "start_tick": 975,
+      "duration_tick": 101,
+      "pitch": 61,
+      "velocity": 83,
+      "selected": false
+     },
+     {
+      "start_tick": 1098,
+      "duration_tick": 101,
+      "pitch": 61,
+      "velocity": 68,
+      "selected": false
+     },
+     {
+      "start_tick": 1213,
+      "duration_tick": 102,
+      "pitch": 62,
+      "velocity": 93,
+      "selected": false
+     },
+     {
+      "start_tick": 1339,
+      "duration_tick": 104,
+      "pitch": 61,
+      "velocity": 94,
+      "selected": false
+     },
+     {
+      "start_tick": 1463,
+      "duration_tick": 106,
+      "pitch": 61,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 1575,
+      "duration_tick": 107,
+      "pitch": 61,
+      "velocity": 102,
+      "selected": false
+     },
+     {
+      "start_tick": 1679,
+      "duration_tick": 109,
+      "pitch": 60,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 1801,
+      "duration_tick": 109,
+      "pitch": 61,
+      "velocity": 97,
+      "selected": false
+     },
+     {
+      "start_tick": 1939,
+      "duration_tick": 108,
+      "pitch": 61,
+      "velocity": 87,
+      "selected": false
+     },
+     {
+      "start_tick": 2056,
+      "duration_tick": 107,
+      "pitch": 61,
+      "velocity": 114,
+      "selected": false
+     },
+     {
+      "start_tick": 2162,
+      "duration_tick": 105,
+      "pitch": 59,
+      "velocity": 107,
+      "selected": false
+     },
+     {
+      "start_tick": 2420,
+      "duration_tick": 103,
+      "pitch": 60,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 2543,
+      "duration_tick": 101,
+      "pitch": 59,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 2649,
+      "duration_tick": 101,
+      "pitch": 59,
+      "velocity": 95,
+      "selected": false
+     },
+     {
+      "start_tick": 2781,
+      "duration_tick": 102,
+      "pitch": 60,
+      "velocity": 92,
+      "selected": false
+     },
+     {
+      "start_tick": 2896,
+      "duration_tick": 103,
+      "pitch": 59,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 3021,
+      "duration_tick": 105,
+      "pitch": 59,
+      "velocity": 106,
+      "selected": false
+     },
+     {
+      "start_tick": 3138,
+      "duration_tick": 107,
+      "pitch": 60,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 3253,
+      "duration_tick": 108,
+      "pitch": 59,
+      "velocity": 95,
+      "selected": false
+     },
+     {
+      "start_tick": 3372,
+      "duration_tick": 109,
+      "pitch": 59,
+      "velocity": 91,
+      "selected": false
+     },
+     {
+      "start_tick": 3491,
+      "duration_tick": 109,
+      "pitch": 59,
+      "velocity": 93,
+      "selected": false
+     },
+     {
+      "start_tick": 3597,
+      "duration_tick": 107,
+      "pitch": 58,
+      "velocity": 94,
+      "selected": false
+     },
+     {
+      "start_tick": 3718,
+      "duration_tick": 105,
+      "pitch": 59,
+      "velocity": 95,
+      "selected": false
+     },
+     {
+      "start_tick": 3857,
+      "duration_tick": 103,
+      "pitch": 59,
+      "velocity": 99,
+      "selected": false
+     },
+     {
+      "start_tick": 3978,
+      "duration_tick": 102,
+      "pitch": 59,
+      "velocity": 98,
+      "selected": false
+     },
+     {
+      "start_tick": 4088,
+      "duration_tick": 101,
+      "pitch": 59,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 4339,
+      "duration_tick": 101,
+      "pitch": 60,
+      "velocity": 96,
+      "selected": false
+     },
+     {
+      "start_tick": 4462,
+      "duration_tick": 103,
+      "pitch": 59,
+      "velocity": 81,
+      "selected": false
+     },
+     {
+      "start_tick": 4577,
+      "duration_tick": 104,
+      "pitch": 59,
+      "velocity": 105,
+      "selected": false
+     },
+     {
+      "start_tick": 4701,
+      "duration_tick": 106,
+      "pitch": 60,
+      "velocity": 104,
+      "selected": false
+     },
+     {
+      "start_tick": 4806,
+      "duration_tick": 108,
+      "pitch": 59,
+      "velocity": 101,
+      "selected": false
+     },
+     {
+      "start_tick": 4938,
+      "duration_tick": 109,
+      "pitch": 59,
+      "velocity": 94,
+      "selected": false
+     },
+     {
+      "start_tick": 5044,
+      "duration_tick": 109,
+      "pitch": 60,
+      "velocity": 91,
+      "selected": false
+     },
+     {
+      "start_tick": 5176,
+      "duration_tick": 108,
+      "pitch": 59,
+      "velocity": 76,
+      "selected": false
+     },
+     {
+      "start_tick": 5286,
+      "duration_tick": 106,
+      "pitch": 59,
+      "velocity": 95,
+      "selected": false
+     },
+     {
+      "start_tick": 5414,
+      "duration_tick": 104,
+      "pitch": 59,
+      "velocity": 93,
+      "selected": false
+     },
+     {
+      "start_tick": 5541,
+      "duration_tick": 102,
+      "pitch": 58,
+      "velocity": 91,
+      "selected": false
+     },
+     {
+      "start_tick": 5652,
+      "duration_tick": 101,
+      "pitch": 59,
+      "velocity": 107,
+      "selected": false
+     },
+     {
+      "start_tick": 5781,
+      "duration_tick": 92,
+      "pitch": 59,
+      "velocity": 107,
+      "selected": false
+     }
+    ]
+   }
+  ],
+  "midi_sections": [
+   {
+    "track_index": 0,
+    "pattern_id": "scanner-relay-1-1",
+    "name": "Scanner relay",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "start_tick": 0,
+    "start_sec": 0.0,
+    "duration_sec": 8.347826086956522
+   }
+  ],
+  "duck_db": 0.0,
+  "duck_release_ms": 132,
+  "compressor_db": -9,
+  "output_ceiling_db": -1.5,
+  "stereo_width": 1.0,
+  "remove_dc": true
+ },
+ "ui": {}
+}

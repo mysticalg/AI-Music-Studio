@@ -1,0 +1,599 @@
+{
+ "format": "ai_music_studio_project",
+ "version": 12,
+ "saved_at_unix": 1797304660,
+ "project": {
+  "bpm": 115,
+  "time_signature_numerator": 4,
+  "time_signature_denominator": 4,
+  "default_pattern_ticks": 7680,
+  "default_pattern_bars": 4,
+  "quantize_enabled": true,
+  "quantize_div": 16,
+  "quantize_triplet": false,
+  "key_quantize_root": 0,
+  "key_quantize_scale": "chromatic",
+  "piano_roll_visible_pitch_min": 12,
+  "piano_roll_visible_pitch_max": 120,
+  "arrangement_snap_ticks": 120,
+  "loop_enabled": false,
+  "metronome_enabled": false,
+  "left_locator_tick": 0,
+  "right_locator_tick": 7680,
+  "playhead_tick": 0,
+  "left_locator_sec": 0.0,
+  "right_locator_sec": 8.347826086956522,
+  "playhead_sec": 0,
+  "master_volume": 1.0,
+  "master_fx_chain": [],
+  "master_fx_bypassed": false,
+  "master_fx_slot_bypassed": [],
+  "shared_fx_buses": [],
+  "tracks": [
+   {
+    "name": "Red scanner",
+    "track_type": "instrument",
+    "notes": [
+     {
+      "start_tick": 454,
+      "duration_tick": 5730,
+      "pitch": 84,
+      "velocity": 99,
+      "selected": false
+     },
+     {
+      "start_tick": 6303,
+      "duration_tick": 1,
+      "pitch": 84,
+      "velocity": 91,
+      "selected": false
+     }
+    ],
+    "volume": 0.5795149004919328,
+    "pan": 0.0,
+    "instrument": "Virus Synth",
+    "instrument_mode": "VSTI Rack",
+    "rack_vsti": "Virus Synth",
+    "plugins": [],
+    "vsti_parameters": {
+     "Preset": 0.0,
+     "Osc Type": 0.0,
+     "Osc 2 Type": 0.0,
+     "Osc 3 Type": 0.0,
+     "Sample Bank": 0.0,
+     "Sample Start": 0.0,
+     "Sample End": 100.0,
+     "Master Level": 55.3333359,
+     "Mono Enabled": 0.0,
+     "Unison": 100.0,
+     "Detune": 8.0,
+     "FM Amount": 1.8299999,
+     "Sync": 0.0,
+     "Osc Note Length Gate": 99.8748474,
+     "Portamento": 0.0,
+     "Osc 1 Semitone": 50.0,
+     "Osc 1 Detune": 50.0,
+     "Osc 1 Pulse Width": 41.1111107,
+     "Osc 2 Pulse Width": 42.2222214,
+     "Osc 3 Semitone": 75.0,
+     "Osc 3 Detune": 52.9999962,
+     "Osc 3 Pulse Width": 50.0,
+     "Osc 2 Semitone": 50.0,
+     "Osc 2 Detune": 39.5,
+     "Osc 2 Mix": 24.0,
+     "Sub Osc Level": 39.0,
+     "Osc 3 Enabled": 100.0,
+     "Noise Level": 1.0,
+     "Ring Mod": 0.0,
+     "Ring Mod Enabled": 100.0,
+     "FM Enabled": 100.0,
+     "Sync Enabled": 100.0,
+     "Amp Attack": 0.90009,
+     "Amp Decay": 2.1002102,
+     "Amp Sustain": 94.0,
+     "Amp Release": 2.8002803,
+     "Filter Attack": 0.7000701,
+     "Filter Decay": 4.1004105,
+     "Filter Sustain": 39.0,
+     "Filter Release": 1.2001201,
+     "Envelope Curve": 41.5,
+     "Filter Type": 0.0,
+     "Filter 2 Type": 66.6666718,
+     "Filter 1 Enabled": 100.0,
+     "Filter 2 Enabled": 0.0,
+     "Cutoff": 19.9249249,
+     "Cutoff 2": 26.9269257,
+     "Resonance": 11.9191914,
+     "Resonance 2": 1.4141417,
+     "Filter Env Amount": 3.0,
+     "Filter Balance": 28.0,
+     "Panorama": 50.0,
+     "Keyfollow": 0.0,
+     "LFO1 Rate": 0.3254067,
+     "LFO1 Shape": 0.0,
+     "LFO1 Enabled": 0.0,
+     "LFO1 Env Mode": 0.0,
+     "LFO1 Amount": 50.0,
+     "LFO1 Destination": 0.0,
+     "LFO1 Assign Destination": 0.0,
+     "LFO1 -> Pitch": 0.0,
+     "LFO2 Rate": 0.4255319,
+     "LFO2 Shape": 0.0,
+     "LFO2 Enabled": 0.0,
+     "LFO2 Env Mode": 0.0,
+     "LFO2 Amount": 50.0,
+     "LFO2 Destination": 50.0,
+     "LFO2 Assign Destination": 0.0,
+     "LFO2 -> Filter": 0.0,
+     "Arp Mode": 0.0,
+     "Arp Enabled": 0.0,
+     "Arp Pattern": 0.0,
+     "Arp Octaves": 0.0,
+     "Arp Rate": 23.8095245,
+     "Arp Swing": 0.0,
+     "Arp Gate": 54.2253571,
+     "Rhythm Gate Rate": 24.4094486,
+     "LFO3 Enabled": 0.0,
+     "LFO3 Shape": 0.0,
+     "LFO3 Env Mode": 100.0,
+     "LFO3 Amount": 0.0,
+     "LFO3 Destination": 100.0,
+     "LFO3 Assign Destination": 30.0000019,
+     "Rhythm Gate Depth": 0.0,
+     "FX Type": 42.8571434,
+     "Saturation Type": 0.0,
+     "FX Mix": 0.0,
+     "FX Intensity": 0.0,
+     "FX Rate": 3.3388979,
+     "FX Colour": 53.9999962,
+     "FX Spread": 48.0,
+     "Delay Send": 0.0,
+     "Delay Time": 26.9565201,
+     "Delay Feedback": 30.434782,
+     "Reverb Mix": 0.0,
+     "Reverb Time": 42.2222214,
+     "Reverb Damping": 39.9999962,
+     "Low EQ Gain": 50.0,
+     "Low EQ Freq": 15.5172405,
+     "Low EQ Q": 22.727272,
+     "Mid EQ Gain": 50.0,
+     "Mid EQ Freq": 16.2436543,
+     "Mid EQ Q": 10.3896093,
+     "High EQ Gain": 50.0,
+     "High EQ Freq": 25.6756744,
+     "High EQ Q": 22.727272,
+     "Matrix 1 Source": 0.0,
+     "Matrix 1 Target 1 Amount": 50.0,
+     "Matrix 1 Target 1 Destination": 0.0,
+     "Matrix 1 Target 2 Amount": 50.0,
+     "Matrix 1 Target 2 Destination": 0.0,
+     "Matrix 1 Target 3 Amount": 50.0,
+     "Matrix 1 Target 3 Destination": 0.0,
+     "Matrix 2 Source": 0.0,
+     "Matrix 2 Target 1 Amount": 50.0,
+     "Matrix 2 Target 1 Destination": 0.0,
+     "Matrix 2 Target 2 Amount": 50.0,
+     "Matrix 2 Target 2 Destination": 0.0,
+     "Matrix 2 Target 3 Amount": 50.0,
+     "Matrix 2 Target 3 Destination": 0.0,
+     "Matrix 3 Source": 0.0,
+     "Matrix 3 Target 1 Amount": 50.0,
+     "Matrix 3 Target 1 Destination": 0.0,
+     "Matrix 3 Target 2 Amount": 50.0,
+     "Matrix 3 Target 2 Destination": 0.0,
+     "Matrix 3 Target 3 Amount": 50.0,
+     "Matrix 3 Target 3 Destination": 0.0,
+     "Matrix 4 Source": 0.0,
+     "Matrix 4 Target 1 Amount": 50.0,
+     "Matrix 4 Target 1 Destination": 0.0,
+     "Matrix 4 Target 2 Amount": 50.0,
+     "Matrix 4 Target 2 Destination": 0.0,
+     "Matrix 4 Target 3 Amount": 50.0,
+     "Matrix 4 Target 3 Destination": 0.0,
+     "Matrix 5 Source": 0.0,
+     "Matrix 5 Target 1 Amount": 50.0,
+     "Matrix 5 Target 1 Destination": 0.0,
+     "Matrix 5 Target 2 Amount": 50.0,
+     "Matrix 5 Target 2 Destination": 0.0,
+     "Matrix 5 Target 3 Amount": 50.0,
+     "Matrix 5 Target 3 Destination": 0.0,
+     "Matrix 6 Source": 0.0,
+     "Matrix 6 Target 1 Amount": 50.0,
+     "Matrix 6 Target 1 Destination": 0.0,
+     "Matrix 6 Target 2 Amount": 50.0,
+     "Matrix 6 Target 2 Destination": 0.0,
+     "Matrix 6 Target 3 Amount": 50.0,
+     "Matrix 6 Target 3 Destination": 0.0,
+     "Filter Slope": 0.0,
+     "Filter 2 Slope": 0.0,
+     "Filter Bypass": 0.0,
+     "Automation Bypass": 0.0,
+     "Log Envelope": 100.0,
+     "Glide Mode": 66.6666718,
+     "Pitch Offset": 50.0,
+     "Pitch Bend Range": 8.333334,
+     "Vibrato Rate": 63.0252113,
+     "Vibrato Depth": 21.7499981,
+     "Vibrato Delay": 4.5,
+     "Vibrato Fade": 5.5,
+     "Wheel Vibrato": 33.3333359,
+     "Voice Stack": 37.5,
+     "Stack Phase": 22.0,
+     "Osc Brightness": 31.0
+    },
+    "vsti_state_path": "",
+    "vsti_state_b64": "VkMyIawjAAA8P3htbCB2ZXJzaW9uPSIxLjAiIGVuY29kaW5nPSJVVEYtOCI/PiA8VlNUM1BsdWdpblN0YXRlPjxJQ29tcG9uZW50PjY3NzEuVk1qTGczaEYuLi5PK2ZXYXJBaGNrSTJibzhsYThIUkx0LmlIZlRsYWk4RllvNDFZOEhSVVRZVEszSHhPOS5CT1BFalRBMFRRVFVqVFNBeFRURURVRThrVUVJMFRJOGpTOEh4TGgzQ09QRWpUQTBESG9RVk9oRFRTUEVEVVRFelBLSUJIMUVGYTBVVk9oLmlLdmpDTDRqU040akNOd1RpTHhUaU12RGlIdTNDT1BFalRBMERIb1FWT2hEVFNQUVRRQ0VUVmguaGNnd1ZjazBpSHYzaEx3LlNONGpTTjRUQ00yLkNMemJpSHUzQ09QRWpUQTBESG9RVk9oRFRTUElVUUxVVFBTVWpIZlhXWHJVV1k4SEJMdEhDTnZqU040akNOM0xTTDJQQ040WGlIdTNDT1BFalRBMERIb1FWT2hEVFNQTVVVU1FVUEk0akhmWFdYclVXWThIQkx0anlMNGpTTjRqU04yWFNMMGZTTHpIaUh1M0NPUEVqVEEwREhvUVZPaERqVFBValNBSURTRUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIQUlFVEdFRFVFSUJIMUVGYTBVVk9oLmlLM1RDTHYuQ0x2SHlMM1BTTDNUeU00SHhLOXZDVEFJVVBNQVJaajBpSEFJRVRNOERRRUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIQUlFVE9NRFVBWVVRU0lCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIQUlFVFBFRFVUVWpUTklCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIQUlFVFJFRFVFSUJIMUVGYTBVVk9oUGlLdkh4Szl2Q1RBSVVQTUFSWmowaUhBSUVUU2NVUk5jakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2hEVFVUOFRTQVFVUk80alBZQVVQU01rSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaEhUUU5RalRBNHpRRUlCSDFFRmEwVVZPaEhpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIQ1VFVU9ZalFoLmhjZ3dWY2swaUh6LkNMdzNCTGg3aE83LlVQUkVUU2ZqRlk4SHhQVVEwU0ZZakxoLmhjZ3dWY2swaUgwUENMdjNCTGg3aE83LlVQUkVUU2ZqRlk4SEJRRXdUUFlZVFFFUWpQQU16UmguaGNnd1ZjazBpSHYzaEwzLkNMdi5DTHZEU0w0SENMNEhTTmg3aE83LlVQUkVUU2ZqRlk4SEJRRXdUUFlNVVFOUWpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oUFRRTEVUVlRrVFNFSUJIMUVGYTBVVk9oLmlLeVhDTHYuQ0x2RENNeS5TTXdEQ00ySHhLOXZDVEFJVVBNQVJaajBpSERVRFVVNFRRaC5oY2d3VmNrMGlIdjNCTDJqU040alNONGZpTHdEQ04xLmlNMUh4Szl2Q1RBSVVQTUFSWmowaUhFNGpVQ1VrVFZVakhmWFdYclVXWThIUkt2M1JMMi5DTHYuQ0x3WGlNM2p5THYuU01oN2hPNy5VUFJFVFNmakZZOEhoUUl3RFVBUUVVQU16UmguaGNnd1ZjazBpSHYzQkwyRENMdi5DTHZIeUx4UFNNM0RTTDBIeEs5dkNUQUlVUE1BUlpqMGlIRmtEU1RRVFFDRVRWaC5oY2d3VmNrMGlIdjNCTXcuU040alNOM0xTTXpqU0x3ZmlIdTNDT1BFalRBMERIb1FWT2hYVFJMUVVRUkVTUU5FalBMVWpIZlhXWHJVV1k4SFJMdC5pSHUzQ09QRWpUQTBESG9RVk9oWFRSTFFVUVJJU1FORWpQTFVqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaFhUUkxRVVFSSXlUTDhEVEVJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEZrRFNUVWpUeFBVVlBVakhmWFdYclVXWThIaEx0LmlIdTNDT1BFalRBMERIb1FWT2hYVFJMUVVRUklUUExFalNDVWpIZlhXWHJVV1k4SEJMdEhDTnYuQ0x2LkNMd0RTTnguU054amlIdTNDT1BFalRBMERIb1FWT2hYVFJMUVVRUklUVlBFelRTSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhGa0RTVFVqVEU0alVBMHpTVTREVWguaGNnd1ZjazBpSHYzQkx4alNONGpTTjRqeUx4akNNemJ5TTBIeEs5dkNUQUlVUE1BUlpqMGlIRmtEU1RValRTd3pTUFVqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaFhUUkxRVVFSUVVWUFVqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaFhUUkxRa1RFd1RRQU1VUWguaGNnd1ZjazBpSHYzUkx4LlNONGpTTjRqeUx6UHlMemZTTmg3aE83LlVQUkVUU2ZqRlk4SGhRSXdEVVNVMFRURVRSTklCSDFFRmEwVVZPaC5pS3lmU040alNONGZTTTFqQ00zZlNNeUh4Szl2Q1RBSVVQTUFSWmowaUhGMFRQTThUVU5Ra0hmWFdYclVXWThIUkwzM2hMNGpTTjRqaUx5YkNMMS5TTTBIeEs5dkNUQUlVUE1BUlpqMGlIRjBUUU5FalBMVWpIZlhXWHJVV1k4SFJMdC5pSHUzQ09QRWpUQTBESG9RVk9oWERWQzhEU09Va1RoLmhjZ3dWY2swaUh2M1JNeWpTTjRqU04xRENOMExDTHhieUxoN2hPNy5VUFJFVFNmakZZOEhoUVhralNUVWpTU2tEVVlJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSEZnVVNJZ2tIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oWERWUkVEVUVJQkgxRUZhMFVWT2guaUt6RFNONGpTTjRmaU0zZmlNNGJDTndIeEs5dkNUQUlVUE1BUlpqMGlIRmcwVFBJVVFBUWpIZlhXWHJVV1k4SEJMdFB5TTRqU040akNONEh5TXdEaU15amlIdTNDT1BFalRBMERIb1FWT2hYRFZUa0VURUlCSDFFRmEwVVZPaExpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIR3dUUkRVVFNPUVRRaC5oY2d3VmNrMGlIeDNCTGg3aE83LlVQUkVUU2ZqRlk4SEJSSWNEUkVFa1FSVVRUaC5oY2d3VmNrMGlIMC5DTHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCUkljRFJFRTBRQWtqU2guaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCUkljRFJFRVVUaC5oY2d3VmNrMGlIdjNCTnYuQ0x2LkNMd0RTTnguU054amlIdTNDT1BFalRBMERIb1FWT2hyVFFZWXpTTHd6U1dJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSExZelN3RFRTT1VrU1RJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSExZelN3RHpUU2t6UU5RVFFTUWtIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9odmpRT0VDUUVNRVVoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOFRMRTRUUEJ3VFFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOFRMRTRqVU04RFFFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMWXpTdy5VUlRNRFJoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOFRMUkVEVUVJQkgxRUZhMFVWT2guaUt3YlNONGpTTjRqaUx4VFNMeWppTXhIeEs5dkNUQUlVUE1BUlpqMGlITFl6U3dMRVJBQVVRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SEJTRjhqTEEwelNVNERVaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SEJTRjhqTEFNMFRJY2pTRFV6VFRJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSExZelN4UFRRU1FrSGZYV1hyVVdZOEhSTXQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9JU1FORWpQTFVqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9JU1FOWVVTT1FUUWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCU0Y4akxGa0RTVFVqVGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhCU0Y4akxSRURVRUlCSDFFRmEwVVZPaC5pS3hEU040alNONGpDTjMueU00LnlNd0h4Szl2Q1RBSVVQTUFSWmowaUhMWXpTeExFUkFBVVFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOHpMQTB6U1U0RFVoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNGOHpMQU0wVEljalNEVXpUVElCSDFFRmEwVVZPaERpTHQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9NQ1FFTUVVaC5oY2d3VmNrMGlIdy5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITFl6U3lUalNBSURTRUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITFl6U3lUalNWMHpTRFVqSGZYV1hyVVdZOEhSTHQuaUh1M0NPUEVqVEEwREhvUVZPaHZqUU9NeVRIRURURUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITDh6UUU0alVoLmhjZ3dWY2swaUh3M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNPY1VRUVlqVEVFa0hmWFdYclVXWThIaEx4LmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhMOHpVRUUwUUFralNoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIQlNPY1VRUUVrSGZYV1hyVVdZOEhCTHRmQ0x2LkNMdi5TTHdqaUx2amlMNEh4Szl2Q1RBSVVQTUFSWmowaUhNRXpUVFVqVExValVFd2pIZlhXWHJVV1k4SEJMdGZpTDRqU040akNOeUxTTHZYU040VGlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWEVTUE04VFVOUVVMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnVUxBMHpTVTREVXhIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWd0RUU09Va1NUTWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhFQ1FFTUVVd0hCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFZ3UFRRU1FrTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ1VMRFV6VFRNaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWEV5VE9Va1RDVWpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhJU1BNOFRVTlFVTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ2tMQTB6U1U0RFV4SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVnhEVFNPVWtTVE1pSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYSUNRRU1FVXdIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWeFBUUVNRa0xoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdrTERVelRUTWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhJeVRPVWtUQ1VqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYTVNQTThUVU5RVUxoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWcwTEEwelNVNERVeEhCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFZ5RFRTT1VrU1RNaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWE1DUUVNRVV3SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVnlQVFFTUWtMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnMExEVXpUVE1pSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYTXlUT1VrVENVakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWFFTUE04VFVOUVVMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElnRU1BMHpTVTREVXhIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWekRUU09Va1NUTWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhRQ1FFTUVVd0hCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFZ6UFRRU1FrTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ0VNRFV6VFRNaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWFF5VE9Va1RDVWpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhVU1BNOFRVTlFVTGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEhSU0FRa1RJZ1VNQTB6U1U0RFV4SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVjBEVFNPVWtTVE1pSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYVUNRRU1FVXdIQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSE1FRFVSa0RWMFBUUVNRa0xoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdVTURVelRUTWlIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oelRQVElVUlhVeVRPVWtUQ1VqSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYWVNQTThUVU5RVUxoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNBUWtUSWdrTUEwelNVNERVeEhCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlITUVEVVJrRFYxRFRTT1VrU1RNaUhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFBUSVVSWFlDUUVNRVV3SEJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNRURVUmtEVjFQVFFTUWtMaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SFJTQVFrVElna01EVXpUVE1pSGZYV1hyVVdZOEhCTHQuaUh1M0NPUEVqVEEwREhvUVZPaHpUUFRJVVJYWXlUT1VrVENVakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2h6VFJEVVRURklVUVFJQkgxRUZhMFVWT2hEQ012LmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhNa0RRRUUwUUFralNoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIUlNJUVRRUUVrSGZYV1hyVVdZOEhSTHQuU040alNONGpDTHpYeUx4VGlNM0h4Szl2Q1RBSVVQTUFSWmowaUhNOGpTT1VqU0FJRFNFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhOOFRSU1VEU0VZVVFMSUJIMUVGYTBVVk9oLmlLdi5TTjRqU040alNOMmJpTXpmaUwwZmlMaDdoTzcuVVBSRVRTZmpGWThIeFNTTVRMRFVEVVU0VFFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIeFNTTVRMUGNrSGZYV1hyVVdZOEhCTHRQaUx2LkNMdi5TTDFYQ040TENMdlRpSHUzQ09QRWpUQTBESG9RVk9oN3pUQ0V5VEUwVFJUOGpTRUlCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIT00wUHhQVFFUVWtTRUlCSDFFRmEwVVZPaHpCTHRIU0x2LkNMdi55TDNEQ00xanlNeGJpSHUzQ09QRWpUQTBESG9RVk9oN3pUQ0lTU0lna0hmWFdYclVXWThIQkx0SHlMNGpTTjRqU056WHlMMFRDTnhIeEs5dkNUQUlVUE1BUlpqMGlIT00wUHguMFVoLmhjZ3dWY2swaUh2M0JNeS5DTHYuQ0x2YlNMMEhTTTBiQ01oN2hPNy5VUFJFVFNmakZZOEh4U1NNakxTVVRTSVEwU05VakhmWFdYclVXWThIQkx0LmlIdTNDT1BFalRBMERIb1FWT2g3elRDSUNVWUFVUWguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEh4U1NNekxEVURVVTRUUWguaGNnd1ZjazBpSHYzQkwwalNONGpTTnpIeU0yalNNekRDTHhIeEs5dkNUQUlVUE1BUlpqMGlIT00wUHlUalNBSURTRUlCSDFFRmEwVVZPaERpS3ZIeEs5dkNUQUlVUE1BUlpqMGlIT00wUHkuMFVoLmhjZ3dWY2swaUh2M1JNaDdoTzcuVVBSRVRTZmpGWThIeFNTTXpMU1VUU0lRMFNOVWpIZlhXWHJVV1k4SFJMeDNCTGg3aE83LlVQUkVUU2ZqRlk4SHhTU016TFRrRVRFSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhPTTBQR0VEVUVJQkgxRUZhMFVWT2hiaUs0akNMdi5DTHhQeU00VFNNeUhpTGg3aE83LlVQUkVUU2ZqRlk4SHhTU01EVU80VFFoLmhjZ3dWY2swaUh2M3hMdy5DTHYuQ0x2SHlMM1BTTDNUQ05oN2hPNy5VUFJFVFNmakZZOEh4U1NNRFVZQVVRaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SEJUQTR6U1JFVFNBSUJIMUVGYTBVVk9oLmlLdkh4Szl2Q1RBSVVQTUFSWmowaUhQa0RVQ2d6U0ZZelRFUWtIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oLjBTUlFVUE1ValNUOGpIZlhXWHJVV1k4SEJMdC5pSHUzQ09QRWpUQTBESG9RVk9oLmtURU1VUVRJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSFJVelRPNFRQTk1UUWguaGNnd1ZjazBpSHczaEwyalNONGpTTjJEeUwzanlNMkRpSHUzQ09QRWpUQTBESG9RVk9oSFVRUzhqU0E0elBFSWlIZlhXWHJVV1k4SEJMdEhDTXYuQ0x2LkNMNFR5TDFiQ015SGlIdTNDT1BFalRBMERIb1FWT2hIVVFWVWpUQlFUUE1Ba0hmWFdYclVXWThIQkx0TFNONGpTTjRqeU0xRFNNM0RDTXhEaUh1M0NPUEVqVEEwREhvUVZPaEhVUVZValRCMFRSWElCSDFFRmEwVVZPaC5pS3ZIeEs5dkNUQUlVUE1BUlpqMGlIUlVqVUVJa1BUa1RTRUlCSDFFRmEwVVZPaC5pS3piU040alNONGZTTnhiU0x3WHlMNEh4Szl2Q1RBSVVQTUFSWmowaUhSZ1RWVGdUU0dFRFVFOEVRRUFFVUhJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSFJnVFZUZ1RTR0VEVUU4a1RBUVVRaC5oY2d3VmNrMGlIMzNCTGg3aE83LlVQUkVUU2ZqRlk4SGhUSTR6UU04RFFoLmhjZ3dWY2swaUh2M0JMaDdoTzcuVVBSRVRTZmpGWThIaFRJNHpRTThEUUU0VFBCd1RRaC5oY2d3VmNrMGlIdzNCTGg3aE83LlVQUkVUU2ZqRlk4SHhUQTBEVExValBBNHpSaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SHhUQTBEVExVVFFOUWpIZlhXWHJVV1k4SFJMdC5pSHUzQ09QRWpUQTBESG9RVk9oTFVQTUFFU0VNRVVBSUVVaC5oY2d3VmNrMGlIdjNCTGg3aE83LlVQUkVUU2ZqRlk4SHhUQVFVVVJFRFVJOGpTVGtFVEVJQkgxRUZhMFVWT2guaUt2SHhLOXZDVEFJVVBNQVJaajBpSFNRVVBDc0RUSEV6VEVJQkgxRUZhMFVWT2guaUt4RFNONGpTTjRqQ04zLnlNNC55TXdIeEs5dkNUQUlVUE1BUlpqMGlIU1FVUENzalVPa3pQRU1rSGZYV1hyVVdZOEh4THQuaUh1M0NPUEVqVEEwREhvUVZPaExVVUI4elRDd1RRVlVEU2guaGNnd1ZjazBpSHYzeEwzalNONGpTTjNUaU00UENOM1R5TGg3aE83LlVQUkVUU2ZqRlk4SHhUWTR6UGguaGNnd1ZjazBpSHYzQkxoN2hPNy5VUFJFVFNmakZZOEh4VFk0elBFNFRQQndUUWguaGNnd1ZjazBpSHczQkxoN2hPNy5VUFJFVFNmakZZOEhSVU5relRPNGpIZlhXWHJVV1k4SGhMdC5pSHUzQ09QRWpUQTBESG9RVk9oWFVSQlFUUUxFVFZoLmhjZ3dWY2swaUh2M0JMM2pTTjRqU040WFNMeFRpTTRmQ0w0SHhLOXZDVEFJVVBNQVJaajBpSFZralBEVURUVGdqSGZYV1hyVVdZOEhoTDEzQkw0alNONGZDTTJQU0x4RENMNEh4Szl2Q1RBSVVQTUFSWmowaUhWa2pQRkVEUUVJQkgxRUZhMFVWT2guaUt3LlNONGpTTjRqU056LnlMNFR5TDFIeEs5dkNUQUlVUE1BUlpqMGlIVmtqUFJFRFVFSUJIMUVGYTBVVk9oYmlLMGpTTjRqU040LkNNMUxpTDBYQ05oN2hPNy5VUFJFVFNmakZZOEh4VUhVVFFMUVRRUFFFUmguaGNnd1ZjazBpSHouaUt2SHhLOXZ5S1BFalRBMFRRVFVqVFM0Qy4uLi4uLi4uLi4uZlJVTVRRUElXWjFFRmNrUVRYekVGLkFEZlA0QVdYeU1HLkFEdi4uekEuLi4uLi4uLi5KVTBQRUFrYm9ZV1h6VUZRZ1FXWDwvSUNvbXBvbmVudD48L1ZTVDNQbHVnaW5TdGF0ZT4A",
+    "vsti_output_gain_db": 0,
+    "vsti_wet_mix": 100.0,
+    "vsti_output_bus_routes": [],
+    "vsti_input_bus_routes": [],
+    "vst_fx_chain": [
+     "AI Parametric EQ",
+     "AI Flanger",
+     "AI Delay",
+     "AI Reverb"
+    ],
+    "vst_fx_bypassed": false,
+    "vst_fx_slot_bypassed": [
+     false,
+     false,
+     false,
+     false
+    ],
+    "midi_program": 1,
+    "midi_channel": 0,
+    "synth_profile": "keys",
+    "rendered_audio_path": "",
+    "mute": false,
+    "solo": false,
+    "live_armed": false,
+    "color_hex": "DA61E4",
+    "theme_track_colour": true,
+    "theme_colour_slot": 0,
+    "automation_lanes": [
+     {
+      "target": "vsti_parameter:Pitch Offset",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": 50.0
+       },
+       {
+        "tick": 454,
+        "value": 9.14797
+       },
+       {
+        "tick": 823,
+        "value": 13.621052
+       },
+       {
+        "tick": 1201,
+        "value": 18.689087
+       },
+       {
+        "tick": 1551,
+        "value": 21.198375
+       },
+       {
+        "tick": 1929,
+        "value": 21.914105
+       },
+       {
+        "tick": 2251,
+        "value": 21.812292
+       },
+       {
+        "tick": 2812,
+        "value": 21.914105
+       },
+       {
+        "tick": 3391,
+        "value": 21.812292
+       },
+       {
+        "tick": 3868,
+        "value": 21.710335
+       },
+       {
+        "tick": 4234,
+        "value": 22.117302
+       },
+       {
+        "tick": 4702,
+        "value": 22.421028
+       },
+       {
+        "tick": 4986,
+        "value": 33.106362
+       },
+       {
+        "tick": 5178,
+        "value": 47.438993
+       },
+       {
+        "tick": 5397,
+        "value": 58.965582
+       },
+       {
+        "tick": 5654,
+        "value": 91.873142
+       },
+       {
+        "tick": 5855,
+        "value": 97.937213
+       },
+       {
+        "tick": 6138,
+        "value": 98.713242
+       },
+       {
+        "tick": 6239,
+        "value": 98.713242
+       },
+       {
+        "tick": 6303,
+        "value": 25.776737
+       }
+      ]
+     },
+     {
+      "target": "volume",
+      "enabled": true,
+      "points": [
+       {
+        "tick": 0,
+        "value": 0.0
+       },
+       {
+        "tick": 360,
+        "value": 0.0
+       },
+       {
+        "tick": 454,
+        "value": 0.0
+       },
+       {
+        "tick": 823,
+        "value": 0.041478322411151805
+       },
+       {
+        "tick": 1201,
+        "value": 0.16849993158813445
+       },
+       {
+        "tick": 1440,
+        "value": 0.2949692328768195
+       },
+       {
+        "tick": 1551,
+        "value": 0.3540845871876088
+       },
+       {
+        "tick": 1929,
+        "value": 0.5733278060130877
+       },
+       {
+        "tick": 2040,
+        "value": 0.5795136543620212
+       },
+       {
+        "tick": 2251,
+        "value": 0.5696779713845876
+       },
+       {
+        "tick": 2812,
+        "value": 0.29407173255833585
+       },
+       {
+        "tick": 3391,
+        "value": 0.3028488254165323
+       },
+       {
+        "tick": 3720,
+        "value": 0.21913735981355525
+       },
+       {
+        "tick": 3868,
+        "value": 0.18002475619061162
+       },
+       {
+        "tick": 4234,
+        "value": 0.23427980108438187
+       },
+       {
+        "tick": 4320,
+        "value": 0.24283136822152346
+       },
+       {
+        "tick": 4702,
+        "value": 0.2894277437308999
+       },
+       {
+        "tick": 4986,
+        "value": 0.19738563414610036
+       },
+       {
+        "tick": 5178,
+        "value": 0.2502368964904475
+       },
+       {
+        "tick": 5397,
+        "value": 0.2964098359521291
+       },
+       {
+        "tick": 5520,
+        "value": 0.22441650271253338
+       },
+       {
+        "tick": 5640,
+        "value": 0.1560960169301169
+       },
+       {
+        "tick": 5654,
+        "value": 0.148736514318551
+       },
+       {
+        "tick": 5855,
+        "value": 0.24265647072356253
+       },
+       {
+        "tick": 6138,
+        "value": 0.008721862069366697
+       },
+       {
+        "tick": 6239,
+        "value": 0.0
+       },
+       {
+        "tick": 6303,
+        "value": 0.005219309544412578
+       }
+      ]
+     }
+    ],
+    "arrangement_visible_automation_targets": [],
+    "routing_target": "master",
+    "vst_fx_parameters": {
+     "AI Parametric EQ": {
+      "Parametric EQ Mode": 100,
+      "Param EQ Gain 1": 25.0,
+      "Param EQ Gain 2": 33.33333333333333,
+      "Param EQ Gain 3": 38.888888888888886,
+      "Param EQ Gain 4": 53.05555555555556,
+      "Param EQ Gain 5": 51.30555555555556,
+      "Param EQ Gain 6": 56.833333333333336,
+      "Param EQ Gain 7": 54.47222222222222
+     },
+     "AI Flanger": {
+      "FX Mix": 24,
+      "Timing Mode": 0,
+      "FX Rate": 1.352253756260434,
+      "FX Intensity": 41,
+      "FX Spread": 64,
+      "FX Colour": 41
+     },
+     "AI Delay": {
+      "FX Mix": 18,
+      "Timing Mode": 100,
+      "Timing Division": 27.77777777777778,
+      "Delay Right Division": 22.22222222222222,
+      "Delay Feedback": 38,
+      "Delay Right Feedback": 33.44,
+      "Delay Left Filter": 50,
+      "Delay Right Filter": 50,
+      "Delay Left Cutoff": 59.26670962647215,
+      "Delay Right Cutoff": 55.684111399246675
+     },
+     "AI Reverb": {
+      "FX Mix": 38,
+      "Reverb Time": 31,
+      "Reverb Damping": 48,
+      "FX Spread": 51
+     }
+    },
+    "mix_key": false
+   }
+  ],
+  "vsti_paths": [],
+  "vsti_folder_paths": [],
+  "sample_paths": [],
+  "vsti_rack": [
+   {
+    "name": "Virus Synth",
+    "path": "@bundled/Virus Synth.vst3",
+    "plugin_name": "Virus Synth",
+    "is_instrument": true,
+    "is_effect": false,
+    "category": "Instrument",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Parametric EQ",
+    "path": "@bundled/AI Parametric EQ.vst3",
+    "plugin_name": "AI Parametric EQ",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Flanger",
+    "path": "@bundled/AI Flanger.vst3",
+    "plugin_name": "AI Flanger",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Delay",
+    "path": "@bundled/AI Delay.vst3",
+    "plugin_name": "AI Delay",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   },
+   {
+    "name": "AI Reverb",
+    "path": "@bundled/AI Reverb.vst3",
+    "plugin_name": "AI Reverb",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
+   }
+  ],
+  "sample_assets": [],
+  "sample_clips": [],
+  "midi_patterns": [
+   {
+    "id": "red-scanner-1-1",
+    "name": "Red scanner",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "notes": [
+     {
+      "start_tick": 454,
+      "duration_tick": 5730,
+      "pitch": 84,
+      "velocity": 99,
+      "selected": false
+     },
+     {
+      "start_tick": 6303,
+      "duration_tick": 1,
+      "pitch": 84,
+      "velocity": 91,
+      "selected": false
+     }
+    ]
+   }
+  ],
+  "midi_sections": [
+   {
+    "track_index": 0,
+    "pattern_id": "red-scanner-1-1",
+    "name": "Red scanner",
+    "length_bars": 4,
+    "length_ticks": 7680,
+    "start_tick": 0,
+    "start_sec": 0.0,
+    "duration_sec": 8.347826086956522
+   }
+  ],
+  "duck_db": 0.0,
+  "duck_release_ms": 132,
+  "compressor_db": -9,
+  "output_ceiling_db": -1.5,
+  "stereo_width": 1.0,
+  "remove_dc": true
+ },
+ "ui": {}
+}

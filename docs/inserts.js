@@ -14,6 +14,13 @@ const studioInserts = [
     "slug": "reverb"
   },
   {
+    "name": "Gated Room",
+    "song": "Midnight / 82",
+    "part": "Snare",
+    "hint": "The room blooms behind the strike, then cuts off before the next beat.",
+    "slug": "gated-room"
+  },
+  {
     "name": "Chorus",
     "song": "Afterimage",
     "part": "Horizon pad",

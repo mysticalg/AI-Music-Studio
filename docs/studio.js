@@ -351,7 +351,7 @@
       const project = $('.project-file', row);
       // Covers have a single, versioned project link in the markup.
       if (!track.cover) {
-        project.href = 'projects/' + (kit ? 'studio-kit/' : '') + slug + '.aims';
+        project.href = 'projects/' + (kit ? 'studio-kit/' : '') + slug + (kit ? '.aims?v=044' : '.aims');
         project.download = track.title + (kit ? ' (Studio Kit)' : '') + '.aims';
         project.title = 'Download ' + track.title + ' as a Mutagen project with bundled sounds (.aims)';
         project.setAttribute('aria-label', project.title);
@@ -362,7 +362,7 @@
       track.position = 0;
       track.hover = null;
       range.max = seconds;
-      start.href = kit ? 'audio/' + slug + '.mp3?v=043' : track.mix;
+      start.href = kit ? 'audio/' + slug + '.mp3?v=044' : track.mix;
       track.url = start.href;
       if (save) {
         save.href = track.url;
@@ -374,11 +374,12 @@
     }
     $('#listen-title').textContent = covers ? 'Instrumental covers' : 'Phase Lines';
     $('.runtime').textContent = formatTime(Math.round(tracks.reduce((sum, item) => sum + item.seconds, 0)));
-    $('.session-note').textContent = covers ? 'Projects need Mutagen 0.4.4. Discovery pairs the Linn recording with a modeled kit in the project.'
-      : kit ? 'Included in v0.4.3 · File → Demo Songs' : 'Guest synths on MP3 · Bundled sounds in .aims';
-    $('.projects').href = kit ? 'audio/phase-lines-projects.zip?v=043' : 'projects/phase-lines.zip';
+    $('.session-note').textContent = covers ? 'Use 0.4.4 for projects. Discovery pairs the Linn recording with a modeled kit.'
+      : kit ? 'Included in v0.4.4 · File → Demo Songs' : 'Guest synths on MP3 · Bundled sounds in .aims';
+    $('.projects').href = kit ? 'audio/phase-lines-projects.zip?v=044' : 'projects/phase-lines.zip';
     $('.projects').download = kit ? 'Phase Lines - Studio Kit.zip' : 'Phase Lines - Portable Projects.zip';
     $('.projects').hidden = covers;
+    $('.cover-bank').hidden = !covers;
     showAll.hidden = covers;
     showAll.textContent = 'Show all 10 ↓';
     showAll.setAttribute('aria-expanded', 'false');
@@ -415,7 +416,7 @@
     const index = preset.selectedIndex;
     const number = String(bank.first + index).padStart(3, '0');
     const name = instrument.selectedOptions[0].text + ' — ' + preset.value;
-    patch = {url: 'audio/patches/' + number + '.mp3'};
+    patch = {url: 'audio/patches/' + number + '.mp3?v=044'};
     $('.patch-count').textContent = (index + 1) + ' / ' + bank.presets.length;
     shot.href = 'assets/editors/' + number + '.webp';
     shot.setAttribute('aria-label', 'Enlarge ' + name);
@@ -423,7 +424,7 @@
     $('img', shot).alt = name;
     if (replay) play(patch);
     if (document.documentElement.classList.contains('ready')) {
-      // Changing a preset produces a shareable link without adding 111 Back entries.
+      // Changing a preset produces a shareable link without adding a history entry for each sound.
       const url = new URL(location.href);
       url.searchParams.set('instrument', bank.slug);
       url.searchParams.set('preset', String(index));
