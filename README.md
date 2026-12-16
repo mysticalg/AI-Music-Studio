@@ -2,9 +2,9 @@
 
 Make a beat, draw a bass line and open the mixer while the song keeps playing. Mutagen is a native C++ music workstation built with JUCE for Windows, macOS and Linux. It brings MIDI sequencing, VST3 hosting, automation and AI-assisted composition into one desktop app.
 
-[![Mutagen and the four demo records](docs/assets/film/mutagen-sessions.jpg)](https://mysticalg.github.io/AI-Music-Studio/#listen)
+[![Mutagen covers featuring Firestarter](docs/assets/film/firestarter.jpg)](https://mysticalg.github.io/AI-Music-Studio/?cover=firestarter#covers)
 
-[Hear the instrumental covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Play Phase Lines · 10 songs](https://mysticalg.github.io/AI-Music-Studio/#mixes) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.5)
+[Play the nine covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Watch Spectrum](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/features.html#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/features.html#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.5)
 
 | Mutagen 0.4.5 | Installer | Portable |
 |---|---|---|
@@ -18,22 +18,24 @@ The installers are unsigned. The Mac app has an ad hoc signature and has not bee
 
 ## Mutagen 0.4.5 · See and shape the mix
 
-Press **F5** during playback to compare the spectrum of a track, a folder and the master output. Try **3D history** to see where one note is still ringing as the next begins. [Watch it on Sunward](https://mysticalg.github.io/AI-Music-Studio/#spectrum).
+Press **F5** during playback to compare the spectrum of a track, a folder and the master output. Try **3D history** to see where one note is still ringing as the next begins. [Watch it on Firestarter](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum).
 
 Group your drums, bass and synths with **New folder**. Mute or solo a whole folder, fold its lanes away, or press **Unsolo all** above the tracks to hear the full mix again. Turn on **Follow** to keep the locator in view during playback.
 
 - **VEC Drum Pads** lets you browse your own WAV one-shots on each pad. Try the four Orbit kicks with the [pad importer](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/docs/PersonalPads.md).
 - **Studio effects** have animated controls and 84 factory presets across 14 inserts. Drag a point, fine-tune it with the knobs and use **Save…** to add your own preset. Try **Staggered** delay and independent EQ cuts.
-- **Virus Synth** has [77 factory sounds](https://mysticalg.github.io/AI-Music-Studio/?instrument=virus-synth&preset=20#instruments). Shape a held note with **Full note**, draw an envelope, or drag four resonances across the [Vocal display](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html#vocal).
+- **Virus Synth** has [77 factory sounds](https://mysticalg.github.io/AI-Music-Studio/features.html?instrument=virus-synth&preset=20#instruments). The 40 revised Astral presets include 12 sounds from Flying Into a Star and 28 from Dancing Galaxy. Shape a held note with **Full note**, draw an envelope, or drag four resonances across the [Vocal display](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html#vocal).
 - **[Mutagen CLI](https://github.com/mysticalg/AI-Music-Studio/blob/v0.4.5/native/app/CLI.md)** ships with every download. Create and inspect projects, edit groups, or render a mix and stems offline.
 
 Mutagen opens older projects. Use **Save As** if you still need the original in a previous version. New saves use project format 13.
 
 ## Play the cover sessions
 
+[Play Firestarter](https://mysticalg.github.io/AI-Music-Studio/?cover=firestarter#covers) by The Prodigy and [open the 23-track project](https://mysticalg.github.io/AI-Music-Studio/projects/firestarter.aims?v=0f8d28e6620c). Solo the **Breakbeat** folder with **Prodigy Bass** and press **F5** to see how they fit together. Open the last two tracks to edit the [synthesised vocal parts](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html#vocal).
+
 [Listen to Axel F](https://mysticalg.github.io/AI-Music-Studio/?cover=axel-f#covers) and [open the editable project](https://mysticalg.github.io/AI-Music-Studio/projects/axel-f.aims). Explore the theme across 31 tracks, from the opening synth line to the layered percussion and bass.
 
-[Listen to Out of Space](https://mysticalg.github.io/AI-Music-Studio/?cover=out-of-space#covers) and [open the 54-track session](https://mysticalg.github.io/AI-Music-Studio/projects/out-of-space.aims). Solo the glass mallets, switch between the two breakbeats or follow the dub bass into the rave stabs. All eight downloadable cover projects use the instruments and effects that come with Mutagen.
+[Listen to Out of Space](https://mysticalg.github.io/AI-Music-Studio/?cover=out-of-space#covers) and [open the 54-track session](https://mysticalg.github.io/AI-Music-Studio/projects/out-of-space.aims). Solo the glass mallets, switch between the two breakbeats or follow the dub bass into the rave stabs. All nine downloadable cover projects use the instruments and effects that come with Mutagen.
 
 [Play Dancing Galaxy](https://mysticalg.github.io/AI-Music-Studio/?cover=dancing-galaxy#covers) by Astral Projection and [open the 19-track project](https://mysticalg.github.io/AI-Music-Studio/projects/dancing-galaxy.aims). Solo the rolling bass against the kick, then bring in the gated synths and the stereo echoes.
 
@@ -59,7 +61,7 @@ The instrument bank is decoded once and shared between VEC instances. Pitch, att
 
 **Press play, then pull the arrangements apart.** Ten original sessions give you 39 minutes of music to explore. Try the 180 BPM break in *Slipstream*, swing the garage drums in *Borrowed Light* or trace the tempo changes in *Salt Lanterns*. Open **File → Demo Songs** and use **Save As** to keep your mix.
 
-Want to hear the new effects first? [Flip between dry keys and stereo echoes](https://mysticalg.github.io/AI-Music-Studio/?fx=delay#effects) or [hear what the compressor does to a breakbeat](https://mysticalg.github.io/AI-Music-Studio/?fx=compressor#effects). The two versions play in sync at matched loudness.
+Want to hear the new effects first? [Flip between dry keys and stereo echoes](https://mysticalg.github.io/AI-Music-Studio/features.html?fx=delay#effects) or [hear what the compressor does to a breakbeat](https://mysticalg.github.io/AI-Music-Studio/features.html?fx=compressor#effects). The two versions play in sync at matched loudness.
 
 ![Mutagen arrangement view with Afterimage](docs/assets/screenshots/studio7/arrangement.png)
 
@@ -75,7 +77,7 @@ Want to hear the new effects first? [Flip between dry keys and stereo echoes](ht
 - **Edit during playback.** Right-click to remove duplicate notes after quantizing. The engine shares timing calculations across automated tracks and reuses the note boundary for each block.
 - **Keep playing while you mix.** Bundled insert windows now open and close independently of audio processing. Synth voices reuse steady envelope values, skip inaudible modulation calculations and keep their oscillators in phase.
 
-[See the new studio](https://mysticalg.github.io/AI-Music-Studio/#studio-040) · [Hear Pad Synth play Slow Sweep](https://mysticalg.github.io/AI-Music-Studio/?instrument=pad-synth&preset=3#instruments) · [Inspect the EQ on Afterimage](https://mysticalg.github.io/AI-Music-Studio/?fx=parametric-eq#effects)
+[See the new studio](https://mysticalg.github.io/AI-Music-Studio/features.html#sequencer) · [Hear Pad Synth play Slow Sweep](https://mysticalg.github.io/AI-Music-Studio/features.html?instrument=pad-synth&preset=3#instruments) · [Inspect the EQ on Afterimage](https://mysticalg.github.io/AI-Music-Studio/features.html?fx=parametric-eq#effects)
 
 ## Current scope
 

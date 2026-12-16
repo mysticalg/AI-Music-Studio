@@ -30,7 +30,7 @@ For independent mixer processing, choose **LinnDrum / Studio** and step through 
 
 On the synths, try the Pitch page for glide, vibrato and pitch bend. Choose a log envelope on the Envelopes page and watch the attack and release graph as you edit. Earlier sessions retain their original settings.
 
-## Remix Phase Lines
+## Work with timing and dynamics
 
 1. In **Borrowed Light**, move **Swing** beside the tempo control. Open **Timing** to see how the groove changes between sections. In **Salt Lanterns**, watch the tempo travel from 68 up to 76 BPM and back down to 66.
 2. Set the locators around a passage, choose **Ramp**, **Curve** or **Triangle**, and drag in either timing lane. Use **Clear tempo** or **Clear swing** to remove that lane's automation. Undo restores the previous edit.
@@ -43,13 +43,13 @@ On the synths, try the Pitch page for glide, vibrato and pitch bend. Choose a lo
 
    Choose **Output ceiling (sample peak)** to catch transient peaks after the master fader, DC cut and width. The ten songs use −1.5 dBFS. Both channels share one gain envelope with instant attack and a 40 ms release. The ceiling adds no lookahead delay. Leave extra headroom for intersample peaks and lossy encoding. All three controls are saved with the project, apply to WAV export and follow Master bypass. Earlier sessions open at 100% width with DC removal off and retain any saved ceiling.
 
-The [online player](https://mysticalg.github.io/AI-Music-Studio/#listen) opens on the covers. **Play all** advances through the current list. Click a waveform to seek. The .aims link downloads a portable arrangement. Some recordings use local kits or guest synths.
+The [Covers player](https://mysticalg.github.io/AI-Music-Studio/#covers) starts with **Firestarter**. Press **Play all** to hear the nine covers, or click a waveform to skip ahead. Download the **.aims** beside any track and open it in Mutagen. The projects use factory sounds, so some drum kits and effects differ from the online mixes.
 
 ## Compare the effects
 
-Open the [effect player](https://mysticalg.github.io/AI-Music-Studio/#effects), select an insert and press **Play**. Switch between **Dry** and **FX on** in the middle of a phrase. Both clips start on the same sample and use matched listening levels. The player isolates a part and turns up the effect to make it easier to hear. Select the screenshot to see the settings.
+Open the [effect player](https://mysticalg.github.io/AI-Music-Studio/features.html#effects), select an insert and press **Play**. Switch between **Dry** and **FX on** in the middle of a phrase. Both clips start on the same sample and use matched listening levels. The player isolates a part and turns up the effect to make it easier to hear. Select the screenshot to see the settings.
 
-Try the [rhythm gate on Sunward](https://mysticalg.github.io/AI-Music-Studio/?fx=rhythm-gate#effects). In Mutagen, open **File → Demo Songs → Sunward**. Press **F3** and choose **Edit** on the rhythm gate in the string channel. Turn up the mix, adjust the gate depth, then press **Bypass** to bring the sustained notes back. Use **Save As** to keep your version.
+Try the [rhythm gate on Sunward](https://mysticalg.github.io/AI-Music-Studio/features.html?fx=rhythm-gate#effects). In Mutagen, open **File → Demo Songs → Sunward**. Press **F3** and choose **Edit** on the rhythm gate in the string channel. Turn up the mix, adjust the gate depth, then press **Bypass** to bring the sustained notes back. Use **Save As** to keep your version.
 
 For a stereo example, open *Salt Lanterns* and compare the left and right divisions on the delay. With **Sync** selected, the echoes follow changes on the tempo lane. The parametric and graphic equalizers both show the input and output spectrum while their editors are open.
 
@@ -147,7 +147,7 @@ Projects in format 13 store the folder assignments and their switches. Older pro
 
 The track tap follows inserts, fader, pan and mute/solo. A folder shows the sum of its audible members before shared returns. The master includes the returns and final output processing. Stereo measures power in both channels. Choose Left or Right to isolate one side, Mid for the centre or Side for the difference. The 60, 84 and 108 dB ranges change the display only.
 
-[Watch the two views with audio](https://mysticalg.github.io/AI-Music-Studio/#spectrum)
+[Watch both views on Firestarter](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum)
 
 ## VST workflow
 
@@ -229,5 +229,7 @@ The songs use instrument output gain lanes for section changes. The track faders
 On the AI VEC1 Drum Pads instrument, **Browse** loads an individual one-shot from a personal pad library. **Use kit sound** restores just that pad. Keep the personal index and audio together when moving a project. To try the four original Orbit kicks, follow the [import instructions](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/docs/PersonalPads.md) with the included `examples` folder. Restart the studio and choose **Orbit** in the browser on a kick pad.
 
 For long pads or drones in **Virus Synth**, open **Envelopes** and enable **Full note** in the Contour row. The timed Note gate and its modulation are bypassed. Set Amp Sustain above zero for a sustained sound. Note-off still starts the release. Turn Full note off to use the timed gate again. Older patches open with it off.
+
+The 40 revised Astral presets keep their existing program numbers. Start with [Astral Bass](https://mysticalg.github.io/AI-Music-Studio/features.html?instrument=virus-synth&preset=35#instruments) for the 12 Flying Into a Star sounds, or [Dancing Galaxy Bass](https://mysticalg.github.io/AI-Music-Studio/features.html?instrument=virus-synth&preset=47#instruments) for the 28 Dancing Galaxy sounds.
 
 The [Virus Synth guide](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html) covers all nine pages. Drag the amplitude and filter envelopes to edit them. On **Effects**, choose **EQ** to adjust the three bands over the live spectrum, or **FX** to shape the insert, delay and reverb. On **Vocal**, start with **Firestarter Voice**. Hold a note and drag F1–F4 to change the vowel. Move vertically for level and scroll for focus. Try **Firestarter Shout** for a more forceful attack.
