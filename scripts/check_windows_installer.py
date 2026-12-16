@@ -4,6 +4,7 @@ import hashlib
 import os
 from pathlib import Path, PurePosixPath
 import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -43,6 +44,10 @@ def main() -> None:
         verify_payload(args.portable, root)
         env = os.environ.copy()
         env.pop("MUTAGEN_VEC1_DIR", None)
+        env["MUTAGEN_PAD_LIBRARY"] = str(Path(temp) / "Empty library")
+        cli_checks = Path(__file__).resolve().with_name("test_mutagen_cli.py")
+        subprocess.run([sys.executable, "-B", cli_checks, "--installed", root / "mutagen-cli.exe"],
+                       cwd=temp, env=env, check=True, timeout=600)
         process = subprocess.run([root / "Mutagen.exe", "--verify-content"], cwd=root, env=env,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1500)
         output = process.stdout.decode("utf-8", errors="replace")

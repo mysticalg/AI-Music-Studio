@@ -2,6 +2,8 @@
 #include "Edit.h"
 #if JUCE_WINDOWS
 #include <windows.h>
+#elif JUCE_MAC
+#include <stdio.h>
 #elif JUCE_LINUX
 #include <fcntl.h>
 #include <stdio.h>

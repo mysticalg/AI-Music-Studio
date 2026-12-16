@@ -4,19 +4,29 @@ Make a beat, draw a bass line and open the mixer while the song keeps playing. M
 
 [![Mutagen and the four demo records](docs/assets/film/mutagen-sessions.jpg)](https://mysticalg.github.io/AI-Music-Studio/#listen)
 
-[Hear the instrumental covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Play Phase Lines · 10 songs](https://mysticalg.github.io/AI-Music-Studio/#mixes) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.4)
+[Hear the instrumental covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Play Phase Lines · 10 songs](https://mysticalg.github.io/AI-Music-Studio/#mixes) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.5)
 
-| Mutagen 0.4.4 | Installer | Portable |
+| Mutagen 0.4.5 | Installer | Portable |
 |---|---|---|
-| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-windows-x64.zip) |
-| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-macos-arm64.zip) |
-| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-linux-x64.tar.gz) |
+| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-windows-x64.zip) |
+| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-macos-arm64.zip) |
+| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-linux-x64.tar.gz) |
 
 Download an **.aims** file beside any song on the [demo player](https://mysticalg.github.io/AI-Music-Studio/#covers) to explore its notes and mix. The updated Windows installer registers Mutagen for these projects. Double-click to open one, or use **File → Open Project** on any platform. Choose **Save As** to keep your version.
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.4 · Play the cover sessions
+## Mutagen 0.4.5 · Mix with folders
+
+Group your drums, bass and synths with **New folder**. Mute or solo a whole folder, fold its lanes away, or press **Unsolo all** above the tracks to hear the full mix again. Turn on **Follow** to keep the locator in view during playback.
+
+- **VEC Drum Pads** lets you browse your own WAV one-shots on each pad. Try the four Orbit kicks with the [pad importer](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/docs/PersonalPads.md).
+- **Virus Synth** can hold a sound until note-off with **Full note**. Use the steeper EQ cuts and **Staggered** delay to shape the mix and fine-tune each echo.
+- **[Mutagen CLI](https://github.com/mysticalg/AI-Music-Studio/blob/v0.4.5/native/app/CLI.md)** ships with every download. Create and inspect projects, edit groups, or render a mix and stems offline.
+
+Mutagen opens older projects. Use **Save As** if you still need the original in a previous version. New saves use project format 13.
+
+## Play the cover sessions
 
 [Listen to Axel F](https://mysticalg.github.io/AI-Music-Studio/?cover=axel-f#covers) and [open the editable project](https://mysticalg.github.io/AI-Music-Studio/projects/axel-f.aims). Explore the theme across 31 tracks, from the opening synth line to the layered percussion and bass.
 
@@ -36,7 +46,7 @@ Dancing Galaxy and Tell It to My Heart use custom drum sounds in the player. The
 
 VEC now has **11 kits and 541 named articulations** across 23 pads. Try the clipped attack of LM-1 / Studio, the softer Cassette version, the electronic toms in Pulse or the rain, footsteps and doors in Soundstage. Ten kits use original synthesis. The eleventh, **Live Room**, adds 112 acoustic hits.
 
-**New in AI Sampler.** Pull up Finger DI, switch to Pick DI for more attack or play a chord with Bow Ensemble. All nine Session voices work offline. [Session library credits and playing tips](https://github.com/mysticalg/AI-Music-Studio-VST/blob/68780b8402ec50424c337cb203e43e9171e3a7fc/tools/Session.md)
+**New in AI Sampler.** Pull up Finger DI, switch to Pick DI for more attack or play a chord with Bow Ensemble. All nine Session voices work offline. [Session library credits and playing tips](https://github.com/mysticalg/AI-Music-Studio-VST/blob/88342b6cb96a1fd1bf726e6ec006d50edccb6c45/tools/Session.md)
 
 The generated Strings, Violin, Flute, Saxophone and Bass Guitar voices now play at concert pitch. If you transposed an older project to compensate, check those parts before saving.
 
@@ -130,13 +140,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.4
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.5
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.4
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.5
 ```
 
 The tested Windows build ships with 19 instruments, 14 effects, ten editable songs, 121 factory programs and ten embedded kits alongside the 59 Studio Kit samples. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.

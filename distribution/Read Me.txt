@@ -1,4 +1,4 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.4
+MUTAGEN MUSIC STUDIO    /    Version 0.4.5
 
 Choose File > Demo Songs. Use Save As to keep your own copy.
 Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
@@ -12,6 +12,15 @@ In Master FX, switch Stereo width to Mono to hear how the layers fit together.
 Try 100% for the original image or 200% for a wider sound with less expansion in
 the bass. These mixes use Remove DC and a post-fader -1.5 dBFS sample peak ceiling.
 WAV export follows the same controls. Older sessions keep their saved sound.
+
+Turn on Follow to keep the playhead in view. Use New folder above the tracks
+to group parts, then press M or S on the folder to mute or solo all its members.
+Press Unsolo all to clear track and folder solos. Use Save As to keep a copy
+for older versions. New projects use format 13.
+
+Mutagen-CLI.md explains how to edit projects and render stems offline.
+See docs/PersonalPads.md to import personal one-shots or the four Orbit kicks
+in examples/Orbit/Kicks. On Mac, look in Mutagen.app/Contents/Resources.
 
 F2    Bring Transport forward
 F3    Bring Mixer forward
@@ -39,7 +48,7 @@ and master compressor controls, or right-click a selection to remove double note
 
 Try Linn Mix on the VEC kit menu for a layered kick, snare and gated room.
 Select LinnDrum / Studio to use separate dry hits. Step through articulations
-with the pad arrows. Ten factory kits offer 429 articulations across MIDI 36–58.
+with the pad arrows. Eleven factory kits offer 541 articulations across MIDI 36–58.
 Try the Clean Guitar fretboard or add the Gated Room insert to a dry snare.
 The main Studio Kit contains another 59 original synthesized one-shots.
 The kit adds six sets of kicks, snares, claps, hats and percussion. No commercial

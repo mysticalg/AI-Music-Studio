@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 import wave
@@ -253,9 +254,26 @@ class Studio(unittest.TestCase):
         (self.cwd / "duplicate.aims").write_text(json.dumps(doc), encoding="utf-8")
         self.cli("validate", "duplicate.aims", code=4)
 
+    def test_release_tools(self):
+        if not INSTALLED:
+            self.skipTest("requires --installed and an unpacked studio")
+        from build_native_installers import project_version
+        version = project_version()
+        self.assertEqual(self.cli("--version")["version"], version)
+        self.assertEqual((DATA / "VERSION.txt").read_text().strip().removeprefix("v"), version)
+        for doc in ("Mutagen-CLI.md", "skills/mutagen-cli/SKILL.md", "docs/PersonalPads.md",
+                    "skills/mutagen-cli/agents/openai.yaml", "scripts/generate_orbit_kicks.py"):
+            self.assertGreater((DATA / doc).stat().st_size, 0)
+        library = self.cwd / "Pad Library"
+        subprocess.run([sys.executable, "-B", DATA / "scripts/import_pad_library.py",
+                        DATA / "examples", "--output", library], cwd=self.cwd, check=True, timeout=45)
+        rows = (library / "index.tsv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([r.split("\t")[0] for r in rows], ["36"] * 4 + ["37"] * 4)
+        self.assertEqual(len(list((library / "Audio").glob("*.wav"))), 4)
+
     def test_demos(self):
-        projects = sorted((Path(__file__).resolve().parents[1] / "distribution/Demos").glob("*.aims"))
-        self.assertTrue(projects)
+        projects = sorted((DATA / "Demos").glob("*.aims"))
+        self.assertEqual(len(projects), 10)
         for project in projects:
             with self.subTest(demo=project.name):
                 self.assertGreater(self.cli("validate", project)["notes"], 0)
@@ -268,5 +286,11 @@ class Studio(unittest.TestCase):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("exe", type=Path)
-    EXE = parser.parse_args().exe.resolve(strict=True)
+    parser.add_argument("--installed", action="store_true", help="Test the installed demos, importer and version")
+    args = parser.parse_args()
+    EXE = args.exe.resolve(strict=True)
+    INSTALLED = args.installed
+    DATA = Path(__file__).resolve().parents[1] / "distribution"
+    if INSTALLED:
+        DATA = EXE.parent.parent / "Resources" if sys.platform == "darwin" else EXE.parent
     unittest.main(argv=["test_mutagen_cli"], verbosity=2)

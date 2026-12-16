@@ -1,5 +1,6 @@
 param(
-    [string]$Configuration = "Release"
+    [string]$Configuration = "Release",
+    [switch]$WithCli
 )
 
 $ErrorActionPreference = "Stop"
@@ -13,12 +14,15 @@ if (-not (Test-Path $JuceDir)) {
     throw "JUCE not found at $JuceDir"
 }
 
-cmake -S $SourceDir -B $BuildDir -DJUCE_DIR="$JuceDir"
+$cliFlag = if ($WithCli) { "ON" } else { "OFF" }
+cmake -S $SourceDir -B $BuildDir -DJUCE_DIR="$JuceDir" "-DMUTAGEN_BUILD_CLI=$cliFlag"
 if ($LASTEXITCODE -ne 0) {
     throw "CMake configure failed with exit code $LASTEXITCODE"
 }
 
-cmake --build $BuildDir --config $Configuration --target AIMusicStudioNative
+$targets = @("AIMusicStudioNative")
+if ($WithCli) { $targets += "MutagenCLI" }
+cmake --build $BuildDir --config $Configuration --target @targets
 if ($LASTEXITCODE -ne 0) {
     throw "CMake build failed with exit code $LASTEXITCODE"
 }

@@ -70,7 +70,7 @@ def copy_tree_filtered(source: Path, destination: Path) -> None:
     )
 
 
-def stage_release_tree(repo_root: Path, stage_dir: Path, app_artifact: Path, release_version: str,
+def stage_release_tree(repo_root: Path, stage_dir: Path, app_artifact: Path, cli: Path, release_version: str,
                        bundles: Path | None = None) -> None:
     bundled_vsti_dir = bundles or repo_root / "vsti"
     if platform.system() == "Windows":
@@ -91,7 +91,7 @@ def stage_release_tree(repo_root: Path, stage_dir: Path, app_artifact: Path, rel
     if bundled_vsti_dir.exists():
         copy_tree_filtered(bundled_vsti_dir, stage_dir / "vsti")
 
-    stage_studio_content(repo_root, stage_dir)
+    stage_studio_content(repo_root, stage_dir, cli)
     support_dir = stage_dir / "support"
     support_dir.mkdir(parents=True, exist_ok=True)
     ace_step_installer_script = repo_root / "scripts" / "install_ace_step_backend.ps1"
@@ -166,13 +166,15 @@ def main() -> int:
         "-B",
         str(build_dir),
         f"-DJUCE_DIR={juce_dir}",
+        "-DMUTAGEN_BUILD_CLI=ON",
     ]
     if platform.system() != "Windows":
         configure_command.append(f"-DCMAKE_BUILD_TYPE={args.configuration}")
 
     run(configure_command, cwd=repo_root)
     run(
-        ["cmake", "--build", str(build_dir), "--config", args.configuration, "--target", "AIMusicStudioNative"],
+        ["cmake", "--build", str(build_dir), "--config", args.configuration,
+         "--target", "AIMusicStudioNative", "MutagenCLI"],
         cwd=repo_root,
     )
 
@@ -184,7 +186,9 @@ def main() -> int:
             "-Executable", str(app_artifact), "-ReleaseVersion", args.release_version,
         ], check=True)
     stage_dir = output_dir / "Mutagen"
-    stage_release_tree(repo_root, stage_dir, app_artifact, args.release_version, bundles)
+    cli_name = "mutagen-cli.exe" if platform.system() == "Windows" else "mutagen-cli"
+    cli = build_dir / "MutagenCLI_artefacts" / args.configuration / cli_name
+    stage_release_tree(repo_root, stage_dir, app_artifact, cli, args.release_version, bundles)
 
     system = platform.system()
     arch = normalize_arch()

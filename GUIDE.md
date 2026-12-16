@@ -2,17 +2,21 @@
 
 ## Install Mutagen
 
-Choose your [Mutagen 0.4.4 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.4) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
+Choose your [Mutagen 0.4.5 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.5) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
 
 - **Windows x64** — Run the EXE and launch Mutagen from the Start menu. To use the ZIP, extract the entire folder before running `Mutagen.exe`.
 - **macOS on Apple silicon** — Open the PKG to install `Mutagen.app` in Applications. The ZIP contains the same complete app. This build requires an Apple silicon Mac.
 - **Ubuntu 24.04 x64** — Open the DEB with your package installer, or run the following command from the download directory. Launch Mutagen from the applications menu. The portable TAR.GZ uses the same system libraries. Extract the whole folder and run the `Mutagen` executable inside it.
 
 ```sh
-sudo apt install ./Mutagen-v0.4.4-linux-amd64.deb
+sudo apt install ./Mutagen-v0.4.5-linux-amd64.deb
 ```
 
 Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slipstream* for 180 BPM drum and bass. Use **Save As** to make your own copy. All ten songs use the included instruments. The Windows and Linux builds keep `Demos` and `vsti` beside the executable. On Mac, both are inside the app.
+
+## Run the offline tools
+
+Every installer and portable download includes the [Mutagen command-line tool](https://github.com/mysticalg/AI-Music-Studio/blob/v0.4.5/native/app/CLI.md). It uses the same bundled instruments as the desktop studio. Look for `Mutagen-CLI.md` next to the program on Windows and Linux. On Mac, the documentation, example sounds and importer are in `Mutagen.app/Contents/Resources`. You can create and edit arrangements, inspect folders and render stems without opening the studio.
 
 ## Play the new instruments
 
@@ -20,7 +24,7 @@ Open **AI VEC1 Drum Pads**. The first menu includes **Linn Mix**, a layered drum
 
 For independent mixer processing, choose **LinnDrum / Studio** and step through to the **Direct** sounds. Use the wire mic and dry shell on different tracks. Add **AI Gated Room** after EQ. Set Threshold so that the loud hits open the gate, set Hold for the room length and listen to Release against the next beat. Some local installations have extra user kits. The downloadable projects use included sounds.
 
-**Live Room** adds 112 recorded strikes to VEC. Choose Auto for alternating takes that follow your playing dynamics. Use a pad’s arrows to lock one take. In **AI Sampler**, use the Session menu for four electric bass sounds, Muted Wire, Analog Horn, Bow Ensemble, Prism Lead and Low Rev. Choose Original to return to the six Source programs. See the [playing guide and recording credits](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.4/tools/Session.md) for more detail.
+**Live Room** adds 112 recorded strikes to VEC. Choose Auto for alternating takes that follow your playing dynamics. Use a pad’s arrows to lock one take. In **AI Sampler**, use the Session menu for four electric bass sounds, Muted Wire, Analog Horn, Bow Ensemble, Prism Lead and Low Rev. Choose Original to return to the six Source programs. See the [playing guide and recording credits](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/tools/Session.md) for more detail.
 
 **AI Clean Guitar** models a plucked string, two pickups and an amplifier. Click and drag on the fretboard, then try *Single coil funk*. Pedal sets the centre of the wah. Touch opens it according to pick velocity. Use the modulation wheel for vibrato. Double-click a knob to restore the current patch value.
 
@@ -125,7 +129,7 @@ Use **New folder** above the tracks to create a group. Right-click a track, choo
 
 Folder **M** mutes every member. Folder **S** adds its members to the solo selection. Individual mutes still apply. The buttons above the tracks change from **Mute all** and **Solo all** to **Unmute all** and **Unsolo all** when any corresponding switch is active. Each clears both track and folder switches of that kind in one undoable edit.
 
-Projects in format 13 store the folder assignments and their switches. Older projects open with all tracks ungrouped.
+Projects in format 13 store the folder assignments and their switches. Older projects open with all tracks ungrouped. Choose **Save As** to keep a copy for earlier releases.
 
 - Mute and solo live in the first track columns.
 - The `V` column shows or hides the live VST editor window.
@@ -175,13 +179,13 @@ py -3.10 -m pip install demucs basic-pitch librosa pretty_midi soundfile numpy s
 Build a portable Windows ZIP with this command.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.4
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.5
 ```
 
 Then build the Windows installer.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.4
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.5
 ```
 
 For Mac and Linux, run the [Native desktop installers workflow](.github/workflows/native-installers.yml) with the full build selected. It produces both installers and portable archives, tests them on their native systems and saves verification reports. A manual run leaves the downloads as build artifacts.
@@ -190,7 +194,7 @@ For Mac and Linux, run the [Native desktop installers workflow](.github/workflow
 
 The parametric EQ has independent **Low cut** and **High cut** filters. Both start off. The low cut reduces rumble below its frequency with a fourth-order filter. The high cut rolls off the top end with an eighth-order filter. Both are Butterworth filters, about 3 dB down at the cutoff. Double-click either knob to return to Off.
 
-On the AI VEC1 Drum Pads instrument, **Browse** loads an individual one-shot from a personal pad library. **Use kit sound** restores just that pad. Keep the personal index and audio together when moving a project. See the [import instructions](plugins/AdvancedVSTi/docs/PersonalPads.md).
+On the AI VEC1 Drum Pads instrument, **Browse** loads an individual one-shot from a personal pad library. **Use kit sound** restores just that pad. Keep the personal index and audio together when moving a project. To try the four original Orbit kicks, follow the [import instructions](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/docs/PersonalPads.md) with the included `examples` folder. Restart the studio and choose **Orbit** in the browser on a kick pad.
 
 For long pads or drones in **Virus Synth**, open **Envelopes** and enable **Full note** in the Contour row. The timed Note gate and its modulation are bypassed. Set Amp Sustain above zero for a sustained sound. Note-off still starts the release. Turn Full note off to use the timed gate again. Older patches open with it off.
 

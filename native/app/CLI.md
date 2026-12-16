@@ -4,6 +4,26 @@
 
 ## First run
 
+Every download includes the CLI. Add its folder to the path for your current shell, then run the examples from a writable directory. For a portable download, use the extracted folder containing the executable instead.
+
+**Windows · PowerShell**
+
+```powershell
+$env:Path = "$env:LOCALAPPDATA\Programs\Mutagen Music Studio;$env:Path"
+```
+
+**Apple silicon · Terminal**
+
+```sh
+export PATH="/Applications/Mutagen.app/Contents/MacOS:$PATH"
+```
+
+**Ubuntu · Terminal**
+
+```sh
+export PATH="/opt/mutagen:$PATH"
+```
+
 Use PowerShell 7 or another UTF-8 shell. Choose fresh names on each run. In PowerShell, check `$LASTEXITCODE` after each command. A failing native command does not automatically stop a PowerShell script.
 
 ```powershell
@@ -100,7 +120,7 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 `--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
 
 ```json
-{"schema":1,"ok":true,"data":{"version":"0.4.4","project_version":13}}
+{"schema":1,"ok":true,"data":{"version":"0.4.5","project_version":13}}
 ```
 
 ```json
@@ -132,6 +152,6 @@ mutagen-cli --json doctor
 python scripts/test_mutagen_cli.py "$bin\mutagen-cli.exe"
 ```
 
-Keep the executable next to its matching `vsti` directory. Add that directory's parent to PATH for persistent command access. The tests use Python's standard library, temporary files and the repository demos. The optional [Codex skill](skills/mutagen-cli/SKILL.md) can be copied into a Codex skills directory.
+On Windows and Linux keep the executable next to its matching `vsti` directory. On macOS keep the complete app bundle together. Add that directory's parent to PATH for persistent command access. The tests use Python's standard library, temporary files and the repository demos. The optional [Codex skill](skills/mutagen-cli/SKILL.md) can be copied into a Codex skills directory.
 
 Discovery follows the release roster in the pinned CMake sources. The CLI resolves named Studio bundles locally, including matching desktop paths under a `vsti` folder. It writes portable `@bundled/` rack references. External plugins, external-only plugin state, playback and live editing are outside this interface.
