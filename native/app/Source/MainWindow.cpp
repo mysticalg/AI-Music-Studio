@@ -16044,6 +16044,8 @@ void StudioShellComponent::addInstrumentTrackFromReference(const juce::String& r
     track.instrument = entryLabel.isNotEmpty() ? entryLabel : "Instrument";
     track.instrumentMode = "VSTI Rack";
     track.rackVst = entry->path.isNotEmpty() ? entry->path : entryLabel;
+    if (entryLabel == "AI Clean Guitar")
+        track.vstiParameters.set("Tone profile", 20.0);
     track.synthProfile = "vst_instrument";
     track.midiProgram = defaultMidiProgramForInstrumentName(track.instrument);
     track.midiChannel = nextTrackIndex % 16;
@@ -19707,6 +19709,8 @@ void StudioShellComponent::assignSelectedTrackRackByReference(const juce::String
     updatedTrack.vstiStatePath.clear();
     updatedTrack.vstiStateBase64.clear();
     updatedTrack.vstiParameters.clear();
+    if (entryLabel == "AI Clean Guitar")
+        updatedTrack.vstiParameters.set("Tone profile", 20.0);
     updatedTrack.synthProfile = "vst_instrument";
 
     applyTrackStateEdit(selected, updatedTrack, "Assign Rack Plugin");

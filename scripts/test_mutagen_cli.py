@@ -65,6 +65,28 @@ class Studio(unittest.TestCase):
         self.cli("validate", "missing.aims", code=3)
         self.cli("plugins", "--limit", 0, code=2)
 
+    def test_guitar_player(self):
+        guitar = "AI Clean Guitar"
+        self.create()
+        track = self.cli("inspect", "test.aims", "--track", 0)
+        self.assertEqual(track["vsti_parameters"]["Tone profile"], 20)
+        controls = {"Tone profile": 60, "Technique": 100/7, "Variation": 79, "Legato": 75,
+                    "Slide time": 31.25, "Cabinet": 100, "Strum": 65}
+        ops = [dict(op="track", instrument=guitar),
+               dict(op="params", track=0, values={**controls, "Pickup": 43}),
+               dict(op="preset", track=0, preset="Bridge lead"),
+               dict(op="pattern", track=0, id="chord", notes=[[0, 480, n, 110] for n in (42, 49, 54)]),
+               dict(op="range", start=0, end=720)]
+        for name, extra in (("spread", []), ("straight", [dict(op="params", track=0, values={"Strum": 0})])):
+            self.cli("create", "--ops", "-", "--out", name + ".aims", ops=ops + extra)
+            self.cli("render", name + ".aims", "--out", name + ".wav", "--check-signal")
+        track = self.cli("inspect", "spread.aims", "--track", 0)
+        values = track["vsti_parameters"]
+        self.assertNotIn("Pickup", values)
+        for key, val in controls.items():
+            self.assertAlmostEqual(values[key], val, places=4)
+        self.assertNotEqual(self.pcm("spread.wav"), self.pcm("straight.wav"))
+
     def test_insert_groove(self):
         """Measure an actual VST3 delay against the same short, dry guitar note."""
         def first_peak(where, amount):

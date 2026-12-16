@@ -26,9 +26,30 @@ For independent mixer processing, choose **LinnDrum / Studio** and step through 
 
 **Live Room** adds 112 recorded strikes to VEC. Choose Auto for alternating takes that follow your playing dynamics. Use a pad’s arrows to lock one take. In **AI Sampler**, use the Session menu for four electric bass sounds, Muted Wire, Analog Horn, Bow Ensemble, Prism Lead and Low Rev. Choose Original to return to the six Source programs. See the [playing guide and recording credits](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/tools/Session.md) for more detail.
 
-**AI Clean Guitar** models a plucked string, two pickups and an amplifier. Click and drag on the fretboard, then try *Single coil funk*. Pedal sets the centre of the wah. Touch opens it according to pick velocity. Use the modulation wheel for vibrato. Double-click a knob to restore the current patch value.
-
 On the synths, try the Pitch page for glide, vibrato and pitch bend. Choose a log envelope on the Envelopes page and watch the attack and release graph as you edit. Earlier sessions retain their original settings.
+
+## Play the guitar part
+
+Add an **AI Clean Guitar** track and open the instrument. A new rack track starts with **Studio electric**. Existing sessions without a profile use **Original**. Select another profile to play those notes through the new strings. The ten presets set the pickup, hand, amplifier and wah knobs. A profile sets the string and cabinet response.
+
+| Tone profile | Playing suggestion |
+| --- | --- |
+| Studio electric | Try *Single coil funk* with short strokes. Move Pickup towards the bridge for more bite. |
+| Nylon strings | Start with *Velvet neck*. Soften Hardness and spread the chord by a few milliseconds per string. |
+| Arena stack | Try *Bridge lead* with sustained fifths. Push Drive, then back off Cabinet to hear more of the amp. |
+| Tight rhythm | Play repeated low notes. Increase Palm mute on the short strokes and lift it for the accents. |
+| Singing lead | Use a pitch bend into a long note. Bring in vibrato with the mod wheel and release the finger slowly. |
+| Original | Use the earlier plucked-string engine. The new performance controls are inactive. |
+
+With **Technique** on **Auto**, drag along one string on the fretboard. Short strokes alternate direction. With MIDI, play a note, release it and play a softer note on a nearby fret almost immediately. You should hear a hammer-on going up or a pull-off coming down. Leave the first key held to build a chord instead. Turn **Legato** down to zero for individual attacks.
+
+With **Strum**, chords played at exactly the same instant spread out like a pick crossing the strings. Downstroke starts at the lowest pitch and Upstroke starts at the highest. The knob sets the time between strings. Zero keeps the attacks together. A chord already staggered by hand retains your timing.
+
+For a deliberate slide, choose **Slide**, hold a note and play a second note on the same string. **Slide time** sets the travel time in milliseconds. Hammer-on, Pull-off and Slide need a recent note on a playable string. A fresh phrase begins with a pick. **Harmonic** brings out the octave. **Dead note** makes a short percussive stroke. You can automate **Technique** just before the note starts. Keep the lane level between changes.
+
+**Variation** changes pick contact, direction and finger pressure across repeated notes. For even strokes, set it to zero and select Downstroke. Turn up Fret noise to bring out string contact. The pitch wheel bends by up to two semitones in either direction. The mod wheel adds vibrato. **Pedal** sets the wah centre and **Touch** opens it on harder attacks. Double-click a knob to restore its default.
+
+The profiles use measurements of attack, sustain and frequency balance to guide the string, pickup, amplifier and speaker models. The instrument generates each note as you play. No reference recordings are embedded or needed for playback.
 
 ## Work with timing and dynamics
 

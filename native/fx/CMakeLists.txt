@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(MutagenEffects VERSION 0.4.6 LANGUAGES C CXX)
+project(MutagenEffects VERSION 0.4.7 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -83,3 +83,6 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         "LINKER:--exclude-libs,libSessionVoices.a:libStudioEffectCore.a:libStudioSurface.a")
 endif()
 add_dependencies(StudioEffects AICleanGuitar_VST3)
+
+add_executable(MutagenGuitarChecks EXCLUDE_FROM_ALL GuitarTests.cpp)
+target_link_libraries(MutagenGuitarChecks PRIVATE SessionVoices)

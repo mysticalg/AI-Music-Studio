@@ -92,6 +92,14 @@ jobs:
           }
           "ARCHIVE_PATH=$archivePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: Check guitar articulation and legacy recall
+        shell: pwsh
+        run: |
+          cmake --build build/fx --config Release --target MutagenGuitarChecks --parallel 3
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ./build/fx/Release/MutagenGuitarChecks.exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
       - name: Create SHA256 checksum
         shell: pwsh
         run: |
