@@ -374,7 +374,7 @@
     }
     $('#listen-title').textContent = covers ? 'Instrumental covers' : 'Phase Lines';
     $('.runtime').textContent = formatTime(Math.round(tracks.reduce((sum, item) => sum + item.seconds, 0)));
-    $('.session-note').textContent = covers ? 'Open in v0.4.4. The first two covers and Discovery use alternate drum kits in the projects.'
+    $('.session-note').textContent = covers ? 'Dancing Galaxy, Tell It to My Heart and Discovery use alternate drum kits in .aims.'
       : kit ? 'Included in v0.4.4 · File → Demo Songs' : 'Guest synths on MP3 · Bundled sounds in .aims';
     $('.projects').href = kit ? 'audio/phase-lines-projects.zip?v=044' : 'projects/phase-lines.zip';
     $('.projects').download = kit ? 'Phase Lines - Studio Kit.zip' : 'Phase Lines - Portable Projects.zip';
