@@ -183,6 +183,11 @@ class EffectsView final : public juce::Component, private juce::Timer
         {
             mode=find(kind+" Mode");
             add(kind+" Mode","Bands");
+            if (parametric && find("EQ Low Cut") && find("EQ High Cut"))
+            {
+                add("EQ Low Cut","Low cut");
+                add("EQ High Cut","High cut");
+            }
             if(mode)bandCount=mode->getCurrentValueAsText().getIntValue();
             columns=graphic?12:7;
             rows=graphic?4:3;

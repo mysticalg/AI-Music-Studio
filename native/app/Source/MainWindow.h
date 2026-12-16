@@ -73,6 +73,7 @@ private:
     public:
         explicit TrackTableModel(StudioShellComponent& ownerIn);
         int displayRow(int track) const;
+        int firstTrackRow() const;
         int trackAt(int row, juce::String* target = nullptr) const;
         void listWasScrolled() override;
 
@@ -86,6 +87,7 @@ private:
 
     private:
         StudioShellComponent& owner;
+        std::vector<TrackDisplayRow> rows;
     };
 
     class SampleAssetListModel final : public juce::ListBoxModel
@@ -174,6 +176,10 @@ private:
     void setTransportMetronomeEnabled(bool enabled);
     void setTransportRecordEnabled(bool enabled);
     void addTrack();
+    void promptTrackFolderName(int folderIndex = -1, int trackIndex = -1);
+    void showFolderContextMenu(int folderIndex, juce::Point<int> position);
+    void editGroupSwitches(int folderIndex, bool solo);
+    void refreshGroupSwitches();
     void addSampleTrack();
     void duplicateSelectedTrack();
     void removeSelectedTrack();
@@ -497,6 +503,9 @@ private:
     juce::Viewport pianoRollViewport;
     std::unique_ptr<PianoRollComponent> pianoRoll;
 
+    bool followPlayback = false;
+    juce::TextButton followPlaybackButton { "Follow" };
+    juce::TextButton muteAllButton { "Mute all" }, soloAllButton { "Solo all" }, addFolderButton { "New folder" };
     juce::TextButton newButton;
     juce::TextButton openButton;
     juce::TextButton saveButton;

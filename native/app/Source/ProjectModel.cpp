@@ -394,6 +394,7 @@ juce::var serialiseTrack(const TrackState& track)
     }
 
     setObjectProperty(value, "name", track.name);
+    setObjectProperty(value, "folder_id", track.folderId);
     setObjectProperty(value, "track_type", track.trackType);
     setObjectProperty(value, "notes", juce::var(notes));
     setObjectProperty(value, "volume", track.volume);
@@ -578,6 +579,18 @@ juce::var serialiseProjectState(const ProjectState& project)
                       makeBoolArrayVar(project.masterFxSlotBypassed, project.masterFxChain.size()));
     setObjectProperty(value, "shared_fx_buses", juce::var(sharedFxBusArray));
     setObjectProperty(value, "tempo_markers", juce::var(tempoMarkerArray));
+    juce::Array<juce::var> folderArray;
+    for (const auto& folder : project.trackFolders)
+    {
+        auto item = makeObjectVar();
+        setObjectProperty(item, "id", folder.id);
+        setObjectProperty(item, "name", folder.name);
+        setObjectProperty(item, "mute", folder.mute);
+        setObjectProperty(item, "solo", folder.solo);
+        setObjectProperty(item, "collapsed", folder.collapsed);
+        folderArray.add(item);
+    }
+    setObjectProperty(value, "track_folders", juce::var(folderArray));
     setObjectProperty(value, "tracks", juce::var(trackArray));
     setObjectProperty(value, "vsti_paths", makeStringArrayVar(project.vstiPaths));
     setObjectProperty(value, "vsti_folder_paths", makeStringArrayVar(project.vstiFolderPaths));
@@ -2274,6 +2287,20 @@ juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, Pr
     loaded.project.rightLocatorTick = getIntProperty(projectRoot, "right_locator_tick", secondsToTick(rightSec, loaded.project.bpm), 0);
     loaded.project.playheadTick = getIntProperty(projectRoot, "playhead_tick", secondsToTick(playheadSec, loaded.project.bpm), 0);
 
+    loaded.project.trackFolders.clear();
+    if (auto* folders = getObjectProperty(projectRoot, "track_folders").getArray())
+        for (const auto& item : *folders)
+        {
+            TrackFolder folder;
+            folder.id = getStringProperty(item, "id").trim();
+            if (folder.id.isEmpty() || trackFolderIndex(loaded.project, folder.id) >= 0) continue;
+            folder.name = getStringProperty(item, "name", "Folder").trim();
+            if (folder.name.isEmpty()) folder.name = "Folder";
+            folder.mute = getBoolProperty(item, "mute", false);
+            folder.solo = getBoolProperty(item, "solo", false);
+            folder.collapsed = getBoolProperty(item, "collapsed", false);
+            loaded.project.trackFolders.push_back(folder);
+        }
     loaded.project.tracks.clear();
     if (auto* trackArray = getObjectProperty(projectRoot, "tracks").getArray())
     {
@@ -2283,6 +2310,8 @@ juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, Pr
             const auto& trackVar = trackArray->getReference(trackIndex);
             TrackState track;
             track.name = getStringProperty(trackVar, "name", "Track " + juce::String(trackIndex + 1));
+            track.folderId = getStringProperty(trackVar, "folder_id").trim();
+            if (trackFolderIndex(loaded.project, track.folderId) < 0) track.folderId.clear();
             track.trackType = getStringProperty(trackVar, "track_type", "instrument").trim().equalsIgnoreCase("sample")
                 ? "sample"
                 : "instrument";
@@ -2614,6 +2643,18 @@ juce::Result saveProjectFile(const juce::File& file, const ProjectFileData& proj
             sharedFxBusArray.add(serialiseSharedEffectBus(bus));
         setObjectProperty(projectVar, "shared_fx_buses", juce::var(sharedFxBusArray));
     }
+    juce::Array<juce::var> folderArray;
+    for (const auto& folder : normalisedProject.trackFolders)
+    {
+        auto item = makeObjectVar();
+        setObjectProperty(item, "id", folder.id);
+        setObjectProperty(item, "name", folder.name);
+        setObjectProperty(item, "mute", folder.mute);
+        setObjectProperty(item, "solo", folder.solo);
+        setObjectProperty(item, "collapsed", folder.collapsed);
+        folderArray.add(item);
+    }
+    setObjectProperty(projectVar, "track_folders", juce::var(folderArray));
     setObjectProperty(projectVar, "tracks", juce::var(trackArray));
     setObjectProperty(projectVar, "vsti_paths", makeStringArrayVar(normalisedProject.vstiPaths));
     setObjectProperty(projectVar, "vsti_folder_paths", makeStringArrayVar(normalisedProject.vstiFolderPaths));

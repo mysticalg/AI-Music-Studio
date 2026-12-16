@@ -41,7 +41,7 @@ class Studio(unittest.TestCase):
 
     def test_discovery(self):
         self.assertIn("stems", self.cli("--help")["help"])
-        self.assertEqual(self.cli("--version")["project_version"], 12)
+        self.assertEqual(self.cli("--version")["project_version"], 13)
         self.assertTrue(self.cli("doctor")["offline"])
         items = self.cli("plugins")["items"]
         instruments = [i["id"] for i in items if i["kind"] == "instrument"]
@@ -160,6 +160,67 @@ class Studio(unittest.TestCase):
         self.assertEqual((data["instrument"], data["notes"], data["lanes"], data["pan"]),
                          ("AI Piano", 1, 0, -0.3))
         self.cli("render", "piano.aims", "--out", "solo.wav", "--rate", 96000, "--check-signal")
+
+    def test_track_folders(self):
+        self.cli("create", "--out", "folders.aims", "--ops", "-", ops=[
+            dict(op="track", instrument="AI Piano", name="Inside"),
+            dict(op="track", instrument="AI Piano", name="Outside"),
+            dict(op="pattern", track=0, id="in", length=1920, notes=[[0,480,60,95]]),
+            dict(op="pattern", track=1, id="out", length=1920, notes=[[480,480,67,95]]),
+            dict(op="folder", id="keys", name="Keys", collapsed=True, solo=True),
+            dict(op="mix", track=0, folder="keys"), dict(op="range", start=0, end=1920)])
+        info = self.cli("validate", "folders.aims")
+        self.assertEqual([t["audible"] for t in info["tracks"]], [True,False])
+        self.assertTrue(info["folders"][0]["collapsed"])
+        self.cli("edit", "folders.aims", "--out", "muted.aims", "--ops", "-", ops=[
+            dict(op="folder", id="keys", mute=True), dict(op="mix", track=1, mute=True)])
+        self.cli("render", "muted.aims", "--out", "silent.wav", "--check-signal", code=6)
+        # Explicit track exports still work inside muted / soloed folders.
+        self.cli("render", "muted.aims", "--track", 0, "--out", "inside.wav", "--check-signal")
+        self.cli("edit", "muted.aims", "--out", "clear.aims", "--ops", "-", ops=[
+            dict(op="all_switches", mute=False, solo=False)])
+        clear = self.cli("validate", "clear.aims")
+        self.assertEqual([t["audible"] for t in clear["tracks"]], [True,True])
+        self.assertFalse(clear["folders"][0]["mute"] or clear["folders"][0]["solo"])
+        self.cli("edit", "clear.aims", "--out", "ungrouped.aims", "--ops", "-", ops=[
+            dict(op="folder", id="keys", remove=True)])
+        removed = self.cli("validate", "ungrouped.aims")
+        self.assertEqual(removed["folders"], [])
+        self.assertEqual(removed["tracks"][0]["folder_id"], "")
+        self.cli("edit", "clear.aims", "--dry-run", "--ops", "-", code=4, ops=[
+            dict(op="mix", track=0, folder="missing")])
+
+    def test_folder_combinations(self):
+        info = self.cli("create", "--out", "groups.aims", "--ops", "-", ops=[
+            dict(op="track", instrument="AI Piano", name="One"),
+            dict(op="track", instrument="AI Piano", name="Two"),
+            dict(op="track", instrument="AI Piano", name="Three"),
+            dict(op="folder", id="empty", name="Empty", solo=True),
+            dict(op="folder", id="group", name="Group"),
+            dict(op="mix", track=0, folder="group", mute=True),
+            dict(op="mix", track=1, folder="group")])
+        # An empty soloed folder must not mute the mix.
+        self.assertEqual([t["audible"] for t in info["tracks"]], [False, True, True])
+        self.cli("edit", "groups.aims", "--out", "selected.aims", "--ops", "-", ops=[
+            dict(op="folder", id="group", name="Renamed", solo=True, collapsed=True),
+            dict(op="mix", track=2, solo=True)])
+        info = self.cli("inspect", "selected.aims")
+        self.assertEqual(info["folders"][1]["name"], "Renamed")
+        self.assertEqual([t["audible"] for t in info["tracks"]], [False, True, True])
+        info = self.cli("edit", "selected.aims", "--ops", "-", "--dry-run", ops=[
+            dict(op="folder", id="group", mute=True), dict(op="all_switches", solo=False)])
+        self.assertTrue(all(not item["solo"] for item in info["folders"] + info["tracks"]))
+        self.assertEqual([t["audible"] for t in info["tracks"]], [False, False, True])
+        info = self.cli("edit", "selected.aims", "--ops", "-", "--dry-run", ops=[
+            dict(op="mix", track=1, folder=""), dict(op="all_switches", mute=False)])
+        self.assertEqual([t["audible"] for t in info["tracks"]], [True, False, True])
+        for bad in [dict(op="mix", track=0, folder=None), dict(op="all_switches"),
+                    dict(op="folder", id="no_name"), dict(op="folder", id="group", mute=1)]:
+            self.cli("edit", "groups.aims", "--ops", "-", "--dry-run", ops=[bad], code=4)
+        doc = json.loads((self.cwd / "groups.aims").read_bytes())
+        doc["project"]["track_folders"].append(doc["project"]["track_folders"][0])
+        (self.cwd / "duplicate.aims").write_text(json.dumps(doc), encoding="utf-8")
+        self.cli("validate", "duplicate.aims", code=4)
 
     def test_demos(self):
         projects = sorted((Path(__file__).resolve().parents[1] / "distribution/Demos").glob("*.aims"))

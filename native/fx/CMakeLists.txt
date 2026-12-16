@@ -23,6 +23,8 @@ target_compile_definitions(StudioEffectCore PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_C
     JUCE_VST3_CAN_REPLACE_VST2=0 JUCE_GLOBAL_MODULE_SETTINGS_INCLUDED=1 JUCE_STANDALONE_APPLICATION=0)
 target_include_directories(StudioEffectCore PRIVATE "${STUDIO_PANEL}" PUBLIC "${JUCE_DIR}/modules")
 add_custom_target(StudioEffects ALL)
+add_executable(MutagenEQChecks EXCLUDE_FROM_ALL ParametricEQTests.cpp)
+target_link_libraries(MutagenEQChecks PRIVATE StudioEffectCore)
 function(add_ai_music_fx_vst3 target_name product_name plugin_code flavor_code bundle_id)
     juce_add_plugin(${target_name}
         COMPANY_NAME "AI Music Studio" BUNDLE_ID "${bundle_id}"

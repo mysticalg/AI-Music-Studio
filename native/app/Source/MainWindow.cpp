@@ -9751,25 +9751,7 @@ TrackEngineDiff analyseTrackEngineDiff(const ProjectState& previousProject,
     };
     const auto trackIsAudibleAtIndex = [] (const ProjectState& project, int index)
     {
-        bool anySolo = false;
-        for (const auto& track : project.tracks)
-        {
-            if (track.solo)
-            {
-                anySolo = true;
-                break;
-            }
-        }
-
-        if (!juce::isPositiveAndBelow(index, static_cast<int>(project.tracks.size())))
-            return false;
-
-        const auto& track = project.tracks[static_cast<size_t>(index)];
-        if (track.mute)
-            return false;
-        if (anySolo && !track.solo)
-            return false;
-        return true;
+        return aims::projectTrackIsAudible(project,index);
     };
 
     diff.rackBindingChanged = !previousTrack.rackVst.equalsIgnoreCase(currentTrack.rackVst)
@@ -9807,28 +9789,7 @@ TrackEngineDiff analyseTrackEngineDiff(const ProjectState& previousProject,
     return diff;
 }
 
-bool projectTrackIsAudible(const ProjectState& project, int trackIndex)
-{
-    bool anySolo = false;
-    for (const auto& track : project.tracks)
-    {
-        if (track.solo)
-        {
-            anySolo = true;
-            break;
-        }
-    }
 
-    if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(project.tracks.size())))
-        return false;
-
-    const auto& track = project.tracks[static_cast<size_t>(trackIndex)];
-    if (track.mute)
-        return false;
-    if (anySolo && !track.solo)
-        return false;
-    return true;
-}
 
 TrackState makeFallbackDefaultTrack()
 {
@@ -9982,39 +9943,40 @@ StudioShellComponent::TrackTableModel::TrackTableModel(StudioShellComponent& own
 
 int StudioShellComponent::TrackTableModel::getNumRows()
 {
-    return displayRow((int)owner.documentState.project.tracks.size()) + 1;
+    rows = trackDisplayRows(owner.documentState.project);
+    return (int)rows.size() + 1;
+}
+
+int StudioShellComponent::TrackTableModel::firstTrackRow() const
+{
+    for (int i = 0; i < (int)rows.size(); ++i)
+        if (rows[(size_t)i].track >= 0 && rows[(size_t)i].automationTarget.isEmpty())
+            return i;
+    return -1;
 }
 
 int StudioShellComponent::TrackTableModel::displayRow(int track) const
 {
-    int row = track;
-    const auto& tracks = owner.documentState.project.tracks;
-    for (int i = 0; i < track && i < (int)tracks.size(); ++i)
-        if (!tracks[(size_t)i].arrangementVisibleAutomationTargets.isEmpty())
-            row += visibleArrangementAutomationTargets(tracks[(size_t)i]).size();
-    return row;
+    if (track < 0) return -1;
+    if (track >= (int)owner.documentState.project.tracks.size()) return (int)rows.size();
+    for (int i = 0; i < (int)rows.size(); ++i)
+        if (rows[(size_t)i].track == track && rows[(size_t)i].automationTarget.isEmpty()) return i;
+    if (juce::isPositiveAndBelow(track, (int)owner.documentState.project.tracks.size()))
+    {
+        const int folder = trackFolderIndex(owner.documentState.project, owner.documentState.project.tracks[(size_t)track].folderId);
+        for (int i = 0; i < (int)rows.size(); ++i) if (rows[(size_t)i].folder == folder && folder >= 0) return i;
+    }
+    return -1;
 }
 
 int StudioShellComponent::TrackTableModel::trackAt(int row, juce::String* target) const
 {
+    if (target) target->clear();
     if (row < 0) return -1;
-    int index = 0;
-    for (const auto& track : owner.documentState.project.tracks)
-    {
-        if (row-- == 0) return index;
-        if (!track.arrangementVisibleAutomationTargets.isEmpty())
-        {
-            const auto lanes = visibleArrangementAutomationTargets(track);
-            if (row < lanes.size())
-            {
-                if (target) *target = lanes[row];
-                return index;
-            }
-            row -= lanes.size();
-        }
-        ++index;
-    }
-    return index;
+    if (row >= (int)rows.size()) return (int)owner.documentState.project.tracks.size();
+    const auto& item = rows[(size_t)row];
+    if (target) *target = item.automationTarget;
+    return item.folder >= 0 ? -2-item.folder : item.track;
 }
 
 void StudioShellComponent::TrackTableModel::listWasScrolled()
@@ -10048,6 +10010,11 @@ void StudioShellComponent::TrackTableModel::paintRowBackground(juce::Graphics& g
 {
     juce::String target;
     rowNumber = trackAt(rowNumber, &target);
+    if (rowNumber <= -2)
+    {
+        g.fillAll(juce::Colour(0xff283544));
+        return;
+    }
     if (target.isNotEmpty())
     {
         g.fillAll(juce::Colour(0xff171c23));
@@ -10082,6 +10049,41 @@ void StudioShellComponent::TrackTableModel::paintCell(juce::Graphics& g,
 {
     juce::String target;
     rowNumber = trackAt(rowNumber, &target);
+    if (rowNumber <= -2)
+    {
+        const int folderIndex = -2-rowNumber;
+        if (!juce::isPositiveAndBelow(folderIndex, (int)owner.documentState.project.trackFolders.size())) return;
+        const auto& folder = owner.documentState.project.trackFolders[(size_t)folderIndex];
+        g.setFont(ui::strongFont());
+        if (columnId == kColumnName)
+        {
+            int count = 0;
+            for (const auto& t : owner.documentState.project.tracks) if (t.folderId == folder.id) ++count;
+            g.setColour(juce::Colour(0xffc5dcef));
+            const auto mid = height * 0.5f;
+            juce::Path arrow;
+            if (folder.collapsed) arrow.addTriangle(6, mid-5, 6, mid+5, 13, mid);
+            else arrow.addTriangle(5, mid-3, 15, mid-3, 10, mid+4);
+            g.fillPath(arrow);
+            g.drawText(folder.name + "  (" + juce::String(count) + ")",
+                       20, 0, width-23, height, juce::Justification::centredLeft, true);
+        }
+        else if (columnId == kColumnMute || columnId == kColumnSolo)
+        {
+            const bool solo = columnId == kColumnSolo;
+            const bool active = solo ? folder.solo : folder.mute;
+            const auto colour = solo ? juce::Colour(0xfff4d35e) : juce::Colour(0xffe86060);
+            const auto chipHeight = juce::jmin(24.0f, (float)height - 6.0f);
+            auto chip = juce::Rectangle<float>(6, (height-chipHeight)*0.5f, (float)width-12, chipHeight);
+            g.setColour(active ? colour : juce::Colour(0xff26313d));
+            g.fillRoundedRectangle(chip,5);
+            g.setColour(colour);
+            g.drawRoundedRectangle(chip,5,1);
+            g.setColour(active ? juce::Colours::black : juce::Colours::white);
+            g.drawText(solo ? "S" : "M",0,0,width,height,juce::Justification::centred);
+        }
+        return;
+    }
     if (target.isNotEmpty())
     {
         if (columnId == kColumnName)
@@ -10186,7 +10188,7 @@ void StudioShellComponent::TrackTableModel::paintCell(juce::Graphics& g,
 
     switch (columnId)
     {
-        case kColumnName: text = track.name; break;
+        case kColumnName: text = (track.folderId.isNotEmpty() ? "    " : "") + track.name; break;
         case kColumnType: text = track.trackType; break;
         case kColumnMode: text = track.instrumentMode; break;
         case kColumnRack: text = displayRackName(owner.documentState.project, track); break;
@@ -10254,6 +10256,22 @@ void StudioShellComponent::TrackTableModel::cellClicked(int rowNumber, int colum
 {
     juce::String target;
     rowNumber = trackAt(rowNumber, &target);
+    if (rowNumber <= -2)
+    {
+        const int folderIndex = -2-rowNumber;
+        if (!juce::isPositiveAndBelow(folderIndex, (int)owner.documentState.project.trackFolders.size())) return;
+        if (event.mods.isPopupMenu()) owner.showFolderContextMenu(folderIndex,event.getScreenPosition().roundToInt());
+        else if (columnId == kColumnMute || columnId == kColumnSolo)
+            owner.editGroupSwitches(folderIndex,columnId == kColumnSolo);
+        else
+        {
+            auto updated = owner.documentState.project;
+            auto& folder = updated.trackFolders[(size_t)folderIndex];
+            folder.collapsed = !folder.collapsed;
+            owner.applyProjectStateEdit(updated,"Toggle Folder");
+        }
+        return;
+    }
     if (target.isNotEmpty())
     {
         owner.setSelectedTrackIndex(rowNumber);
@@ -10919,6 +10937,30 @@ StudioShellComponent::StudioShellComponent()
     addAndMakeVisible(pianoRollViewport);
     pianoRollViewport.setVisible(false);
 
+    for (auto* button : {&followPlaybackButton, &muteAllButton, &soloAllButton, &addFolderButton})
+        addAndMakeVisible(*button);
+    followPlaybackButton.setClickingTogglesState(true);
+    followPlaybackButton.setToggleState(followPlayback, juce::dontSendNotification);
+    followPlaybackButton.setTooltip("Keep the playback locator visible in the arrangement window.");
+    followPlaybackButton.onClick = [this]
+    {
+        followPlayback = followPlaybackButton.getToggleState();
+        if (windowStateSettings)
+        {
+            windowStateSettings->setValue("session_follow_playback", followPlayback);
+            windowStateSettings->saveIfNeeded();
+        }
+        if (followPlayback && (projectPreviewRunning || rackPreviewRunning))
+        {
+            if (arrangementOverview) arrangementOverview->followPlayhead();
+            if (floatingArrangementOverview) floatingArrangementOverview->followPlayhead();
+        }
+    };
+    muteAllButton.setTooltip("Mute all tracks, or clear every track and folder mute when any is active.");
+    soloAllButton.setTooltip("Solo all tracks, or clear every track and folder solo when any is active.");
+    muteAllButton.onClick = [this] { editGroupSwitches(-1,false); };
+    soloAllButton.onClick = [this] { editGroupSwitches(-1,true); };
+    addFolderButton.onClick = [this] { promptTrackFolderName(); };
     createToolbarButton(newButton, "New");
     createToolbarButton(openButton, "Open");
     createToolbarButton(saveButton, "Save");
@@ -11209,7 +11251,7 @@ StudioShellComponent::StudioShellComponent()
     refreshUi();
     applyTheme();
     updateAiStatusSummary();
-    trackTable.selectRow(0);
+    trackTable.selectRow(tableModel.firstTrackRow());
     pianoRoll->grabKeyboardFocus();
     juce::Timer::callAfterDelay(0,
                                 [safeThis = juce::Component::SafePointer<StudioShellComponent>(this)]
@@ -11363,6 +11405,7 @@ void StudioShellComponent::restorePersistedSessionState()
     leftPaneTrackListHeightPixels = juce::jmax(0,
                                                windowStateSettings->getIntValue("session_left_pane_track_list_height_pixels",
                                                                                 leftPaneTrackListHeightPixels));
+    followPlayback = windowStateSettings->getBoolValue("session_follow_playback", false);
     midiInsertEnabled = windowStateSettings->getBoolValue("session_midi_insert_enabled", midiInsertEnabled);
     transportRecordEnabled = windowStateSettings->getBoolValue("session_transport_record_enabled", transportRecordEnabled);
     preferredMidiInputIdentifier = windowStateSettings->getValue("session_midi_input_identifier",
@@ -11413,6 +11456,7 @@ void StudioShellComponent::persistSessionState() const
     windowStateSettings->setValue("session_piano_roll_row_height_pixels", pianoRollRowHeightPixels);
     windowStateSettings->setValue("session_left_pane_width_pixels", fitActive ? savedSplitWidth : leftPaneWidthPixels);
     windowStateSettings->setValue("session_left_pane_track_list_height_pixels", fitActive ? savedSplitHeight : leftPaneTrackListHeightPixels);
+    windowStateSettings->setValue("session_follow_playback", followPlayback);
     windowStateSettings->setValue("session_midi_insert_enabled", midiInsertEnabled);
     windowStateSettings->setValue("session_transport_record_enabled", transportRecordEnabled);
     windowStateSettings->setValue("session_midi_input_identifier", preferredMidiInputIdentifier);
@@ -11881,6 +11925,12 @@ void StudioShellComponent::resized()
     leftPaneResizeHandleBounds = workspaceArea.removeFromLeft(9);
     auto sequenceArea = workspaceArea;
     leftPaneTrackListResizeHandleBounds = {};
+    auto groupBar = listArea.removeFromTop(28);
+    muteAllButton.setBounds(groupBar.removeFromLeft(81).reduced(1,2));
+    soloAllButton.setBounds(groupBar.removeFromLeft(81).reduced(1,2));
+    addFolderButton.setBounds(groupBar.reduced(2,2));
+    auto followBar = sequenceArea.removeFromTop(28);
+    followPlaybackButton.setBounds(followBar.removeFromLeft(88).reduced(2,2));
     trackTable.setBounds(listArea);
     const auto compactNameWidth = juce::jlimit(80,260,listWidth - 178);
     if (listWidth < 435 && trackTable.getHeader().getColumnWidth(kColumnName) != compactNameWidth)
@@ -12353,6 +12403,11 @@ void StudioShellComponent::timerCallback()
                                          documentState.project.leftLocatorSec,
                                          documentState.project.rightLocatorSec);
     }
+    if (followPlayback && stillRunning)
+    {
+        if (arrangementOverview) arrangementOverview->followPlayhead();
+        if (floatingArrangementOverview) floatingArrangementOverview->followPlayhead();
+    }
     if (shouldRefreshTimelineViewsThisTick)
     {
         if (pianoRoll != nullptr && !pianoRollViewport.getBounds().isEmpty())
@@ -12420,7 +12475,7 @@ juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
     clearDirty();
     undoManager.clearUndoHistory();
     refreshUi();
-    trackTable.selectRow(0);
+    trackTable.selectRow(tableModel.firstTrackRow());
     // Finish loading instruments before the project is advertised as ready.
     // A queued warm-up may otherwise run on the first transport gesture.
     const auto prepared = ensureNativeAudioEnginePrepared(false);
@@ -12436,6 +12491,7 @@ juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
 
 void StudioShellComponent::refreshUi()
 {
+    refreshGroupSwitches();
     normaliseProject(documentState.project);
     trackMeterLevels.assign(documentState.project.tracks.size(), 0.0f);
 
@@ -12458,8 +12514,13 @@ void StudioShellComponent::refreshUi()
     const auto selectedSampleAssetRow = sampleAssetList.getSelectedRow();
     trackTable.updateContent();
     sampleAssetList.updateContent();
-    if (trackCount > 0)
-        trackTable.selectRow(tableModel.displayRow(juce::jlimit(0, trackCount - 1, selectedRow >= 0 ? selectedRow : 0)), juce::dontSendNotification);
+    const int preferredRow = juce::isPositiveAndBelow(selectedRow, trackCount) ? tableModel.displayRow(selectedRow) : -1;
+    const int visibleRow = preferredRow >= 0 && tableModel.trackAt(preferredRow) >= 0
+        ? preferredRow : tableModel.firstTrackRow();
+    if (visibleRow >= 0)
+        trackTable.selectRow(visibleRow, true);
+    else
+        trackTable.deselectAllRows();
     if (!documentState.project.sampleAssets.empty())
         sampleAssetList.selectRow(juce::jlimit(0,
                                                static_cast<int>(documentState.project.sampleAssets.size()) - 1,
@@ -13430,6 +13491,13 @@ void StudioShellComponent::showTrackContextMenu(int rowNumber, juce::Point<int> 
     menu.addSubMenu("Assign Rack Instrument", rackMenu, canAssignRack && !rackAssignments.empty());
     if (track.trackType == "instrument")
         menu.addSubMenu("Load Sound and FX", soundPresetMenu(rowNumber));
+    juce::PopupMenu folderMenu;
+    folderMenu.addItem(53000, "New folder with this track...");
+    folderMenu.addItem(53001, "No folder", true, track.folderId.isEmpty());
+    for (int i = 0; i < (int)documentState.project.trackFolders.size(); ++i)
+        folderMenu.addItem(53100+i, documentState.project.trackFolders[(size_t)i].name, true,
+                           track.folderId == documentState.project.trackFolders[(size_t)i].id);
+    menu.addSubMenu("Move to Folder", folderMenu);
     menu.addSubMenu("Automation Lanes", automationLaneMenu, true);
     menu.addItem(menuAutoAssignRack, "Auto Assign Rack", canAssignRack);
     menu.addItem(menuClearRack, "Clear Rack Assignment", canAssignRack && hasAssignedRack);
@@ -13456,6 +13524,15 @@ void StudioShellComponent::showTrackContextMenu(int rowNumber, juce::Point<int> 
                                return;
 
                            safeThis->setSelectedTrackIndex(rowNumber);
+                           if (result == 53000) { safeThis->promptTrackFolderName(-1,rowNumber); return; }
+                           if (result == 53001 || (result >= 53100 && result < 53100+(int)safeThis->documentState.project.trackFolders.size()))
+                           {
+                               auto updated = safeThis->documentState.project;
+                               updated.tracks[(size_t)rowNumber].folderId = result == 53001 ? juce::String()
+                                   : updated.trackFolders[(size_t)(result-53100)].id;
+                               safeThis->applyProjectStateEdit(updated,"Move Track to Folder");
+                               return;
+                           }
                            for (const auto& [itemId, reference] : rackAssignments)
                            {
                                if (result == itemId)
@@ -15725,7 +15802,7 @@ void StudioShellComponent::createNewProject()
     clearDirty();
     undoManager.clearUndoHistory();
     refreshUi();
-    trackTable.selectRow(0);
+    trackTable.selectRow(tableModel.firstTrackRow());
     scheduleSelectedTrackRackPreviewWarmup(0);
     statusLabel.setText("Created new native project from template.", juce::dontSendNotification);
     appendActivityLog("Project", "Created new native project from template.");
@@ -16701,7 +16778,7 @@ void StudioShellComponent::promptImportMidi()
                                                                    }
 
                                                                    safeThis->applyProjectStateEdit(importedProject, "Import MIDI");
-                                                                   safeThis->trackTable.selectRow(0);
+                                                                   safeThis->trackTable.selectRow(safeThis->tableModel.firstTrackRow());
 
                                                                    auto statusText = "Imported MIDI: "
                                                                        + selected.getFileName()
@@ -19317,7 +19394,7 @@ void StudioShellComponent::applyAiComposeResult(const AIComposeResult& result, i
     if (juce::isPositiveAndBelow(preferredTrackSelection, static_cast<int>(documentState.project.tracks.size())))
         setSelectedTrackIndex(preferredTrackSelection);
     else if (!documentState.project.tracks.empty())
-        trackTable.selectRow(0);
+        trackTable.selectRow(tableModel.firstTrackRow());
     if (pianoRoll != nullptr)
         pianoRoll->grabKeyboardFocus();
 }
@@ -19961,6 +20038,9 @@ void StudioShellComponent::playSelectedTrackThroughRack()
         stopRackPreview();
 
     auto previewProject = documentState.project;
+    // An explicit rack audition, like a stem, overrides the saved mix.
+    for (auto& folder : previewProject.trackFolders)
+        folder.mute = folder.solo = false;
     for (int trackIndex = 0; trackIndex < static_cast<int>(previewProject.tracks.size()); ++trackIndex)
     {
         if (trackIndex == selected)
@@ -20341,6 +20421,128 @@ void StudioShellComponent::editGain(int index, bool pan, double value, const juc
     undoManager.perform(edit.release());
 }
 
+void StudioShellComponent::refreshGroupSwitches()
+{
+    bool muted = false, soloed = false;
+    for (const auto& t : documentState.project.tracks) { muted |= t.mute; soloed |= t.solo; }
+    for (const auto& f : documentState.project.trackFolders) { muted |= f.mute; soloed |= f.solo; }
+    muteAllButton.setButtonText(muted ? "Unmute all" : "Mute all");
+    soloAllButton.setButtonText(soloed ? "Unsolo all" : "Solo all");
+    muteAllButton.setToggleState(muted,juce::dontSendNotification);
+    soloAllButton.setToggleState(soloed,juce::dontSendNotification);
+}
+
+void StudioShellComponent::editGroupSwitches(int folderIndex, bool solo)
+{
+    auto& p = documentState.project;
+    if (folderIndex >= (int)p.trackFolders.size()) return;
+    std::vector<bool> before;
+    for (const auto& t : p.tracks) before.push_back(solo ? t.solo : t.mute);
+    for (const auto& f : p.trackFolders) before.push_back(solo ? f.solo : f.mute);
+    auto after = before;
+    if (folderIndex < 0)
+    {
+        const bool active = std::any_of(before.begin(),before.end(),[](bool v){return v;});
+        std::fill(after.begin(),after.end(),false);
+        if (!active) std::fill(after.begin(),after.begin()+(int)p.tracks.size(),true);
+    }
+    else
+    {
+        const auto index = p.tracks.size() + (size_t)folderIndex;
+        after[index] = !after[index];
+    }
+    struct GroupSwitchAction final : juce::UndoableAction
+    {
+        std::function<bool(const std::vector<bool>&)> set;
+        std::vector<bool> before, after;
+        bool perform() override { return set(after); }
+        bool undo() override { return set(before); }
+    };
+    auto action = std::make_unique<GroupSwitchAction>();
+    action->before = before; action->after = after;
+    action->set = [this,solo](const std::vector<bool>& flags)
+    {
+        auto& song = documentState.project;
+        if (flags.size() != song.tracks.size()+song.trackFolders.size()) return false;
+        size_t i = 0;
+        for (auto& t : song.tracks) (solo ? t.solo : t.mute) = flags[i++];
+        for (auto& f : song.trackFolders) (solo ? f.solo : f.mute) = flags[i++];
+        if (!nativeVstHost.isReady() || nativeVstHost.setProjectMix(song,rackPreviewRunning ? rackPreviewTrack : -1).failed())
+            audioEngineStateDirty = true;
+        markDirty(); refreshGroupSwitches(); trackTable.repaint(); refreshInspector();
+        for (int track = 0; track < (int)song.tracks.size(); ++track)
+        {
+            if (mixerComponent) mixerComponent->refreshSwitches(track);
+            if (floatingMixerComponent) floatingMixerComponent->refreshSwitches(track);
+        }
+        return true;
+    };
+    undoManager.beginNewTransaction(folderIndex < 0 ? (solo ? "Solo All / Clear Solos" : "Mute All / Clear Mutes")
+                                                        : (solo ? "Folder Solo" : "Folder Mute"));
+    undoManager.perform(action.release());
+}
+
+void StudioShellComponent::promptTrackFolderName(int folderIndex, int trackIndex)
+{
+    const bool rename = juce::isPositiveAndBelow(folderIndex,(int)documentState.project.trackFolders.size());
+    const auto id = rename ? documentState.project.trackFolders[(size_t)folderIndex].id : juce::String();
+    auto* dialog = new juce::AlertWindow(rename ? "Rename Track Folder" : "New Track Folder",
+        "Name this group of tracks.",juce::AlertWindow::NoIcon);
+    dialog->addTextEditor("name",rename ? documentState.project.trackFolders[(size_t)folderIndex].name : "New folder","Folder name");
+    dialog->addButton(rename ? "Rename" : "Create",1,juce::KeyPress(juce::KeyPress::returnKey));
+    dialog->addButton("Cancel",0,juce::KeyPress(juce::KeyPress::escapeKey));
+    dialog->enterModalState(true,juce::ModalCallbackFunction::create(
+        [safe=juce::Component::SafePointer<StudioShellComponent>(this),dialog,id,trackIndex](int result)
+        {
+            if (!safe || result != 1) return;
+            const auto name = dialog->getTextEditorContents("name").trim();
+            if (name.isEmpty()) return;
+            auto updated = safe->documentState.project;
+            const int folder = trackFolderIndex(updated,id);
+            if (folder >= 0) updated.trackFolders[(size_t)folder].name = name;
+            else
+            {
+                TrackFolder created;
+                created.id = juce::Uuid().toString(); created.name = name;
+                updated.trackFolders.push_back(created);
+                if (juce::isPositiveAndBelow(trackIndex,(int)updated.tracks.size()))
+                    updated.tracks[(size_t)trackIndex].folderId = created.id;
+            }
+            safe->applyProjectStateEdit(updated,folder >= 0 ? "Rename Folder" : "Create Folder");
+        }),true);
+}
+
+void StudioShellComponent::showFolderContextMenu(int folderIndex, juce::Point<int> position)
+{
+    if (!juce::isPositiveAndBelow(folderIndex,(int)documentState.project.trackFolders.size())) return;
+    const auto folder = documentState.project.trackFolders[(size_t)folderIndex];
+    juce::PopupMenu menu;
+    menu.addSectionHeader(folder.name);
+    menu.addItem(1,folder.collapsed ? "Expand folder" : "Collapse folder");
+    menu.addItem(2,"Rename folder...");
+    menu.addItem(3,"Mute folder",true,folder.mute);
+    menu.addItem(4,"Solo folder",true,folder.solo);
+    menu.addSeparator();
+    menu.addItem(5,"Remove folder (keep tracks)");
+    menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({position.x,position.y,1,1}),
+        [safe=juce::Component::SafePointer<StudioShellComponent>(this),id=folder.id](int result)
+        {
+            if (!safe || !result) return;
+            auto updated = safe->documentState.project;
+            const int folder = trackFolderIndex(updated,id);
+            if (folder < 0) return;
+            if (result == 2) { safe->promptTrackFolderName(folder); return; }
+            if (result == 3 || result == 4) { safe->editGroupSwitches(folder,result == 4); return; }
+            if (result == 1) updated.trackFolders[(size_t)folder].collapsed = !updated.trackFolders[(size_t)folder].collapsed;
+            if (result == 5)
+            {
+                for (auto& t : updated.tracks) if (t.folderId == id) t.folderId.clear();
+                updated.trackFolders.erase(updated.trackFolders.begin()+folder);
+            }
+            safe->applyProjectStateEdit(updated,result == 5 ? "Remove Folder" : "Toggle Folder");
+        });
+}
+
 void StudioShellComponent::toggleTrackSwitch(int index, bool solo)
 {
     if (!juce::isPositiveAndBelow(index, (int) documentState.project.tracks.size()))
@@ -20367,6 +20569,7 @@ void StudioShellComponent::toggleTrackSwitch(int index, bool solo)
             audioEngineStateDirty = true;
         markDirty();
         trackTable.repaintRow(tableModel.displayRow(index));
+        refreshGroupSwitches();
         if (mixerComponent) mixerComponent->refreshSwitches(index);
         if (floatingMixerComponent) floatingMixerComponent->refreshSwitches(index);
         if (index == getSelectedTrackIndex())
@@ -20720,6 +20923,16 @@ void StudioShellComponent::setProjectStateInternal(const ProjectState& updatedPr
 {
     const auto previousProject = documentState.project;
     const bool trackCountChanged = updatedProject.tracks.size() != previousProject.tracks.size();
+    bool folderLayoutChanged = updatedProject.trackFolders.size() != previousProject.trackFolders.size();
+    if (!folderLayoutChanged)
+        for (size_t i = 0; i < updatedProject.trackFolders.size(); ++i)
+        {
+            const auto& a = updatedProject.trackFolders[i]; const auto& b = previousProject.trackFolders[i];
+            folderLayoutChanged = folderLayoutChanged || a.id != b.id || a.name != b.name || a.collapsed != b.collapsed;
+        }
+    if (!trackCountChanged)
+        for (size_t i = 0; i < updatedProject.tracks.size(); ++i)
+            folderLayoutChanged = folderLayoutChanged || updatedProject.tracks[i].folderId != previousProject.tracks[i].folderId;
 
     if (trackCountChanged)
     {
@@ -20729,6 +20942,7 @@ void StudioShellComponent::setProjectStateInternal(const ProjectState& updatedPr
 
     documentState.project = updatedProject;
     normaliseProject(documentState.project);
+    refreshGroupSwitches();
     audioEngineStateDirty = true;
     if(previousProject.timing != documentState.project.timing)
     {
@@ -20770,7 +20984,7 @@ void StudioShellComponent::setProjectStateInternal(const ProjectState& updatedPr
     const bool projectClipStateChanged = !sameSampleClips(previousProject.sampleClips, documentState.project.sampleClips);
     const bool projectMidiPatternStateChanged = !sameMidiPatterns(previousProject.midiPatterns, documentState.project.midiPatterns);
     const bool projectMidiSectionStateChanged = !sameMidiSections(previousProject.midiSections, documentState.project.midiSections);
-    const bool requiresFullUiRefresh = trackCountChanged
+    const bool requiresFullUiRefresh = trackCountChanged || folderLayoutChanged
         || projectHeaderStateChanged
         || projectAssetCatalogChanged
         || projectSharedFxStateChanged;
@@ -20862,7 +21076,7 @@ void StudioShellComponent::setProjectStateInternal(const ProjectState& updatedPr
         }
         else
         {
-            if (std::any_of(trackDiffs.begin(), trackDiffs.end(), [](const auto& diff) { return diff.mixStateChanged; }))
+            if (folderLayoutChanged || std::any_of(trackDiffs.begin(), trackDiffs.end(), [](const auto& diff) { return diff.mixStateChanged; }))
             {
                 result = nativeVstHost.setProjectMix(documentState.project, rackPreviewRunning ? rackPreviewTrack : -1);
                 usedIncrementalUpdate = true;

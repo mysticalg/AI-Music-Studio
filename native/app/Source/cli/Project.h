@@ -49,8 +49,20 @@ inline ProjectFileData load(const File& file)
             }
         }
     }
+    std::set<String> folderIds;
+    if (p.hasProperty("track_folders"))
+        for (const auto& folder : list(p["track_folders"],"track_folders"))
+        {
+            require(folderIds.insert(str(folder["id"],"folder.id")).second,"Duplicate folder id");
+            str(folder["name"],"folder.name");
+            for (auto key : {"mute","solo","collapsed"})
+                if (folder.hasProperty(key)) flag(folder[key],key);
+        }
     for (auto& track : tracks)
     {
+        require(!track.hasProperty("folder_id") || track["folder_id"].isString(), "folder_id must be a string");
+        auto folder = track.getProperty("folder_id", "").toString();
+        require(folder.isEmpty() || folderIds.count(folder),"Unknown track folder: " + folder);
         fields(track, "track");
         auto type = track.getProperty("track_type", "instrument").toString();
         require(type == "instrument" || type == "sample", "Invalid track_type: " + type);
@@ -146,6 +158,14 @@ inline String instrumentId(const ProjectState& p, const TrackState& track)
 inline void validate(const ProjectState& p, Library& lib)
 {
     require(!p.tracks.empty(), "Add a track before saving");
+    std::set<String> folderIds;
+    for (const auto& folder : p.trackFolders)
+    {
+        require(folder.id.isNotEmpty() && folder.name.isNotEmpty(),"Folder id and name must be nonempty");
+        require(folderIds.insert(folder.id).second,"Duplicate folder id");
+    }
+    for (const auto& track : p.tracks)
+        require(track.folderId.isEmpty() || folderIds.count(track.folderId),"Unknown track folder: " + track.folderId);
     require(p.rightLocatorTick > p.leftLocatorTick, "End tick must follow start");
     for (auto& entry : p.vstRack)
     {
@@ -215,6 +235,8 @@ inline var summary(const ProjectState& p, StringArray warnings = {})
         tracks.add(obj({{"track", tracks.size()},
                         {"name", t.name},
                         {"instrument", t.rackVst},
+                        {"folder_id",t.folderId},
+                        {"audible",projectTrackIsAudible(p,(int)tracks.size())},
                         {"notes", (int)t.notes.size()},
                         {"volume", t.volume},
                         {"pan", t.pan},
@@ -231,6 +253,9 @@ inline var summary(const ProjectState& p, StringArray warnings = {})
             warnings.add("Sections extend beyond the right locator");
             break;
         }
+    Array<var> folders;
+    for (const auto& f : p.trackFolders)
+        folders.add(obj({{"id",f.id},{"name",f.name},{"mute",f.mute},{"solo",f.solo},{"collapsed",f.collapsed}}));
     return obj({{"bpm", p.bpm},
                 {"meter", timeSignatureDisplayName(p)},
                 {"ticks_per_quarter", kTicksPerBeat},
@@ -240,6 +265,7 @@ inline var summary(const ProjectState& p, StringArray warnings = {})
                 {"timing", p.timing.save()},
                 {"master", p.masterVolume},
                 {"master_fx", p.masterFxChain},
+                {"folders", folders},
                 {"tracks", tracks},
                 {"patterns", (int)p.midiPatterns.size()},
                 {"sections", (int)p.midiSections.size()},

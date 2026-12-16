@@ -45,25 +45,7 @@ bool fxSlotBypassed(const std::vector<bool>& bypassStates, int index)
 
 bool trackIsAudible(const ProjectState& project, int trackIndex)
 {
-    bool anySolo = false;
-    for (const auto& track : project.tracks)
-    {
-        if (track.solo)
-        {
-            anySolo = true;
-            break;
-        }
-    }
-
-    if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(project.tracks.size())))
-        return false;
-
-    const auto& track = project.tracks[static_cast<size_t>(trackIndex)];
-    if (track.mute)
-        return false;
-    if (anySolo && !track.solo)
-        return false;
-    return true;
+    return projectTrackIsAudible(project, trackIndex);
 }
 
 bool trackHasEnabledRoutes(const juce::Array<juce::var>& routes)

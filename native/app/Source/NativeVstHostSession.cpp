@@ -271,25 +271,7 @@ juce::Result resultFromResponse(const juce::var& response, const juce::String& f
 
 bool trackIsAudible(const aims::ProjectState& project, int trackIndex)
 {
-    bool anySolo = false;
-    for (const auto& track : project.tracks)
-    {
-        if (track.solo)
-        {
-            anySolo = true;
-            break;
-        }
-    }
-
-    if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(project.tracks.size())))
-        return false;
-
-    const auto& track = project.tracks[static_cast<size_t>(trackIndex)];
-    if (track.mute)
-        return false;
-    if (anySolo && !track.solo)
-        return false;
-    return true;
+    return aims::projectTrackIsAudible(project, trackIndex);
 }
 
 juce::var buildParameterPayload(const juce::NamedValueSet& parameters)
@@ -883,13 +865,13 @@ juce::Result NativeVstHostSession::setProjectMix(const ProjectState& project, in
     // A solo edit can change the audibility of every other track, even when
     // the clicked channel was already audible. Compute the whole mask once.
     const auto& tracks = project.tracks;
-    const bool anySolo = std::any_of(tracks.begin(), tracks.end(), [](const auto& t) { return t.solo; });
+
     std::vector<float> rows;
     rows.reserve(tracks.size() * 4);
     for (int i = 0; i < static_cast<int>(tracks.size()); ++i)
     {
         const auto& track = tracks[static_cast<size_t>(i)];
-        const bool audible = !track.mute && (isolatedTrack >= 0 ? isolatedTrack == i : !anySolo || track.solo);
+        const bool audible = projectTrackIsAudible(project, i, isolatedTrack);
         rows.push_back(static_cast<float>(track.volume));
         rows.push_back(static_cast<float>(track.vstiOutputGainDb));
         rows.push_back(static_cast<float>(track.pan));

@@ -110,6 +110,8 @@ inline var render(Args& args, Library& library)
     {
         int index = stems ? i : only;
         if (index >= 0)
+            for (auto& folder : p.trackFolders) folder.mute = folder.solo = false;
+        if (index >= 0)
             for (int k = 0; k < count; ++k)
             {
                 auto& t = p.tracks[(size_t)k];

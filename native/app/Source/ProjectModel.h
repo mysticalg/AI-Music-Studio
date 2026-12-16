@@ -12,7 +12,7 @@ namespace aims
 constexpr int kTicksPerBeat = 480;
 constexpr int kTicksPerBar = kTicksPerBeat * 4;
 constexpr int kDefaultBpm = 120;
-constexpr int kProjectFileVersion = 12;
+constexpr int kProjectFileVersion = 13;
 constexpr int kMinSequenceSnapTicks = kTicksPerBeat / 16;
 constexpr int kEditableMidiPitchMin = 12;
 constexpr int kEditableMidiPitchMax = 120;
@@ -98,6 +98,7 @@ struct TrackState
 {
     juce::String name = "Track";
     juce::String trackType = "instrument";
+    juce::String folderId;
     std::vector<MidiNote> notes;
     double volume = 0.8;
     double pan = 0.0;
@@ -186,6 +187,12 @@ struct MidiSection
     juce::String patternId;
 };
 
+struct TrackFolder
+{
+    juce::String id, name;
+    bool mute = false, solo = false, collapsed = false;
+};
+
 struct ProjectState
 {
     int bpm = kDefaultBpm;
@@ -220,6 +227,7 @@ struct ProjectState
     std::vector<SharedEffectBusState> sharedFxBuses;
     std::vector<TempoMarker> tempoMarkers;
     std::vector<TrackState> tracks;
+    std::vector<TrackFolder> trackFolders;
     juce::StringArray vstiPaths;
     juce::StringArray vstiFolderPaths;
     juce::StringArray samplePaths;
@@ -325,3 +333,5 @@ juce::Result loadProjectFile(const juce::File& file, ProjectFileData& outProject
 juce::Result saveProjectFile(const juce::File& file, const ProjectFileData& projectFile);
 
 } // namespace aims
+
+#include "TrackFolders.h"

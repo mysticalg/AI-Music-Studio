@@ -94,6 +94,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 
 ## Sequencer
 
+Turn on **Follow** to keep the playback locator visible in the arrangement. The view moves horizontally when the locator approaches the edge or loops back. You can turn Follow off while playing to work elsewhere. Mutagen remembers this preference between sessions.
+
 - New pattern size defaults to `1 bar`.
 - Sequencer snap is independent from piano-roll quantize.
 - Pattern clips can be drawn, moved, resized, duplicated, pasted, glued, or erased.
@@ -118,6 +120,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 - Velocity remains the fastest lane for direct note-expression editing.
 
 ## Tracks and mixer
+
+Use **New folder** above the tracks to create a group. Right-click a track, choose **Move to Folder** and select the group, or create one from that menu. The triangle on a folder header folds the tracks and their automation lanes without changing playback. Right-click the header to rename or remove the folder. Removing it keeps its tracks.
+
+Folder **M** mutes every member. Folder **S** adds its members to the solo selection. Individual mutes still apply. The buttons above the tracks change from **Mute all** and **Solo all** to **Unmute all** and **Unsolo all** when any corresponding switch is active. Each clears both track and folder switches of that kind in one undoable edit.
+
+Projects in format 13 store the folder assignments and their switches. Older projects open with all tracks ungrouped.
 
 - Mute and solo live in the first track columns.
 - The `V` column shows or hides the live VST editor window.
@@ -179,6 +187,10 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -
 For Mac and Linux, run the [Native desktop installers workflow](.github/workflows/native-installers.yml) with the full build selected. It produces both installers and portable archives, tests them on their native systems and saves verification reports. A manual run leaves the downloads as build artifacts.
 
 ## Studio effects
+
+The parametric EQ has independent **Low cut** and **High cut** filters. Both start off. The low cut reduces rumble below its frequency with a fourth-order filter. The high cut rolls off the top end with an eighth-order filter. Both are Butterworth filters, about 3 dB down at the cutoff. Double-click either knob to return to Off.
+
+On the AI VEC1 Drum Pads instrument, **Browse** loads an individual one-shot from a personal pad library. **Use kit sound** restores just that pad. Keep the personal index and audio together when moving a project. See the [import instructions](plugins/AdvancedVSTi/docs/PersonalPads.md).
 
 Press **F3** to bring the mixer forward. Click **+** to add an insert or **Edit** to open a slot. Turn on **Bypass** for a dry comparison. Double-click a knob to restore its default.
 

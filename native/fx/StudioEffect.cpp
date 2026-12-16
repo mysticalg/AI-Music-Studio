@@ -7,6 +7,7 @@
 #include "Spectrum.h"
 #include "ConsoleHardware.h"
 #include "GatedRoom.h"
+#include "ButterworthCut.h"
 
 namespace
 {
@@ -104,6 +105,9 @@ class Insert final : public AudioProcessor
     std::array<Float*,48> gain {};
     std::array<Float*,7> hz {}, q {};
     std::array<PeakBand,48> bands {};
+    Float *eqLowCut = nullptr, *eqHighCut = nullptr;
+    ButterworthCut<2, true> rumble;
+    ButterworthCut<4, false> treble;
     int activeBands = 0;
     struct Echo
     {
@@ -251,11 +255,37 @@ class Insert final : public AudioProcessor
                 break;
         }
         bypass = add(new AudioParameterBool(ParameterID("STUDIOBYPASS",1),"Studio Bypass",false));
+        // Append both parameters to preserve index-based automation in existing sessions.
+        if (effect == parametric)
+        {
+            auto cut = [this](const String& id, const String& label, float lo, float hi, float skew, float off)
+            {
+                auto attrs = AudioParameterFloatAttributes()
+                    .withStringFromValueFunction([off](float f, int)
+                    {
+                        return f == off ? String("Off") : String(f, f < 100.f ? 1 : 0) + " Hz";
+                    })
+                    .withValueFromStringFunction([off](const String& text)
+                    {
+                        if (text.trim().equalsIgnoreCase("off")) return off;
+                        return text.getFloatValue() * (text.containsIgnoreCase("k") ? 1000.f : 1.f);
+                    });
+                return add(new Float(ParameterID(id,1), label, NormalisableRange<float>(lo,hi,.1f,skew), off, attrs));
+            };
+            eqLowCut = cut("PARAMEQLOWCUT","EQ Low Cut",10.f,2000.f,.38f,10.f);
+            eqHighCut = cut("PARAMEQHIGHCUT","EQ High Cut",500.f,22000.f,.70f,22000.f);
+        }
     }
 
     void equalise(float* l, float* r, int n)
     {
         const bool fixed = effect == graphic;
+        if (!fixed)
+        {
+            const auto low = eqLowCut->get(), high = eqHighCut->get();
+            rumble.process(l,r,n,low <= 10.f ? 0.f : low,sampleRateHz);
+            treble.process(l,r,n,high >= 22000.f ? 0.f : high,sampleRateHz);
+        }
         const int count = fixed ? 3 << eqMode->getIndex() : 3 + 2*eqMode->getIndex();
         if (count != activeBands)
         {
@@ -606,6 +636,7 @@ public:
         for (int c=0; c<2; ++c) held[c] = lpf[c] = dc[c] = 0;
         activeBands = 0;
         if (isEq()) for (auto& band : bands) band = {};
+        if (effect == parametric) { rumble.reset(); treble.reset(); }
         if (effect == room) reverb.reset();
         if (shortRoom) shortRoom->reset();
         if (effect == delay)
@@ -637,6 +668,9 @@ public:
     {
         auto root = getXmlFromBinary(bytes,size);
         if (!root || !root->hasTagName("PARAMETERS")) return;
+        // Old states lack the cut parameters. Recall them with transparent edges
+        // even if this instance was previously used with an active cut.
+        bool sawLow = false, sawHigh = false;
         for (auto* child : root->getChildWithTagNameIterator("PARAM"))
         {
             const auto id = child->getStringAttribute("id");
@@ -647,11 +681,15 @@ public:
                 auto* p = static_cast<RangedAudioParameter*>(item);
                 if (id == p->paramID)
                 {
+                    if (p == eqLowCut) sawLow = true;
+                    if (p == eqHighCut) sawHigh = true;
                     p->setValueNotifyingHost(jlimit(0.f,1.f,p->convertTo0to1(value)));
                     break;
                 }
             }
         }
+        if (eqLowCut && !sawLow) eqLowCut->setValueNotifyingHost(0.f);
+        if (eqHighCut && !sawHigh) eqHighCut->setValueNotifyingHost(1.f);
     }
 
     struct Editor final : AudioProcessorEditor
