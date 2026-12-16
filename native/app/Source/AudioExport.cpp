@@ -871,7 +871,8 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
                                            const ProjectState& project,
                                            NativeVstHostSession& nativeVstHost,
                                            AudioExportSummary& outSummary,
-                                           int sampleRate)
+                                           int sampleRate,
+                                           bool forceSequencer)
 {
     outSummary = {};
     outSummary.sampleRate = juce::jmax(1, sampleRate);
@@ -898,7 +899,7 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
             return lane.enabled && !lane.points.empty() && lane.target.startsWithIgnoreCase("vsti_parameter:");
         });
     });
-    if (hasParameterMotion || project.timing.active() || project.duckDb > 0
+    if (forceSequencer || hasParameterMotion || project.timing.active() || project.duckDb > 0
         || project.compressorDb < 0 || project.outputCeilingDb < 0
         || project.removeDc || project.stereoWidth != 1.0)
     {
@@ -931,6 +932,26 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
                 else
                     ++outSummary.mixedAudioTrackCount;
             }
+        if (forceSequencer)
+        {
+            // Measure the float mix before 24-bit PCM can conceal overloads.
+            double energy = 0.0;
+            for (int channel = 0; channel < 2; ++channel)
+            {
+                const auto* samples = finalMix.getReadPointer(channel);
+                for (int frame = 0; frame < totalFrames; ++frame)
+                {
+                    const auto magnitude = std::abs(samples[frame]);
+                    if (!std::isfinite(magnitude))
+                        return juce::Result::fail("Non-finite audio at frame " + juce::String(frame));
+                    outSummary.peak = juce::jmax(outSummary.peak, magnitude);
+                    energy += double(magnitude) * magnitude;
+                    if (magnitude > 1.0f)
+                        ++outSummary.overFullScale;
+                }
+            }
+            outSummary.rms = std::sqrt(energy / (2.0 * totalFrames));
+        }
         return writeStereoBufferToAudioFile(file, finalMix, static_cast<double>(outSummary.sampleRate));
     }
 

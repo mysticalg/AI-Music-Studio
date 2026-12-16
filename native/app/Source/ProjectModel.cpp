@@ -2222,6 +2222,11 @@ juce::Result loadProjectFile(const juce::File& file, ProjectFileData& outProject
     if (parseResult.failed())
         return juce::Result::fail("Failed to parse JSON: " + parseResult.getErrorMessage());
 
+    return loadProjectData(file, parsed, outProject);
+}
+
+juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, ProjectFileData& outProject)
+{
     ProjectFileData loaded = makeDefaultProjectFile();
     loaded.format = getStringProperty(parsed, "format", "ai_music_studio_project");
     loaded.version = getIntProperty(parsed, "version", kProjectFileVersion, 1, 999);

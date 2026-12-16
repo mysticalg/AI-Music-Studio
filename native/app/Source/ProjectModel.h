@@ -320,6 +320,7 @@ juce::var toVar(const TrackState& track);
 juce::var toVar(const ProjectState& project);
 juce::String fingerprint(const TrackState& track);
 juce::String fingerprint(const ProjectState& project);
+juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, ProjectFileData& outProject);
 juce::Result loadProjectFile(const juce::File& file, ProjectFileData& outProject);
 juce::Result saveProjectFile(const juce::File& file, const ProjectFileData& projectFile);
 

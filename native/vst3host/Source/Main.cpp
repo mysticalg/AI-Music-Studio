@@ -10049,9 +10049,22 @@ namespace
 #if defined(AIMS_VST_HOST_SHARED)
             guiInitializer = std::make_unique<juce::ScopedJuceInitialiser_GUI>();
 #endif
-            appProperties = std::make_unique<juce::ApplicationProperties>();
-            appProperties->setStorageParameters(hostSettingsOptions());
-            component = std::make_unique<HostComponent>(*appProperties->getUserSettings(),
+            auto options = hostSettingsOptions();
+            if (bridgeModeEnabled && startupSampleRate > 0 && startupBufferSize > 0
+                && pluginPath.isEmpty() && !restoreLastPluginOnStartup && !shouldOpenEditorOnStartup)
+            {
+                // Offline sequencing has an explicit rate and block size. Never
+                // open the live host's preferences while exporting in parallel.
+                options.doNotSave = true;
+                offlineSettings = std::make_unique<juce::PropertiesFile>(juce::File{}, options);
+            }
+            else
+            {
+                appProperties = std::make_unique<juce::ApplicationProperties>();
+                appProperties->setStorageParameters(options);
+            }
+            auto* settings = offlineSettings ? offlineSettings.get() : appProperties->getUserSettings();
+            component = std::make_unique<HostComponent>(*settings,
                                                         pluginPath,
                                                         juce::String(),
                                                         restoreLastPluginOnStartup,
@@ -10360,6 +10373,7 @@ namespace
     private:
         std::unique_ptr<juce::ScopedJuceInitialiser_GUI> guiInitializer;
         std::unique_ptr<juce::ApplicationProperties> appProperties;
+        std::unique_ptr<juce::PropertiesFile> offlineSettings;
         std::unique_ptr<HostComponent> component;
     };
 }

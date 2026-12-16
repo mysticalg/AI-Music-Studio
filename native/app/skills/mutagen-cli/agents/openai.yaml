@@ -1,0 +1,4 @@
+interface:
+  display_name: "Mutagen CLI"
+  short_description: "Edit and render Mutagen projects offline"
+  default_prompt: "Use $mutagen-cli to inspect an .aims project and render a short preview."
