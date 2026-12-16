@@ -172,7 +172,7 @@
   function prepareDisplay() {
     if (motion.matches || navigator.connection?.saveData || !display.canPlayType('video/webm; codecs="vp9"'))
       return false;
-    const url = 'assets/screenshots/effects/' + effect.value + '.webm';
+    const url = 'assets/screenshots/effects/' + effect.value + '.webm?v=046';
     if (display.getAttribute('src') !== url || display.error) display.src = url;
     else display.currentTime = 0;
     display.load();
@@ -293,7 +293,7 @@
     const label = entry.name + ' on ' + entry.song;
     $('#effect-title').textContent = entry.song + ' · ' + entry.part;
     $('#effect-hint').textContent = entry.hint;
-    panel.href = 'assets/screenshots/effects/' + entry.slug + '.webp?v=045';
+    panel.href = 'assets/screenshots/effects/' + entry.slug + '.webp?v=046';
     panel.setAttribute('aria-label', 'Enlarge ' + label);
     $('img', panel).src = panel.href;
     $('img', panel).alt = label + ' — insert settings';
