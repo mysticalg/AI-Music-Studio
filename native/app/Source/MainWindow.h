@@ -171,6 +171,7 @@ private:
     void applyMarkers(int left, int right, int cursor);
     void connectRoll(PianoRollComponent&);
     void commitPatternNotes(const MidiPattern&,const juce::String&);
+    void updateVelocityAudition();
     void setTransportPlayheadTick(int tick);
     void setTransportLeftLocatorTick(int tick);
     void setTransportRightLocatorTick(int tick);
@@ -451,6 +452,8 @@ private:
     juce::File currentProjectFile;
     bool dirty = false;
     juce::UndoManager undoManager;
+    juce::Component::SafePointer<PianoRollComponent> velocityEditor;
+    bool velocityPending = false, velocityAudible = false, velocityEditRefreshed = false;
 
     TrackTableModel tableModel;
     juce::TableListBox trackTable;

@@ -4,6 +4,7 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
 #include <stdexcept>
+void checkEditing(const juce::File&);
 
 namespace
 {
@@ -176,6 +177,77 @@ void checkHostTiming(const File& delay,const File& tmp)
     check(click.deleteFile(),"Swing test cleanup");
 }
 
+void checkVelocityPlayback(const File& instruments)
+{
+    const auto instrument = instruments.getChildFile("AI Clean Guitar.vst3");
+    check(instrument.exists(),"Velocity tests require AI Clean Guitar");
+    const auto play = [&](bool edit)
+    {
+        ProjectState song;
+        song.bpm=120;
+        song.rightLocatorTick=3840;
+        auto& track=song.tracks.emplace_back();
+        track.rackVst=instrument.getFullPathName();
+        auto& pattern=song.midiPatterns.emplace_back();
+        pattern.id="velocity";
+        pattern.notes={{0,400,48,35},{480,400,48,35},{960,400,48,35},{1440,400,48,35}};
+        auto& clip=song.midiSections.emplace_back();
+        clip.patternId=pattern.id;
+        clip.trackIndex=0;
+        song.recalculateTimeFields();
+        check(track.notes.size()==4,"Velocity test pattern missing");
+        NativeVstHostSession engine(true);
+        require(engine.ensureCreated(48000,256));
+        require(engine.setAudioEngineState(song));
+        require(engine.startAudioEngine(0));
+        auto* edits=engine.velocityPreview();
+        check(edits!=nullptr,"Missing preview bridge");
+        AudioBuffer<float> buffer(2,256);
+        std::vector<float> audio;
+        for(int block=0;block<375;++block)
+        {
+            if(edit && block==22)
+            {
+                // A held note must continue unchanged. The next attack
+                // follows the most recently supplied gesture, even before commit.
+                edits->publish({{0,480,880,48,10}});
+                edits->publish({{0,0,400,48,120},{0,480,880,48,120},{0,960,1360,48,120}});
+            }
+            if(edit && block==127)
+            {
+                // Release during the second note. Keep that held voice,
+                // cancel the third edit, and commit the fourth.
+                track.notes[0].velocity=120;
+                track.notes[1].velocity=120;
+                track.notes[3].velocity=120;
+                require(engine.setAudioEngineTrackNotes(0,song,track));
+                edits->publish({});
+            }
+            require(engine.renderBridgeBlock(buffer.getWritePointer(0),buffer.getWritePointer(1),256));
+            audio.insert(audio.end(),buffer.getReadPointer(0),buffer.getReadPointer(0)+256);
+        }
+        return audio;
+    };
+    const auto dry=play(false), wet=play(true);
+    const auto rms=[](const auto& data,int start,int count)
+    {
+        double energy=0;
+        for(int i=start;i<start+count;++i)energy+=data[(size_t)i]*data[(size_t)i];
+        return std::sqrt(energy/count);
+    };
+    check(rms(dry,0,18000)>.0001,"Silent guitar");
+    std::cout<<"Velocity audition RMS ratios:";
+    double ratios[4]{};
+    for(int note=0;note<4;++note)
+    {
+        ratios[note]=rms(wet,note*24000,12000)/rms(dry,note*24000,12000);
+        std::cout<<" "<<ratios[note];
+    }
+    std::cout<<std::endl;
+    check(std::abs(ratios[0]-1.)<.03 && std::abs(ratios[2]-1.)<.12,"Held/reverted note changed");
+    check(ratios[1]>1.5 && ratios[3]>1.5,"Upcoming live/committed velocities were ignored");
+}
+
 void verify(const File& plugins,const File& tmp)
 {
     const auto delay=plugins.getChildFile("AI Delay.vst3");
@@ -221,6 +293,7 @@ void verify(const File& plugins,const File& tmp)
     check(a!=c,"Master settings did not reach the live VST3");
     check(wav.deleteFile() && path.deleteFile(),"Cleanup");
     checkHostTiming(delay,tmp);
+    checkVelocityPlayback(plugins);
 }
 }
 int main(int argc,char** argv)
@@ -228,7 +301,12 @@ int main(int argc,char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     try
     {
-        check(argc==2,"Pass the directory containing the 14 VST3 effects");
+        if (argc>=2 && juce::String(argv[1])=="--edits")
+        {
+            checkEditing(argc==3 ? juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[2])) : juce::File{});
+            return 0;
+        }
+        check(argc==2,"Pass the directory containing the 14 VST3 effects and AI Clean Guitar");
         verify(juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[1])),
                juce::File::getSpecialLocation(juce::File::tempDirectory));
         std::cout<<"Hosted effects, save, recall, playback and three signal taps passed\n";

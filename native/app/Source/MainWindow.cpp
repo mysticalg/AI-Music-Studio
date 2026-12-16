@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "PatternNoteAction.h"
 #include "SpectrumPanel.h"
 #include "BundledContent.h"
 #include "StudioHardware.h"
@@ -5642,6 +5643,7 @@ public:
     }
 
     PianoRollComponent& notesView() { return *noteEditor; }
+    PianoRollComponent& controllerView() { return *controllerEditor; }
 
     void setNotePreviewCallbacks(PianoRollComponent::NotePreviewCallback noteOnCallback,
                                  PianoRollComponent::NotePreviewCallback noteOffCallback,
@@ -12275,6 +12277,7 @@ void StudioShellComponent::mouseUp(const juce::MouseEvent& event)
 void StudioShellComponent::timerCallback()
 {
     const ScopedAppProfileSample profileSample(AppProfileSection::timerCallback);
+    if (velocityPending || velocityAudible) updateVelocityAudition();
     const auto nowMs = juce::Time::getMillisecondCounter();
     if (watchingInserts && nowMs - lastInsertPollMs >= 66)
     {
@@ -14084,6 +14087,7 @@ void StudioShellComponent::setupFloatingWindows()
                                                                    applyEditorViewScaleState();
                                                                });
     connectRoll(newFloatingPianoRoll->notesView());
+    connectRoll(newFloatingPianoRoll->controllerView());
     newFloatingPianoRoll->setNotePreviewCallbacks([this] (int pitch, int velocity)
                                                   {
                                                       previewSelectedTrackMidiNoteOn(pitch, velocity);
@@ -14419,6 +14423,33 @@ void StudioShellComponent::connectRoll(PianoRollComponent& roll)
     roll.moveLeft=[this](int tick){setTransportLeftLocatorTick(tick);};
     roll.moveRight=[this](int tick){setTransportRightLocatorTick(tick);};
     roll.patternEdit=[this](const MidiPattern& pattern,const juce::String& name){commitPatternNotes(pattern,name);};
+    roll.velocityStrokeChanged = [this](PianoRollComponent* source)
+    {
+        velocityEditor = source;
+        velocityPending = source != nullptr;
+        if (!source && velocityAudible) updateVelocityAudition();
+    };
+}
+
+void StudioShellComponent::updateVelocityAudition()
+{
+    // At most one sparse snapshot per display frame. If the window closed or
+    // the selection changed mid-stroke, discard its temporary overrides.
+    const auto* pattern = velocityEditor && (projectPreviewRunning || rackPreviewRunning)
+                        ? velocityEditor->velocityStrokePattern() : nullptr;
+    if (pattern && !velocityPending) return;
+    auto* preview = nativeVstHost.velocityPreview();
+    if (pattern && preview)
+    {
+        preview->publish(velocityChanges(documentState.project, *pattern));
+        velocityAudible = true;
+    }
+    else
+    {
+        if (preview && velocityAudible) preview->publish({});
+        velocityAudible = false;
+    }
+    velocityPending = false;
 }
 
 void StudioShellComponent::commitPatternNotes(const MidiPattern& edit,const juce::String& title)
@@ -14434,48 +14465,45 @@ void StudioShellComponent::commitPatternNotes(const MidiPattern& edit,const juce
         refreshSelection();
         return;
     }
-    struct Notes final : juce::UndoableAction
+    auto update = [this](const juce::Array<int>& tracks, bool velocityOnly)
     {
-        StudioShellComponent& shell;
-        juce::String id;
-        std::vector<MidiNote> before,after;
-        Notes(StudioShellComponent& s,const MidiPattern& old,const MidiPattern& next)
-         : shell(s),id(old.id),before(old.notes),after(next.notes) {}
-        bool apply(const std::vector<MidiNote>& notes)
+        const auto& project = documentState.project;
+        if (audioEngineStateValid && nativeVstHost.isReady())
         {
-            auto& project=shell.documentState.project;
-            auto* target=findMidiPattern(project,id);
-            if(!target)return false;
-            target->notes=notes;
-            juce::Array<int> tracks;
-            for(const auto& part:project.midiSections)
-                if(part.patternId==id && juce::isPositiveAndBelow(part.trackIndex,(int)project.tracks.size()))
-                    tracks.addIfNotAlreadyThere(part.trackIndex);
-            synchroniseEditedPattern(project, *target, tracks);
-            if(shell.audioEngineStateValid && shell.nativeVstHost.isReady())
+            for (int index : tracks)
             {
-                for (int index:tracks)
+                auto result = nativeVstHost.setAudioEngineTrackNotes(index, project, project.tracks[(size_t)index]);
+                if (result.failed())
                 {
-                    auto result=shell.nativeVstHost.setAudioEngineTrackNotes(index,project,project.tracks[(size_t)index]);
-                    if(result.failed())
-                    {
-                        shell.audioEngineStateDirty=true;
-                        shell.statusLabel.setText(result.getErrorMessage(),juce::dontSendNotification);
-                    }
+                    audioEngineStateDirty = true;
+                    statusLabel.setText(result.getErrorMessage(), juce::dontSendNotification);
                 }
             }
-            else shell.audioEngineStateDirty=true;
-            shell.refreshInspector();
-            shell.refreshMidiEditState();
-            shell.trackTable.repaint();
-            return true;
         }
-        bool perform() override {return apply(after);}
-        bool undo() override {return apply(before);}
+        else audioEngineStateDirty = true;
+        if (velocityOnly)
+        {
+            // Geometry, track settings and clip lengths haven't changed.
+            if (pianoRoll && pianoRoll->isShowing()) pianoRoll->repaint();
+            if (floatingPianoRollWorkspace && floatingPianoRollWorkspace->isShowing())
+            {
+                floatingPianoRollWorkspace->notesView().repaint();
+                floatingPianoRollWorkspace->controllerView().repaint();
+            }
+            if (panelsWindowContent && panelsWindowContent->isShowing())
+                panelsWindowContent->notesView().repaint();
+            velocityEditRefreshed = true;
+            return;
+        }
+        refreshInspector();
+        refreshMidiEditState();
+        trackTable.repaint();
     };
     markDirty();
     undoManager.beginNewTransaction(title);
-    undoManager.perform(new Notes(*this,*pattern,edit),title);
+    undoManager.perform(new PatternNoteAction(song, *pattern, edit, std::move(update)), title);
+    undoButton.setEnabled(undoManager.canUndo());
+    redoButton.setEnabled(undoManager.canRedo());
 }
 
 void StudioShellComponent::setTransportPlayheadTick(int tick)
@@ -20294,9 +20322,12 @@ void StudioShellComponent::undo()
     if (!undoManager.canUndo())
         return;
 
+    velocityEditRefreshed = false;
     undoManager.undo();
     markDirty();
-    refreshUi();
+    if (!velocityEditRefreshed) refreshUi();
+    undoButton.setEnabled(undoManager.canUndo());
+    redoButton.setEnabled(undoManager.canRedo());
     statusLabel.setText("Undo.", juce::dontSendNotification);
 }
 
@@ -20305,9 +20336,12 @@ void StudioShellComponent::redo()
     if (!undoManager.canRedo())
         return;
 
+    velocityEditRefreshed = false;
     undoManager.redo();
     markDirty();
-    refreshUi();
+    if (!velocityEditRefreshed) refreshUi();
+    undoButton.setEnabled(undoManager.canUndo());
+    redoButton.setEnabled(undoManager.canRedo());
     statusLabel.setText("Redo.", juce::dontSendNotification);
 }
 

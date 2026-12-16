@@ -135,7 +135,9 @@ Turn on **Follow** to keep the playback locator visible in the arrangement. The 
 
 - The lower pane can target velocity, MIDI CC lanes, and track automation targets.
 - Shape drawing is available for controller editing, including line and waveform styles.
-- Velocity remains the fastest lane for direct note-expression editing.
+- Set the lane to **Velocity**, select the pencil and drag across the bars. **Brush** follows your stroke. **Line** draws a ramp in either direction. Drag straight up or down to change one grid cell, including all the notes in a chord. Notes with a small timing offset stay where you played them.
+- Try this with a clip looping. As you drag, the next attack plays at the new velocity. A note already sounding carries on. Releasing the mouse saves one edit for the entire stroke. **Undo** restores the original velocities across every linked copy.
+- You can also draw MIDI CC or track automation. Controller points in a pattern repeat with the clip. Track automation stays at its position in the song.
 
 ## Tracks and mixer
 
