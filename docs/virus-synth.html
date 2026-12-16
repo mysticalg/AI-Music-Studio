@@ -6,19 +6,19 @@
     <meta name="theme-color" content="#10100f">
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
     <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=f99331faead7">
     <title>Virus Synth manual — Mutagen AI Music Studio</title>
-    <meta name="description" content="Explore the seven pages of Virus Synth in Mutagen 0.4.0. Shape a pad, route modulation, set effects and turn chords into arpeggios.">
+    <meta name="description" content="Explore the nine pages of Virus Synth in Mutagen 0.4.5. Shape a pad, route modulation, set effects and sculpt vowels with formant filters.">
     <link rel="canonical" href="https://mysticalg.github.io/AI-Music-Studio/virus-synth.html">
     <meta property="og:type" content="article">
     <meta property="og:site_name" content="Mutagen AI Music Studio">
     <meta property="og:title" content="Virus Synth manual">
-    <meta property="og:description" content="A guide to all seven editor pages in Mutagen 0.4.0, with Wide Pad as a starting point.">
+    <meta property="og:description" content="A guide to all nine editor pages in Mutagen 0.4.5, with Wide Pad and Firestarter Voice.">
     <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/virus-synth.html">
     <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/studio7/virus.png">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/screenshots/studio7/virus.png">
-    <script src="gallery.js" defer></script>
+    <script src="gallery.js?v=8e875d6af41a" defer></script>
   </head>
   <body class="manual">
     <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -36,9 +36,9 @@
           <img src="assets/mark.svg" alt="" width="40" height="30">Mutagen
         </a>
         <nav aria-label="Main">
-          <a href="./#listen">Listen</a>
-          <a href="./#instruments">Instruments</a>
-          <a href="./#studio-040">Studio</a>
+          <a href="./#covers">Covers</a>
+          <a href="features.html#instruments">Instruments</a>
+          <a href="features.html">Features</a>
           <a class="nav-guide" href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">Guide<svg class="icon"><use href="#external"/></svg></a>
           <a class="source" aria-label="Mutagen on GitHub" href="https://github.com/mysticalg/AI-Music-Studio"><svg class="icon"><use href="#github"/></svg><span>GitHub</span></a>
         </nav>
@@ -47,11 +47,11 @@
     <main id="content">
       <header class="manual-intro wrap">
         <div>
-          <div class="kicker">Instrument guide <span>v0.4.0</span></div>
+          <div class="kicker">Instrument guide <span>v0.4.5</span></div>
           <h1>Virus Synth</h1>
-          <p>Select a track, assign <strong>Virus Synth</strong> and open <strong>Edit VST</strong>. Follow along with the Wide Pad preset or explore any of the 20 factory sounds.</p>
+          <p>Select a track, assign <strong>Virus Synth</strong> and open <strong>Edit VST</strong>. Follow along with the Wide Pad preset or explore any of the 77 factory sounds.</p>
         </div>
-        <a class="button secondary" href="./?instrument=virus-synth&amp;preset=2#instruments">Open Wide Pad in the browser<svg class="icon"><use href="#external"/></svg></a>
+        <a class="button secondary" href="features.html?instrument=virus-synth&amp;preset=2#instruments">Open Wide Pad in the browser<svg class="icon"><use href="#external"/></svg></a>
       </header>
       <section class="studio" aria-label="Editor pages">
         <div class="wrap">
@@ -63,6 +63,8 @@
             <a href="#matrix">Matrix</a>
             <a href="#effects">Effects</a>
             <a href="#arpeggiator">Arpeggiator</a>
+            <a href="#vocal">Vocal</a>
+            <a href="#pitch">Pitch</a>
           </nav>
           <section class="feature" id="oscillators">
             <div class="feature-info">
@@ -71,8 +73,8 @@
               <p>Choose <strong>Wide Pad</strong> from the preset menu. Hold a chord on your MIDI keyboard or use <strong>Audition</strong> at the top right.</p>
               <p>Change <strong>Balance</strong> in Oscillator 2 to blend in the second voice. For more width, raise <strong>Unison</strong> on Oscillator 1 and add a little <strong>Spread</strong>.</p>
             </div>
-            <a class="shot" href="assets/virus/oscillators.webp" aria-label="Enlarge Oscillators panel">
-              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Oscillators with Wide Pad" src="assets/virus/oscillators.webp">
+            <a class="shot" href="assets/virus/oscillators.webp?v=045" aria-label="Enlarge Oscillators panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Oscillators with Wide Pad" src="assets/virus/oscillators.webp?v=045">
               <svg class="icon"><use href="#zoom"/></svg>
             </a>
           </section>
@@ -83,8 +85,8 @@
               <p>With Filter 1 enabled, lower <strong>Cutoff</strong> while holding a note. Add a little <strong>Resonance</strong> to bring out the moving edge of the sound.</p>
               <p>Use <strong>Bypass all</strong> in Filter 2 to compare both filters with the unfiltered oscillators. <strong>Bypass automation</strong> in the header temporarily hands control back to you when a track has automation.</p>
             </div>
-            <a class="shot" href="assets/virus/filters.webp" aria-label="Enlarge Filters panel">
-              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Filters with Wide Pad" src="assets/virus/filters.webp">
+            <a class="shot" href="assets/virus/filters.webp?v=045" aria-label="Enlarge Filters panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Filters with Wide Pad" src="assets/virus/filters.webp?v=045">
               <svg class="icon"><use href="#zoom"/></svg>
             </a>
           </section>
@@ -92,11 +94,12 @@
             <div class="feature-info">
               <p class="eyebrow">03 <span>/</span> Envelopes</p>
               <h2>Control the tail</h2>
-              <p>Use <strong>Attack</strong> in the amplitude envelope to soften the start. Shorten <strong>Release</strong> until the previous chord clears before the next one.</p>
+              <p>Drag the first point on the amplitude graph to the right for a softer attack. The knobs follow the graph. Shorten <strong>Release</strong> until the previous chord clears before the next one.</p>
+              <p>For a long held chord, enable <strong>Full note</strong> in Contour and raise amp sustain. The notes ring until you release the keys, then fade with the release setting.</p>
               <p>For a brighter attack that settles into a softer pad, use the filter envelope. Increase <strong>Env amount</strong> in Contour, then shorten the filter decay and lower its sustain.</p>
             </div>
-            <a class="shot" href="assets/virus/envelopes.webp" aria-label="Enlarge Envelopes panel">
-              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Envelopes with Wide Pad" src="assets/virus/envelopes.webp">
+            <a class="shot" href="assets/virus/envelopes.webp?v=045" aria-label="Enlarge Envelopes panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Envelopes with Wide Pad" src="assets/virus/envelopes.webp?v=045">
               <svg class="icon"><use href="#zoom"/></svg>
             </a>
           </section>
@@ -107,8 +110,8 @@
               <p>Enable LFO 2, choose a smooth shape and set a slow <strong>Rate</strong>. Turn up its <strong>Filter</strong> control until you can hear a repeating sweep.</p>
               <p>Compare two notes with <strong>Retrigger</strong> on and off. Listen for where the sweep begins each time.</p>
             </div>
-            <a class="shot" href="assets/virus/lfos.webp" aria-label="Enlarge LFOs panel">
-              <img loading="lazy" width="1080" height="642" alt="Virus Synth — LFOs with Wide Pad" src="assets/virus/lfos.webp">
+            <a class="shot" href="assets/virus/lfos.webp?v=045" aria-label="Enlarge LFOs panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — LFOs with Wide Pad" src="assets/virus/lfos.webp?v=045">
               <svg class="icon"><use href="#zoom"/></svg>
             </a>
           </section>
@@ -119,8 +122,8 @@
               <p>Each of the six rows connects one source to as many as three destinations. Pick a source and one destination in the first row, then raise the nearby <strong>Depth</strong> gradually.</p>
               <p>Add a second destination to the same row. Return either depth to zero to hear its contribution in isolation.</p>
             </div>
-            <a class="shot" href="assets/virus/matrix.webp" aria-label="Enlarge Matrix panel">
-              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Matrix with Wide Pad" src="assets/virus/matrix.webp">
+            <a class="shot" href="assets/virus/matrix.webp?v=045" aria-label="Enlarge Matrix panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Matrix with Wide Pad" src="assets/virus/matrix.webp?v=045">
               <svg class="icon"><use href="#zoom"/></svg>
             </a>
           </section>
@@ -128,11 +131,11 @@
             <div class="feature-info">
               <p class="eyebrow">06 <span>/</span> Effects</p>
               <h2>Set the space</h2>
-              <p>In the insert section, pick an <strong>Algorithm</strong> and blend it with <strong>Mix</strong>. Keep the dry sound clear before adding delay or reverb.</p>
-              <p>Raise the delay <strong>Send</strong> and use <strong>Feedback</strong> to set the number of repeats. Shorten the reverb <strong>Length</strong> if it washes over the next chord.</p>
+              <p>Choose an insert algorithm. Select <strong>FX</strong> beside the display. Drag the I, D and R points to shape the insert, delay and reverb. Move D across for time and up for more feedback.</p>
+              <p>Select <strong>EQ</strong> and play a chord. Use the live spectrum to find a peak. Drag a band left or right to tune the frequency and down to cut. Scroll on it to change Q.</p>
             </div>
-            <a class="shot" href="assets/virus/effects.webp" aria-label="Enlarge Effects panel">
-              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Effects with Wide Pad" src="assets/virus/effects.webp">
+            <a class="shot" href="assets/virus/effects.webp?v=045" aria-label="Enlarge Effects panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Effects with Wide Pad" src="assets/virus/effects.webp?v=045">
               <svg class="icon"><use href="#zoom"/></svg>
             </a>
           </section>
@@ -143,8 +146,33 @@
               <p>Enable <strong>Arp on</strong> and hold a chord. Choose a direction and pattern, then change <strong>Octaves</strong> to widen the line.</p>
               <p>Set the spacing with <strong>Rate</strong>. Lower <strong>Gate</strong> to leave gaps between notes. Try <strong>Swing</strong> for a looser rhythm, then return it to zero for straight timing.</p>
             </div>
-            <a class="shot" href="assets/virus/arpeggiator.webp" aria-label="Enlarge Arpeggiator panel">
-              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Arpeggiator with Wide Pad" src="assets/virus/arpeggiator.webp">
+            <a class="shot" href="assets/virus/arpeggiator.webp?v=045" aria-label="Enlarge Arpeggiator panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth — Arpeggiator with Wide Pad" src="assets/virus/arpeggiator.webp?v=045">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section class="feature" id="vocal">
+            <div class="feature-info">
+              <p class="eyebrow">08 <span>/</span> Vocal</p>
+              <h2>Shape a vowel</h2>
+              <p>Load <strong>Firestarter Voice</strong> and hold a note. In Manual mode, drag F1–F4 across the spectrum to tune the four resonances. Move them vertically to set their levels and scroll for Focus.</p>
+              <p>Try the vowel mode and sweep <strong>A E I O U</strong>. Add a little Breath or Grit. Use the syllable envelope to bring out the start of each note.</p>
+              <a class="text-link" href="features.html?instrument=virus-synth&amp;preset=75#instruments">Hear Firestarter Voice <svg class="icon" aria-hidden="true"><use href="#external"/></svg></a>
+            </div>
+            <a class="shot" href="assets/virus/vocal.webp?v=045" aria-label="Enlarge Vocal panel">
+              <img loading="lazy" width="1080" height="642" alt="Firestarter Voice with four formants over the live output spectrum" src="assets/virus/vocal.webp?v=045">
+              <svg class="icon"><use href="#zoom"/></svg>
+            </a>
+          </section>
+          <section class="feature" id="pitch">
+            <div class="feature-info">
+              <p class="eyebrow">09 <span>/</span> Pitch</p>
+              <h2>Glide between notes</h2>
+              <p>Choose <strong>Mono</strong> and set the glide time to about 80 ms. Play two overlapping notes an octave apart. Shorten the time until the slide fits the beat.</p>
+              <p>Turn up vibrato depth a little and listen to a long note. Use <strong>Delay</strong> to keep the attack steady, then <strong>Fade in</strong> to ease into the vibrato.</p>
+            </div>
+            <a class="shot" href="assets/virus/pitch.webp?v=045" aria-label="Enlarge Pitch panel">
+              <img loading="lazy" width="1080" height="642" alt="Virus Synth portamento, voice stack, vibrato and bend range on Wide Pad" src="assets/virus/pitch.webp?v=045">
               <svg class="icon"><use href="#zoom"/></svg>
             </a>
           </section>
@@ -352,9 +380,9 @@
       <div class="wrap">
         <a class="brand" href="./" aria-label="Mutagen home"><img src="assets/mark.svg" alt="" width="32" height="24">Mutagen</a>
         <nav aria-label="Resources">
-          <a href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.4">Downloads</a>
+          <a href="https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.5">Downloads</a>
           <a href="https://github.com/mysticalg/AI-Music-Studio/blob/main/GUIDE.md">User guide</a>
-          <a href="./#instruments">Sound browser</a>
+          <a href="features.html#instruments">Sound browser</a>
           <a href="https://github.com/mysticalg/AI-Music-Studio/blob/main/README.md">Source &amp; build</a>
           <a data-support-footer href="https://buymeacoffee.com/dhooksterm" target="_blank" rel="noopener noreferrer">Buy me a coffee<svg class="icon"><use href="#external"/></svg></a>
         </nav>

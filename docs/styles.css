@@ -350,6 +350,7 @@ h2 { font-size: clamp(23px, 2.2vw, 29px); font-weight: 700; letter-spacing: -.03
 .tabs a[aria-current="true"] { color: var(--accent); border-color: currentColor; }
 .feature { display: grid; grid-template-columns: 35% minmax(0, 1fr); gap: 6%; align-items: center; margin-top: 28px; }
 .feature-info { max-width: 390px; }
+#spectrum-tour { display: block; width: 100%; height: auto; aspect-ratio: 16/9; background: #111820; border-radius: 8px; }
 .eyebrow { font-size: 11px; line-height: 1.55; letter-spacing: .105em; }
 .eyebrow span { color: #77756f; }
 .feature h3 {
@@ -408,7 +409,11 @@ select:disabled, .step:disabled { opacity: .55; cursor: default; }
 #effects #effect-hint { margin-top: 2px; min-height: 3em; }
 #effects small { display: block; margin-top: 10px; color: var(--muted); font-size: 13px; }
 #effects .shot { height: clamp(315px, 35vw, 445px); justify-items: center; }
-#effects .shot img { width: auto; max-width: 100%; max-height: 100%; min-height: 0; }
+#effects .shot img, #effects .shot video {
+  grid-area: 1 / 1; width: auto; max-width: 100%; max-height: 100%; min-height: 0;
+  object-fit: contain; border-radius: 6px;
+}
+#effects .shot video { pointer-events: none; }
 .preview-mute { color: var(--muted); margin-left: 3px; flex-shrink: 0; }
 .mute[aria-pressed="true"] { color: var(--accent); }
 .step { width: 42px; padding: 0; flex-shrink: 0; }
@@ -663,11 +668,10 @@ footer nav { color: var(--muted); font-size: 13px; }
   .legacy .section-heading { display: block; }
 }
 @media (max-width: 590px) {
-  .manual .tabs { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 5px 0; }
-  .manual .tabs a { grid-column: span 3; justify-content: center; }
-  .manual .tabs a:nth-child(n+5) { grid-column: span 4; }
-  .manual .tabs a:first-child, .manual .tabs a:nth-child(5) { justify-content: start; }
-  .manual .tabs a:nth-child(4), .manual .tabs a:last-child { justify-content: end; }
+  .studio .tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); height: auto; gap: 5px 0; }
+  .studio .tabs a { min-height: 38px; justify-content: center; }
+  .studio .tabs a:nth-child(3n+1) { justify-content: start; }
+  .studio .tabs a:nth-child(3n) { justify-content: end; }
 }
 @media (max-width: 420px) {
   .manual-intro .button { padding-inline: 11px; font-size: 13px; }
@@ -677,15 +681,10 @@ footer nav { color: var(--muted); font-size: 13px; }
 /* Phase Lines */
 .playlist { min-width: 0; }
 .album-line { display: flex; align-items: center; gap: 16px; color: var(--muted); margin-top: 12px; }
-.editions { display: flex; gap: clamp(14px, 1.9vw, 28px); margin-right: auto; }
-.album-line button, .album-line a { font-size: 14px; font-weight: 600; white-space: nowrap; }
-.editions a { display: flex; align-items: center; min-height: 36px; gap: 6px; border-bottom: 2px solid transparent; }
-.editions a[aria-current="true"] { color: var(--ink); border-color: var(--accent); }
-.editions a span, .runtime { font: 500 12px var(--mono); color: var(--dim); }
-.editions a[aria-current="true"] span, .play-all, .projects { color: var(--accent); }
+.album-line button { font-size: 14px; font-weight: 600; white-space: nowrap; }
 .play-all { min-height: 36px; }
 .album-line button:hover, .projects:hover, .show-all:hover { text-decoration: underline; }
-.playlist .session-note { text-align: center; }
+.playlist .session-note { text-align: left; }
 .cover-bank { display: inline-flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
 .cover-bank a { color: var(--accent); font-weight: 600; }
 .cover-bank a:hover { text-decoration: underline; }
@@ -697,7 +696,7 @@ footer nav { color: var(--muted); font-size: 13px; }
 .sleeve .cover-title { max-width: 90%; text-shadow: 0 1px 8px #0009; }
 @media(max-width: 600px) {
  .album-line { font-size: 11px; gap: 8px; }
- .album-line button, .album-line a { font-size: 12px; }
+ .album-line button { font-size: 12px; }
  .playlist ol { max-height: 401px; padding-right: 0; }
 }
 .sleeve[data-art="borrowed-light"], .track[data-song="borrowed-light"] .start::before { background-image: url(assets/film/borrowed-light.webp); background-size: cover; }
@@ -727,24 +726,35 @@ footer nav { color: var(--muted); font-size: 13px; }
 
 @media (max-width: 890px) and (min-width: 721px) { .playlist ol { max-height: 291px; } }
 @media (max-width: 720px) and (min-width: 511px) { .playlist ol { max-height: 331px; } }
-.playlist:has(.editions [href="#covers"][aria-current="true"]) #songs,
-.playlist ol.expanded { max-height: none; }
+.playlist #songs { max-height: none; overflow: visible; padding-right: 0; }
 .show-all { font: 500 13px var(--mono); color: var(--accent); }
 .playlist .footnote { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
 
 @media (max-width: 940px) {
-  .runtime { display: none; }
+
   .session-note { order: 1; width: 100%; }
   .playlist .session-note { text-align: left; }
 }
 @media (max-width: 510px) {
-  .editions { gap: 14px; }
-  .editions a { gap: 4px; }
-  .editions a span { font-size: 10px; }
   #listen-title { font-size: clamp(18px, 5.7vw, 24px); }
 }
 @media (max-width: 375px) {
-  .editions { gap: 12px; }
-  .editions a span { display: none; }
-  .album-line button, .album-line a { font-size: 12px; }
+  .album-line button { font-size: 12px; }
+}
+
+.playlist .album-line { gap: 12px; margin-top: 6px; }
+.cover-count, .runtime { color: var(--muted); font-size: 13px; }
+.runtime { display: inline-flex; align-items: center; gap: 12px; font-family: var(--mono); }
+.runtime::before { content: ""; width: 3px; height: 3px; background: currentColor; border-radius: 50%; }
+.play-all { margin-left: auto; color: var(--accent); }
+.features-page .studio { min-height: 64vh; }
+.features-page .studio .section-heading { align-items: baseline; }
+.features-page .studio h1 { font-size: clamp(23px, 2.4vw, 34px); letter-spacing: -.04em; padding-bottom: 16px; line-height: 1.1; }
+.features-page .studio .tabs { height: auto; }
+.features-page .feature { padding-bottom: 18px; }
+@media (min-width: 920px) {
+  .features-page .feature { min-height: 410px; }
+}
+@media (max-width: 540px) {
+  .playlist .footnote { gap: 8px; }
 }
