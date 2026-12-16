@@ -13,14 +13,20 @@ struct Event
     double tuning = 0, amp = 0, pan = 0, width = 0, attack = 0, sustain = 0, tail = 0;
     std::array<double, 10> h{};
     double sweep = 0, glide = 0;
+    int profile = -1;
+    bool layer = false;
+    double colour = 0, echo = 0;
+    double confidence = 0, certainty = 0, accent = 0;
 };
 struct Voice : Part
 {
+    int seed = -1;
+    double echo = 0;
     std::vector<Event> events;
     var patch;
     String label;
     double gain = 0, pan = 0, stereo = 0, brightness = 0, held = 0, cutoff = 0;
-    Array<var> filter, bends;
+    Array<var> filter, bends, rates, depths, wet, texture;
 };
 struct Audio
 {
@@ -62,6 +68,12 @@ struct Audio
         }
     }
 };
+} // namespace aims::rebuild
+#include "PulsePitch.h"
+#include "PulseDecode.h"
+#include "PulseKit.h"
+namespace aims::rebuild
+{
 using PitchFrame = std::vector<Partial>;
 struct Peak
 {
@@ -497,6 +509,7 @@ inline void fit(Voice &line, double tps, int length, double rms, int id)
     double tune = quant([](auto &e) { return e.tuning; });
     bool low = key < 51;
     line.held = limit(gate / 340);
+    line.echo = quant([](auto &e) { return e.echo; });
     line.stereo = width;
     line.brightness = tilt;
     line.pan = limit(quant([](auto &e) { return e.pan; }) * 1.27, -.78, .78);
@@ -555,11 +568,22 @@ inline void fit(Voice &line, double tps, int length, double rms, int id)
         measured = winner->samples[1].level;
         adjust = 0;
     }
+    if (line.seed >= 0)
+        for (auto &patch : atlas::patches)
+            if (String(patch.name) == pulse::colour::names[line.seed])
+            {
+                winner = &patch;
+                adjust = limit(adjust * .35, -.18, .18);
+                measured = patch.samples[(int)limit(std::round((key - 34) / 16.), 0, 3)].level;
+                tune *= .22;
+                break;
+            }
     line.label = String(id + 1) + "  " +
-                 (low          ? "Bass"
-                  : gate > 310 ? "Sustain"
-                  : gate < 152 ? "Sequence"
-                               : "Lead") +
+                 (line.seed >= 0 && key >= 39 && gate < 152 ? "Sequence"
+                  : low                                     ? "Bass"
+                  : gate > 310                              ? "Sustain"
+                  : gate < 152                              ? "Sequence"
+                                                            : "Lead") +
                  " / " + winner->name;
     auto params = object({});
     auto set = [&](const char *name, double val) {
@@ -593,6 +617,25 @@ inline void fit(Voice &line, double tps, int length, double rms, int id)
     line.patch = params;
     line.gain =
         limit(.55 * level / (std::max(measured, .054) * 1.3) * limit(.23 / rms, .72, 3.), .09, low ? .68 : .66);
+    if (line.seed >= 0)
+        line.gain = limit(.68 * std::pow(level / (std::max(measured, .06) * 1.3) * limit(.23 / rms, .72, 3.), .22),
+                          .54, .96);
+    if (line.seed >= 0)
+    {
+        const auto &ref = pulse::balance[line.seed];
+        double mass = quant([](auto &e) { return e.certainty; });
+        double weight = limit(.52 + .40 * mass, .54, .91);
+        auto blend = [&](const char *name, double base) { set(name, weight * base + (1 - weight) * get(name)); };
+        blend("Amp Attack", ref.attack);
+        blend("Amp Release", ref.release);
+        blend("Amp Decay", ref.decay);
+        blend("Amp Sustain", ref.sustain);
+        blend("Filter Env Amount", ref.depth);
+        blend("Pitch Offset", ref.tuning);
+        blend("Cutoff", ref.cutoff * std::exp2(adjust));
+        line.cutoff = get("Cutoff");
+        line.gain = limit(ref.trim * std::pow(line.gain / .71, .35), .14, 1.32);
+    }
     auto tick = [&](int ms) { return (int)limit(std::round(ms * tps / 1000.), 0, length); };
     // Pitch automation is shared by the plug-in. Apply it only to an
     // isolated note, and return to the base tuning before the next attack.
@@ -605,6 +648,16 @@ inline void fit(Voice &line, double tps, int length, double rms, int id)
         if (end <= at)
             continue;
         int velocity = (int)std::round(30 + 80 * std::pow(limit(e.amp / level, .05, 1.15), .67));
+        if (e.profile >= 0)
+            velocity = (int)limit(
+                100 * e.accent * limit(.88 + .12 * e.amp / level, .85, 1.10) * (.86 + .16 * e.confidence), 36, 122);
+        if (line.seed >= 0 && e.last - e.first > 315)
+        {
+            // Held partials are often the background of a much louder gated line.
+            double heldWeight = limit((e.last - e.first - 315) / 625.);
+            velocity =
+                (int)limit(std::round(velocity * (1. - heldWeight * (.16 + .18 * (1. - e.certainty)))), 27, 122);
+        }
         if (!line.notes.empty() && line.notes.back().key == e.key)
             line.notes.back().duration =
                 std::min(line.notes.back().duration, std::max(1, at - line.notes.back().start - 4));
@@ -629,7 +682,10 @@ inline void fit(Voice &line, double tps, int length, double rms, int id)
         if (at - point > 24 || point < 0)
         {
             double filter =
-                limit(line.cutoff * std::exp2(limit((brightness(e) - tilt) * 1.42, -.95, .94)), .14, 100);
+                limit(line.cutoff *
+                          std::exp2(limit((brightness(e) - tilt) * (line.seed >= 0 ? .39 : 1.42) + .84 * e.colour,
+                                          -.95, .94)),
+                      .14, 100);
             line.filter.add(array({at, filter}));
             point = at;
             if (end - at > 106 && std::abs(e.sweep) > .085 &&
@@ -723,22 +779,227 @@ inline void cleanEvents(std::vector<Event> &events, double rms, double tps, cons
     events = std::move(out);
 }
 
+namespace pulse
+{
+// Stable fundamentals during breaks have no repeated attack. Use a longer
+// observation than the step classifier to separate bass from its first octave.
+inline void sustain(std::vector<Voice> &voices, const Audio &pcm, const Clock &clock, const std::vector<int> &hits,
+                    double rms, double tps, int length)
+{
+    Voice pad, air;
+    auto init = [&](Voice &v, String label, double trim) {
+        v.label = String(voices.size() + 1 + (label == "Astral Halo" ? 1 : 0)) + "  Sustain / " + label;
+        v.patch = object({});
+        v.gain = trim;
+        v.held = 1;
+        v.stereo = .64;
+        for (auto &p : atlas::patches)
+            if (label == p.name)
+            {
+                for (size_t k = 0; k < std::size(atlas::controls); ++k)
+                    if (p.controls[k] >= 0)
+                        v.patch.getDynamicObject()->setProperty(atlas::controls[k], p.controls[k]);
+                break;
+            }
+    };
+    init(pad, "Astral Shadow", .39);
+    init(air, "Astral Halo", .145);
+    auto add = [&](Voice &v, double ms, double midi, double amp, double minimum) {
+        if (amp < minimum * rms || midi < 24 || midi > 95)
+            return;
+        int at = std::max(0, (int)std::round(ms * tps * .001)),
+            end = std::min(length, at + (int)std::round(clock.step * 4 * tps * .001));
+        if (end <= at)
+            return;
+        int key = (int)std::round(midi);
+        if (!v.notes.empty() && at - v.notes.back().start - v.notes.back().duration < 4 &&
+            std::abs(v.notes.back().key - midi) < 1.1)
+        {
+            key = v.notes.back().key;
+            v.notes.back().duration = end - v.notes.back().start;
+        }
+        else
+            v.notes.push_back({at, end - at, key, (int)limit(58 + amp / rms * 194, 61, 111)});
+        v.bends.add(array({at, 50 + limit(midi - key, -1., 1.) * 100 / 24}));
+        double cutoff = (double)v.patch["Cutoff"];
+        v.filter.add(array({at, cutoff * limit(.68 + 1.9 * amp / rms, .68, 1.45)}));
+    };
+    Spectrum high;
+    for (int i = 0; i + 4 < (int)clock.ms.size(); i += 4)
+    {
+        int start = clock.ms[i], ms = clock.ms[i + 2];
+        auto it = std::lower_bound(hits.begin(), hits.end(), ms - 810);
+        if (it != hits.end() && *it < ms + 810)
+            continue;
+        int center = nfft / 2 + (int)std::round(ms * fs / 1000);
+        if (center < 2300 || center + 2300 >= (int)pcm.mono.size())
+            continue;
+        double best = 0, key = 0;
+        for (int k = 50; k <= 80; ++k)
+        {
+            double f = 440 * std::exp2((.5 * k - 69) / 12.), coeff = 2 * std::cos(2 * pi * f * 4 / fs);
+            double x = 0, y = 0;
+            for (int j = -2240; j < 2240; j += 4)
+            {
+                double z = pcm.mono[center + j] * (1 - std::abs(j) / 2240.) + coeff * x - y;
+                y = x;
+                x = z;
+            }
+            double amp = std::sqrt(std::max(0., x * x + y * y - coeff * x * y)) / 280;
+            if (amp > best)
+            {
+                best = amp;
+                key = k * .5;
+            }
+        }
+        add(pad, start, key, best, .047);
+        high.analyse(pcm.mono.data() + center - 661);
+        double brightest = 0, frequencyHz = 0;
+        for (int b = 100; b < 320; ++b)
+        {
+            double power = std::abs(high.a[b]);
+            if (power > brightest)
+            {
+                brightest = power;
+                frequencyHz = b * fs / nfft;
+            }
+        }
+        if (brightest > rms * .044)
+            add(air, start, 69 + 12 * std::log2(frequencyHz / 440), brightest, .044);
+    }
+    for (auto *v : {&pad, &air})
+    {
+        std::erase_if(v->notes, [&](auto &q) { return q.duration < tps * (v == &pad ? .74 : .53); });
+        if (v->notes.empty())
+            continue;
+        for (auto &line : voices)
+        {
+            if (line.seed < 0)
+                continue;
+            std::erase_if(line.notes, [&](const Note &n) {
+                if (n.duration < tps * .38)
+                    return false;
+                auto p = std::lower_bound(v->notes.begin(), v->notes.end(), n.start,
+                                          [](auto &q, int x) { return q.start + q.duration < x; });
+                return p != v->notes.end() && p->start < n.start + n.duration && std::abs(n.key - p->key) <= 1;
+            });
+        }
+        voices.push_back(std::move(*v));
+    }
+}
+
+// Estimate modulation on the phrase time scale, separately from per-key
+// attacks. Let oscillator phase run across notes. Estimate depth relative to
+// the existing cutoff because the modulation matrix adds up to 6000 Hz.
+inline void motion(Voice &v, double tps, int length)
+{
+    if (v.events.size() < 14 || v.seed < 0 || (v.label.contains("Bass /") && v.cutoff < 2))
+        return;
+    double beat = 480 / tps, block = 8 * beat;
+    double previous = 1. / (16 * beat), depth = 0;
+    auto get = [&](const char *name) { return (double)v.patch[name]; };
+    auto set = [&](const char *name, double val) {
+        v.patch.getDynamicObject()->setProperty(name, limit(val, 0, 100));
+    };
+    double mix = get("FX Mix");
+    for (double center = v.events.front().first * .001; center <= v.events.back().last * .001 + block * .5;
+         center += block)
+    {
+        auto start = std::lower_bound(v.events.begin(), v.events.end(), (center - block * 2) * 1000,
+                                      [](const Event &e, double t) { return e.first < t; });
+        auto stop = std::lower_bound(start, v.events.end(), (center + block * 2) * 1000,
+                                     [](const Event &e, double t) { return e.first < t; });
+        if (stop - start < 6)
+            continue;
+        auto tone = [](const Event &e) { return e.colour + .7 * brightness(e); };
+        double mean = 0, variance = 0, echo = 0, stereo = 0;
+        for (auto it = start; it != stop; ++it)
+        {
+            mean += tone(*it);
+            echo += it->echo;
+            stereo += it->width;
+        }
+        double count = stop - start;
+        mean /= count;
+        echo /= count;
+        stereo /= count;
+        for (auto it = start; it != stop; ++it)
+            variance += std::pow(tone(*it) - mean, 2);
+        double score = 0, rate = previous;
+        for (double beats : {40., 32., 24., 20., 16., 12., 10., 8., 6., 4.})
+        {
+            double hz = 1. / (beats * beat);
+            std::complex<double> phasor{};
+            for (auto it = start; it != stop; ++it)
+                phasor += std::polar(1., 2 * pi * hz * (it->first * .001 - center)) * (tone(*it) - mean);
+            double value = std::norm(phasor) / (count * variance + .0001);
+            if (value > score)
+            {
+                rate = hz;
+                score = value;
+            }
+        }
+        double strength = limit(std::sqrt(variance / count) * (.65 + 1.8 * std::sqrt(score)));
+        depth = .42 * depth + .58 * strength;
+        previous = .47 * previous + .53 * rate;
+        int tick = (int)limit(std::round(center * tps), 0, length - 1);
+        v.rates.add(array({tick, limit((previous - .05) / .3995, 0, 4)}));
+        v.depths.add(array({tick, 50 + limit(v.cutoff * (.021 + .34 * depth), .045, 4.5)}));
+        v.wet.add(array({tick, limit(mix * (.84 + .34 * echo + .18 * depth + .22 * stereo), 0, 58)}));
+        v.texture.add(array({tick, limit(get("FX Intensity") * (.91 + .4 * depth + .12 * echo), 0, 84)}));
+        if (tick >= length - 1)
+            break;
+    }
+    if (v.rates.size() < 2)
+        return;
+    set("LFO1 Enabled", 100);
+    set("LFO1 Env Mode", 0);
+    set("LFO1 Shape", 0);
+    set("LFO1 Destination", 50);
+    set("LFO1 Rate", (previous - .05) / .3995);
+    set("LFO1 Amount", 50 + limit(v.cutoff * (.021 + .34 * depth), .045, 4.5));
+    set("LFO2 Enabled", 100);
+    set("LFO2 Env Mode", 0);
+    set("LFO2 Shape", 25);
+    set("LFO2 Destination", 30);
+    set("LFO2 Rate", std::max(0., (previous * .67 - .05) / .3995));
+    set("LFO2 Amount", 50 + limit(1 + depth * 5, 1, 5));
+}
+
+} // namespace pulse
 inline std::vector<Voice> transcribe(Audio &pcm, const std::vector<int> &hits, double rms, bool harmony, double tps,
                                      int length, const Progress &fn)
 {
-    auto events = trace(pcm, hits, rms, harmony, fn);
-    cleanEvents(events, rms, tps, hits);
-    std::vector<Event> low, upper;
-    for (auto &e : events)
-        (e.key < 51 ? low : upper).push_back(e);
-    auto lines = separate(low, harmony ? 3 : 1);
-    for (auto &v : separate(upper, harmony ? 5 : 1))
-        lines.push_back(std::move(v));
+    pulse::Clock clock(tps, hits, double(length) / tps);
+    std::vector<Voice> lines;
+    bool rhythmic = harmony && !clock.ms.empty();
+    if (rhythmic)
+    {
+        auto clear = pulse::isolated(pcm, clock, rms);
+        pcm.removePulse(hits);
+        auto phrases = pulse::sequence(pcm, clock, rms, fn, clear);
+        if (phrases.size() * 10 >= clock.ms.size())
+            lines = pulse::phraseGroups(phrases, harmony);
+    }
+    if (lines.empty())
+    {
+        auto events = trace(pcm, rhythmic ? std::vector<int>{} : hits, rms, harmony, fn);
+        cleanEvents(events, rms, tps, hits);
+        std::vector<Event> low, upper;
+        for (auto &e : events)
+            (e.key < 51 ? low : upper).push_back(e);
+        lines = separate(low, harmony ? 3 : 1);
+        for (auto &v : separate(upper, harmony ? 5 : 1))
+            lines.push_back(std::move(v));
+    }
     for (int i = 0; i < (int)lines.size(); ++i)
     {
         progress(fn, .84 + .05 * i / lines.size(), "Matching Virus Synth patches");
         fit(lines[i], tps, length, rms, i);
+        pulse::motion(lines[i], tps, length);
     }
+    if (!lines.empty() && lines.front().seed >= 0)
+        pulse::sustain(lines, pcm, clock, hits, rms, tps, length);
     return lines;
 }
 } // namespace aims::rebuild

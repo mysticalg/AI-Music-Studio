@@ -84,6 +84,41 @@ class Studio(unittest.TestCase):
         self.cli("rebuild", source, "--out", "silent.aims", code=3)
         self.assertFalse((self.cwd / "silent.aims").exists())
 
+    def test_sparse_melody_over_repeating_kick(self):
+        import math
+        import struct
+
+        # A narrow lead over a descending electronic kick. The kick itself
+        # repeats at a fixed phase, and can mask an alternating melody.
+        source = self.cwd / "Pulses.wav"
+        motif = [67, 71, 74, 76, 74, 71, 67, 64]
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((2, 2, 22050, 0, "NONE", ""))
+            for beat in range(52):
+                data = bytearray()
+                for i in range(11025):
+                    t = i / 22050
+                    kick = 0.69 * math.sin(2 * math.pi * (45 * t + 11 * (1 - math.exp(-16 * t))))
+                    kick *= max(0, min(1, (0.215 - t) * 23))
+                    kick += 0.05 * math.sin(t * 34000) * math.exp(-140 * t)
+                    age = t % 0.125
+                    key = motif[(beat * 4 + int(t * 8)) % len(motif)]
+                    phase = 2 * math.pi * 440 * 2 ** ((key - 69) / 12) * age
+                    high = (math.sin(phase) + 0.38 * math.sin(2 * phase)) * 0.14
+                    high *= max(0, min(1, age * 200, (0.094 - age) * 65))
+                    data.extend(struct.pack("<hh", int(30000 * (kick + high)), int(30000 * (kick + 0.54 * high))))
+                audio.writeframes(data)
+        dest = self.cwd / "Recovered.aims"
+        self.cli("rebuild", source, "--bpm", 120, "--out", dest)
+        self.cli("validate", dest)
+        tracks = self.cli("inspect", dest, "--raw")["project"]["tracks"]
+        notes = [n for t in tracks if t["instrument"] == "Virus Synth" for n in t["notes"]]
+        expected = {(i, motif[i % len(motif)]) for i in range(208)}
+        observed = {(round(n["start_tick"] / 120), n["pitch"]) for n in notes}
+        self.assertGreaterEqual(len(observed & expected), 120)
+        self.assertLessEqual(len(notes), 230)
+        self.assertTrue(any(t["instrument"] == "AI VEC1 Drum Pads" for t in tracks))
+
     def test_separate_synth_lines(self):
         import math
         import struct

@@ -139,6 +139,7 @@ struct Part
 
 } // namespace aims::rebuild
 #include "VoiceAnalysis.h"
+#include "PulseEffects.h"
 namespace aims::rebuild
 {
 inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, const Progress &fn,
@@ -630,6 +631,27 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         levels.push_back(value);
     }
     double anchor = std::max(percentile(levels, .87), .08 * rms);
+    bool electronic = !voices.empty() && voices.front().seed >= 0;
+    if (electronic && settings.drums)
+        pulse::percussion(drums, frames, pulse::Clock(tps, repeated, result.seconds), tps, length);
+    // Count sustained layers once per beat. Short arpeggios and the
+    // separate ambience parts should not duck the bass drum or one another.
+    std::vector<double> beds(contour.size() + 1);
+    if (electronic)
+        for (const auto &voice : voices)
+            if (voice.seed >= 0)
+            {
+                for (const auto &note : voice.notes)
+                {
+                    if (note.duration < tps * .38)
+                        continue;
+                    double strength = limit((note.duration / tps - .28) / .62);
+                    auto bin = [&](int tick) { return std::min(contour.size(), (size_t)((tick + 240) / 480)); };
+                    beds[bin(note.start)] += strength;
+                    beds[bin(note.start + note.duration)] -= strength;
+                }
+            }
+    std::partial_sum(beds.begin(), beds.end(), beds.begin());
     bool music = false;
     for (int v = -1; v < (int)voices.size(); ++v)
     {
@@ -658,20 +680,66 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                                    {"Open HH Level", 29},
                                    {"Bassdrum C Level", 88}})
                          : voice->patch;
+        if (kit && electronic)
+            params = object({{"Drum Kit", 90},
+                             {"Drum Master Level", 66.67},
+                             {"Bassdrum C Library", 73.089133},
+                             {"Bassdrum C Level", 69.},
+                             {"Bassdrum C Tune", 50},
+                             {"Bassdrum C Sustain", 11.34},
+                             {"Bassdrum C Release", 9.9},
+                             {"Bassdrum C Attack", 0},
+                             {"Log Envelope", 100},
+                             {"Open HH Library", 17.094017},
+                             {"Open HH Level", 61},
+                             {"Open HH Tune", 44.79},
+                             {"Open HH Sustain", 10.75},
+                             {"Open HH Release", 13.68},
+                             {"Closed HH Library", 22.026862},
+                             {"Closed HH Level", 36},
+                             {"Closed HH Tune", 65.625},
+                             {"Closed HH Sustain", 6.4198},
+                             {"Closed HH Release", 8.855},
+                             {"Snare D Library", 29.76801},
+                             {"Snare D Level", 34},
+                             {"Snare D Tune", 65.625},
+                             {"Snare D Sustain", 8.94},
+                             {"Snare D Release", 12.99},
+                             {"Clap E Library", 36.043956},
+                             {"Clap E Tune", 60.42},
+                             {"Clap E Level", 55},
+                             {"Clap E Sustain", 9.2392},
+                             {"Clap E Release", 15.3},
+                             {"Crash Library", 3.053435},
+                             {"Crash Tune", 34.375},
+                             {"Crash Level", 36.0},
+                             {"Crash Sustain", 16.645},
+                             {"Crash Release", 27.36}});
         ops.add(object({{"op", "params"}, {"track", idx}, {"values", params}}));
         ops.add(object({{"op", "mix"},
                         {"track", idx},
                         {"volume", kit ? .73 : voice->gain},
+                        {"gain_db", electronic && !kit ? (low                                   ? 0.
+                                                          : voice->seed >= 0 && voice->seed < 7 ? 2.9
+                                                                                                : .8)
+                                                       : 0.},
                         {"pan", kit ? 0. : voice->pan},
                         {"folder", folder}}));
         if (contour.size() > 8)
         {
             Array<var> points;
-            double fader = kit ? .83 : voice->gain;
-            double scale = kit ? 1.16 : low ? 1.18 : 1.;
+            double fader = kit ? (electronic ? .85 : .83) : voice->gain;
+            double scale = electronic ? 1. : kit ? 1.16 : low ? 1.18 : 1.;
             for (auto [at, level] : contour)
             {
-                double compensation = std::pow(limit(level / anchor, .17, 1.26), .76);
+                double compensation = std::pow(limit(level / anchor, .17, 1.26), electronic ? .21 : .76);
+                if (electronic && !kit && voice->seed >= 0)
+                {
+                    auto k = (size_t)points.size();
+                    double density = (beds[k] * 2 + beds[k + 1] + beds[k ? k - 1 : k]) * .25;
+                    double tail = limit((density - .65) * .31);
+                    compensation *= std::pow(limit(level / anchor, .16, 1.0), .17 + .35 * tail) / (1 + .57 * tail);
+                }
                 points.add(array({at, limit(fader * scale * compensation, 0., 1.5)}));
             }
             ops.add(object({{"op", "automation"}, {"track", idx}, {"target", "volume"}, {"points", var(points)}}));
@@ -697,6 +765,22 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         }
         if (!kit)
         {
+            if (voice->rates.size() > 1)
+            {
+                auto automate = [&](String param, const Array<var> &points) {
+                    ops.add(object({{"op", "automation"},
+                                    {"track", idx},
+                                    {"target", "vsti_parameter:" + param},
+                                    {"points", var(points)}}));
+                };
+                automate("LFO1 Rate", voice->rates);
+                automate("LFO1 Amount", voice->depths);
+                if ((double)params["FX Mix"] > .1)
+                {
+                    automate("FX Mix", voice->wet);
+                    automate("FX Intensity", voice->texture);
+                }
+            }
             if (voice->bends.size() > 1)
                 ops.add(object({{"op", "automation"},
                                 {"track", idx},
@@ -710,39 +794,47 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         }
         Array<var> chain;
         auto fx = [&](String name, var values) { chain.add(object({{"id", name}, {"values", values}})); };
-        fx("AI Parametric EQ", object({{"Param EQ Freq 1", 100 * std::pow(((low   ? 210
-                                                                            : kit ? 340
-                                                                                  : 2800) -
-                                                                           20) /
-                                                                              19980.,
-                                                                          .28)},
-                                       {"Param EQ Gain 1", low   ? 46.
-                                                           : kit ? 44.
-                                                                 : 50 + 6 * (1 - bright)},
-                                       {"Param EQ Q 1", 6}}));
-        double contrast = limit(db(rms / (percentile(energy, .4) + 1.e-7)) / 22);
-        fx("AI Compressor", object({{"Threshold", 68 - 13 * contrast},
-                                    {"Ratio", 4 + 8 * contrast},
-                                    {"Comp Attack", kit ? 9 : 5},
-                                    {"Comp Release", limit(15000 / result.bpm / 500) * 100},
-                                    {"Makeup Gain", 3}}));
-        if (!kit && !low)
+        if (!kit && voice->seed >= 0)
+            pulse::design(fx, *voice, result.bpm);
+        else
         {
-            auto delay = [&](double beats) { return 100 * limit((60 / result.bpm * beats - .05) / 1.15); };
-            if (!wide)
-                fx("AI Delay", object({{"FX Mix", 4 + 11 * stereo},
-                                       {"Delay Time", delay(.5)},
-                                       {"Delay Right Time", delay(.75)},
-                                       {"Delay Feedback", 22}}));
-            fx("AI Reverb", object({{"FX Mix", (wide ? 13. : 5.) + stereo * 12},
-                                    {"Reverb Time", 35 + 27 * held},
-                                    {"Reverb Damping", 42},
-                                    {"FX Spread", 78}}));
+            fx("AI Parametric EQ", object({{"Param EQ Freq 1", 100 * std::pow(((low   ? 210
+                                                                                : kit ? 340
+                                                                                      : 2800) -
+                                                                               20) /
+                                                                                  19980.,
+                                                                              .28)},
+                                           {"Param EQ Gain 1", low   ? 46.
+                                                               : kit ? 44.
+                                                                     : 50 + 6 * (1 - bright)},
+                                           {"Param EQ Q 1", 6}}));
+            double contrast = limit(db(rms / (percentile(energy, .4) + 1.e-7)) / 22);
+            fx("AI Compressor", object({{"Threshold", electronic ? 85 : 68 - 13 * contrast},
+                                        {"Ratio", 4 + 8 * contrast},
+                                        {"Comp Attack", kit ? 9 : 5},
+                                        {"Comp Release", limit(15000 / result.bpm / 500) * 100},
+                                        {"Makeup Gain", 3}}));
+            if (!kit && !low)
+            {
+                auto delay = [&](double beats) { return 100 * limit((60 / result.bpm * beats - .05) / 1.15); };
+                if (!wide)
+                    fx("AI Delay", object({{"FX Mix", (electronic ? 11 : 4) + 11 * stereo},
+                                           {"Delay Time", delay(.5)},
+                                           {"Delay Right Time", delay(.75)},
+                                           {"Delay Feedback", electronic ? 29 : 22}}));
+                fx("AI Reverb", object({{"FX Mix", (wide         ? 13.
+                                                    : electronic ? 11.
+                                                                 : 5.) +
+                                                       stereo * 12},
+                                        {"Reverb Time", 35 + 27 * held},
+                                        {"Reverb Damping", 42},
+                                        {"FX Spread", 78}}));
+            }
         }
         ops.add(object({{"op", "fx"}, {"track", idx}, {"chain", var(chain)}}));
     }
     expect(result.notes > 0, "No clear notes or drum hits detected.");
-    ops.add(object({{"op", "master"}, {"volume", 1.29}, {"ceiling_db", -1.25}}));
+    ops.add(object({{"op", "master"}, {"volume", electronic ? 1.12 : 1.29}, {"ceiling_db", -1.25}}));
     ops.add(object({{"op", "range"}, {"start", 0}, {"end", length}}));
     progress(fn, .90, "Building editable tracks");
     return result;
