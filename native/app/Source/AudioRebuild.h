@@ -111,7 +111,8 @@ inline double frequency(int k)
 {
     return 440 * std::exp2((k - 69) / 12.);
 }
-inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, const Progress &fn)
+inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, const Progress &fn,
+                               std::vector<float> &pulseAudio)
 {
     int count = (int)std::ceil(seconds * 100);
     std::vector<Slice> frames((size_t)count);
@@ -143,6 +144,15 @@ inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, 
             for (int h = lo; h < std::max(lo + 1, hi); ++h)
                 sum += l[h] + r[h];
             y[(size_t)j] = .5f * sum / std::max(1, hi - lo);
+        }
+        for (int j = 0; j < len * 10; ++j)
+        {
+            int a = margin + (int)std::round(j * rate / 1000.);
+            int b = margin + (int)std::round((j + 1) * rate / 1000.);
+            float sum = 0;
+            for (int k = a; k < b; ++k)
+                sum += l[k] + r[k];
+            pulseAudio.push_back(.5f * sum / (b - a));
         }
         for (int j = 0; j < len; ++j)
         {
@@ -337,6 +347,149 @@ inline bool overtone(int k, int base)
     double ratio = frequency(k) / frequency(base);
     return ratio >= 1.91 && ratio < 10.2 && std::abs(ratio - std::round(ratio)) < ratio * .036;
 }
+// A descending electronic kick can reach the low band long after its attack.
+// Find a clean falling transient and look for repeated waveforms at 1 ms steps.
+// Keep only hit positions. Never store or reuse the analysis waveform as a sound.
+inline std::vector<int> recurringKicks(const std::vector<float> &pcm, int initialCount, const Progress &fn)
+{
+    constexpr int span = 170;
+    int size = (int)pcm.size();
+    if (initialCount < 12 || size < 6000)
+        return {};
+    std::vector<float> y(size);
+    std::vector<double> energy(size + 1);
+    for (int i = 1; i < size - 1; ++i)
+    {
+        y[i] = .25f * (pcm[i - 1] + 2 * pcm[i] + pcm[i + 1]);
+        energy[i + 1] = energy[i] + y[i] * y[i];
+    }
+    energy[size] = energy[size - 1];
+    auto power = [&](int i, int n) { return (energy[i + n] - energy[i]) / n; };
+    auto crossings = [&](int i, int n) {
+        int c = 0;
+        for (int j = i + 1; j < i + n; ++j)
+            c += std::signbit(y[j]) != std::signbit(y[j - 1]);
+        return c;
+    };
+    std::vector<double> levels;
+    for (int i = 0; i + 60 < size; i += 20)
+        levels.push_back(power(i, 60));
+    auto loud = percentile(levels, .94);
+    if (loud < 1.e-8)
+        return {};
+    double best = 0;
+    int anchor = 0;
+    for (int i = 80; i < size - span; i += 2)
+    {
+        double attack = power(i, 32), tail = power(i + 112, 56);
+        if (tail < .48 * loud || attack < .11 * loud || power(i - 52, 50) > .65 * attack)
+            continue;
+        int start = crossings(i, 56), mid = crossings(i + 56, 56), end = crossings(i + 112, 56);
+        if (start < end + 5 || start > 31 || end > 12 || end < 3 || mid < end + 2 || mid > start + 2)
+            continue;
+        double score = limit(tail / loud, .2, 1.35) * limit(attack / loud, .2, .75) *
+                       limit((start - end) * .095, .2, 1.) /
+                       (.15 * loud + power(i - 52, 50) + power(i - 6, 6) * .65);
+        if (score > best)
+        {
+            best = score;
+            anchor = i;
+        }
+    }
+    if (!anchor)
+        return {};
+    std::vector<int> matches;
+    double e = power(anchor, span) * span, previous = 0;
+    for (int i = 0; i < size - span; ++i)
+    {
+        if (i % 100000 == 0)
+            progress(fn, .69 + .03 * i / size, "Aligning repeated kick attacks");
+        double en = power(i, span) * span;
+        if (en < .23 * e || power(i + 112, 56) < .20 * loud)
+            continue;
+        float sum = 0;
+        for (int k = 0; k < span; ++k)
+            sum += y[i + k] * y[anchor + k];
+        if (sum < .59 * std::sqrt(e * en))
+            continue;
+        double score = sum / std::sqrt(e * en);
+        if (matches.empty() || i - matches.back() > 165)
+            matches.push_back(i);
+        else if (score > previous)
+            matches.back() = i;
+        else
+            continue;
+        previous = score;
+    }
+    if (matches.size() < (size_t)std::max(12, initialCount * 48 / 100) || matches.size() > 1.65 * initialCount)
+        return {};
+    // An average across repetitions attenuates unrelated notes. Find where the
+    // fast attack begins relative to the bass peak and recover quieter hits.
+    std::array<double, 120> change{};
+    constexpr int pre = 90;
+    std::array<float, span + pre + 20> average{};
+    int used = 0;
+    for (int hit : matches)
+    {
+        if (hit < pre || hit + span + 20 >= size)
+            continue;
+        ++used;
+        for (int i = 0; i < (int)average.size(); ++i)
+            average[i] += y[hit - pre + i];
+        for (int i = 0; i < 120; ++i)
+        {
+            double delta = pcm[hit - pre + i + 1] - pcm[hit - pre + i];
+            change[i] += delta * delta;
+        }
+    }
+    if (used < 10)
+        return matches;
+    int onset = pre;
+    double contrast = 1.9;
+    for (int i = 20; i <= 105; ++i)
+    {
+        double before = std::accumulate(change.begin() + i - 20, change.begin() + i, 0.) / 20;
+        double after = std::accumulate(change.begin() + i, change.begin() + i + 12, 0.) / 12;
+        double ratio = after / (before + .000001);
+        if (ratio > contrast)
+        {
+            contrast = ratio;
+            onset = i;
+        }
+    }
+    auto *pattern = average.data() + onset;
+    double norm = 0;
+    for (int k = 0; k < span; ++k)
+    {
+        pattern[k] /= used;
+        norm += pattern[k] * pattern[k];
+    }
+    if (norm < e * .09)
+        return matches;
+    std::vector<int> refined;
+    previous = 0;
+    for (int i = 0; i < size - span; ++i)
+    {
+        double en = power(i, span) * span;
+        if (en < .16 * norm)
+            continue;
+        float sum = 0;
+        for (int k = 0; k < span; ++k)
+            sum += y[i + k] * pattern[k];
+        if (sum < .54 * std::sqrt(norm * en))
+            continue;
+        double score = sum / std::sqrt(norm * en);
+        if (refined.empty() || i - refined.back() > 165)
+            refined.push_back(i);
+        else if (score > previous)
+            refined.back() = i;
+        else
+            continue;
+        previous = score;
+    }
+    return refined.size() >= matches.size() * .85 && refined.size() <= initialCount * 1.45 ? refined : matches;
+}
+
 inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress fn = {})
 {
     expect(in.existsAsFile(), "Cannot open the input file.");
@@ -353,7 +506,8 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     result.seconds = reader->lengthInSamples / reader->sampleRate;
     expect(result.seconds >= .5 && result.seconds <= 1800,
            "Choose a recording from half a second to 30 minutes long.");
-    auto frames = scan(*reader, result.seconds, fn);
+    std::vector<float> pulseAudio;
+    auto frames = scan(*reader, result.seconds, fn, pulseAudio);
     reader.reset();
     int n = (int)frames.size();
     std::vector<double> energy, bottom, air, mid;
@@ -419,6 +573,27 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             drums.add(at, end, open ? 43 : 42, .12 + .39 * u.tick, true);
             hat = i;
         }
+    }
+    auto repeated = recurringKicks(pulseAudio, (int)kicks.size(), fn);
+    if (!repeated.empty())
+    {
+        kicks.clear();
+        std::erase_if(drums.notes, [&](const Note &note) {
+            if (note.key == 36)
+                return true;
+            int sample = (int)std::round(note.start * 1000 / tps);
+            auto it = std::lower_bound(repeated.begin(), repeated.end(), sample - 40);
+            return note.key == 38 && it != repeated.end() && *it <= sample + 40;
+        });
+        for (int sample : repeated)
+        {
+            kicks.push_back(sample / 10);
+            int start = tick(sample * .1);
+            double accent = frames[sample / 10 + 8].energy / rms;
+            drums.add(start, std::min(length, start + 85), 36, .45 + .54 * accent, true);
+        }
+        std::stable_sort(drums.notes.begin(), drums.notes.end(),
+                         [](auto &a, auto &b) { return a.start < b.start; });
     }
     double offset = std::arg(phase) * step / (2 * pi);
     for (double pos = offset - step; pos < n; pos += step)
