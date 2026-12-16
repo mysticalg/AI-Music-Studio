@@ -5,7 +5,10 @@
 #include <juce_dsp/juce_dsp.h>
 #include "../vst3host/Source/EffectsView.h"
 #include "../analysis/Spectrum.h"
+#include "../analysis/GrooveClock.h"
+#include <numeric>
 #include "ConsoleHardware.h"
+#include "FrameClock.h"
 #include "GatedRoom.h"
 #include "ButterworthCut.h"
 #include <optional>
@@ -14,6 +17,7 @@ namespace
 {
 using namespace juce;
 #include "InsertPresets.h"
+#include "RhythmicSync.h"
 
 constexpr double beats[] {8., 6., 4., 8./3., 3., 2., 4./3., 1.5, 1., 2./3., .75,
                            .5, 1./3., .375, .25, 1./6., .1875, .125, 1./12.};
@@ -87,8 +91,18 @@ struct PeakBand
     }
 };
 
-class Insert final : public AudioProcessor
+class Insert final : public AudioProcessor, private VST3ClientExtensions
 {
+    const mutagen::grid::Clock* songClock = nullptr;
+    SyncedModulation beatModulation;
+    VST3ClientExtensions* getVST3ClientExtensions() override { return this; }
+    int32_t queryIAudioProcessor(const Steinberg::TUID key, void** out) override
+    {
+        *out = nullptr;
+        if (std::memcmp(key,mutagen::grid::id,sizeof(mutagen::grid::id))) return Steinberg::kNoInterface;
+        *out = static_cast<mutagen::grid::Connection*>(new mutagen::grid::Endpoint(songClock));
+        return Steinberg::kResultOk;
+    }
     using Float = AudioParameterFloat;
     using Choice = AudioParameterChoice;
     using Integer = AudioParameterInt;
@@ -258,6 +272,13 @@ class Insert final : public AudioProcessor
                 break;
         }
         bypass = add(new AudioParameterBool(ParameterID("STUDIOBYPASS",1),"Studio Bypass",false));
+        // Append new controls. Earlier sessions automate Gate Hold in ms,
+        // with the existing parameter indices and the same default sound.
+        if (effect == gatedRoom)
+        {
+            clockMode = menu("TIMEMODE","Timing Mode",{"Free","Sync"},0);
+            division = menu("TIMEDIV","Timing Division",divisions(),14);
+        }
         if (effect == delay)
         {
             delayPattern = menu("DELAYPATTERN","Delay Pattern",{"Dual","Staggered"},0);
@@ -332,32 +353,40 @@ class Insert final : public AudioProcessor
         if (e.fine->get()!=0.f) duration += .001 * e.fine->get();
         return jlimit(1.f,float(e.ring.size()-2),float(duration*sampleRateHz));
     }
-    void echo(float* channel, Echo& e, double bpm, int n, bool left)
+    void echo(float* channel, Echo& e, double bpm, int n, bool left, int offset,
+              const mutagen::grid::Clock* map)
     {
         const int size = (int)e.ring.size();
+        const auto repeatGrid = left && delayPattern->getIndex()==1 ? beats[echoes[1].division->getIndex()] : 0.;
+        RhythmicTap mainTap(map,beats[e.division->getIndex()],e.fine->get(),repeatGrid);
+        RhythmicTap repeatTap(map,beats[echoes[1].division->getIndex()],echoes[1].fine->get());
         const float target = echoDistance(e,bpm);
         if (initialise) e.distance.setCurrentAndTargetValue(target);
         else e.distance.setTargetValue(target);
         const float feedback = e.feedback->get(), coef = lowPass(e.cutoff->get());
         const int filter = e.filter->getIndex();
-        auto tap = [&](float d, float& low)
+        auto read = [&](float delayInFrames)
         {
+            const float d=jlimit(1.f,float(size-2),delayInFrames);
             const int whole = int(d);
             int p = e.pos - whole;
             if (p < 0) p += size;
-            const float delayed = jmap(d - whole,e.ring[p],e.ring[p == 0 ? size-1 : p-1]);
+            return jmap(d - whole,e.ring[p],e.ring[p == 0 ? size-1 : p-1]);
+        };
+        auto filtered = [&](float delayed, float& low)
+        {
             low += coef * (delayed - low);
             return filter == 1 ? low : filter == 2 ? delayed-low : delayed;
         };
         for (int i=0; i<n; ++i)
         {
-            const float y = tap(e.distance.getNextValue(), e.low);
+            const float y = filtered(map ? mainTap.sample(offset+i,read) : read(e.distance.getNextValue()), e.low);
             auto loop = y;
             if (left)
             {
                 // Staggered keeps the first tap at L, then repeats it every R.
                 // Read the left history at R for feedback, without mixing channels.
-                const auto repeat = tap(repeatDistance.getNextValue(), repeatLow);
+                const auto repeat = filtered(map ? repeatTap.sample(offset+i,read) : read(repeatDistance.getNextValue()), repeatLow);
                 loop += stagger.getNextValue() * (repeat-y);
             }
             e.ring[e.pos] = channel[i] + loop*feedback;
@@ -465,7 +494,8 @@ class Insert final : public AudioProcessor
             }
         }
     }
-    void rhythm(float* l, float* r, int n, double period, double ppq)
+    void rhythm(float* l, float* r, int n, double period, double ppq,
+                const mutagen::grid::Clock* map, int offsetInBlock)
     {
         const auto speed = period > 0 ? 1./period : rate->get();
         if (period > 0 && std::isfinite(ppq))
@@ -489,8 +519,24 @@ class Insert final : public AudioProcessor
             }
         };
         const auto smooth = lowPass(420.f);
+        const auto length = beats[division->getIndex()];
         for (int i=0; i<n; ++i)
         {
+            if (map)
+            {
+                double cycles = map->beatAt(offsetInBlock+i)/length;
+                // Boundary samples are rounded to the same nearest frame as MIDI events.
+                const auto next = std::ceil(cycles);
+                if (next-cycles<1.e-3 && map->sampleAt(next*length)<=map->frame+offsetInBlock+i+.5)
+                    cycles=next;
+                phase = cycles-std::floor(cycles);
+                if (mode==3)
+                {
+                    auto cycle=uint32_t(std::max(0.,std::floor(cycles)));
+                    cycle^=cycle>>16;cycle*=0x7feb352du;cycle^=cycle>>15;
+                    noise=cycle*0x846ca68bu+1013904223u;
+                }
+            }
             for (int c=0; c<2; ++c)
             {
                 const float amp = 1.f-range*(1.f-wave(phase+c*offset));
@@ -533,9 +579,24 @@ class Insert final : public AudioProcessor
                 }
             period = seconds(division,bpm);
         }
-        for (int pos=0; pos<buffer.getNumSamples(); pos+=wet.getNumSamples())
+        const auto* grid = bpm>0. && songClock && songClock->playing ? songClock : nullptr;
+        const auto* curved = grid && grid->curved ? grid : nullptr;
+        int count = 0;
+        for (int pos=0; pos<buffer.getNumSamples(); pos+=count)
         {
-            const int count = jmin(wet.getNumSamples(),buffer.getNumSamples()-pos);
+            count = jmin(wet.getNumSamples(),buffer.getNumSamples()-pos);
+            if (curved)
+            {
+                const auto length = beats[division->getIndex()];
+                const auto here = curved->beatAt(pos+.5);
+                period = curved->duration(here,length);
+                // Split at the actual grid boundary, independent of host buffer size.
+                if (effect==room)
+                {
+                    const auto end = (std::floor(here/length+1.e-10)+1.)*length;
+                    count = jlimit(1,count,roundToInt(curved->sampleAt(end)-curved->frame-pos));
+                }
+            }
             auto* left = buffer.getWritePointer(0,pos);
             auto* right = buffer.getWritePointer(1,pos);
             auto* l = wet.getWritePointer(0);
@@ -561,7 +622,8 @@ class Insert final : public AudioProcessor
                 case delay:
                     set(repeatDistance, echoDistance(echoes[1],bpm));
                     set(stagger, delayPattern->getIndex() == 1 ? 1.f : 0.f);
-                    echo(l,echoes[0],bpm,count,true); echo(r,echoes[1],bpm,count,false);
+                    echo(l,echoes[0],bpm,count,true,pos,curved);
+                    echo(r,echoes[1],bpm,count,false,pos,curved);
                     break;
                 case room:
                 {
@@ -575,7 +637,12 @@ class Insert final : public AudioProcessor
                     reverb.processStereo(l,r,count);
                     break;
                 }
-                case chorus: case flanger: case phaser: modulate(period,count); break;
+                case chorus: case flanger: case phaser:
+                    if (grid)
+                        beatModulation.render(wet,effect,*grid,beats[division->getIndex()],pos,count,
+                                              colour->get(),spread->get(),depth->get(),phase);
+                    else modulate(period,count);
+                    break;
                 case compressor: compress(l,r,count); break;
                 case distortion: case overdrive: case amplifier: colourSignal(l,r,count); break;
                 case crusher:
@@ -595,11 +662,11 @@ class Insert final : public AudioProcessor
                     }
                     break;
                 }
-                case gate: rhythm(l,r,count,period,ppq+pos*bpm/(60.*sampleRateHz)); break;
+                case gate: rhythm(l,r,count,period,ppq+pos*bpm/(60.*sampleRateHz),grid,pos); break;
                 case gatedRoom:
-                    shortRoom->render(l,r,count,{threshold->get(),tailHold->get(),release->get(),
+                    shortRoom->render(l,r,count,{threshold->get(),period>0 ? float(period*1000.) : tailHold->get(),release->get(),
                         preDelay->get(),bloom->get(),time->get(),depth->get(),lowCut->get(),
-                        damping->get(),spread->get()});
+                        damping->get(),spread->get(),curved,beats[division->getIndex()],pos});
                     break;
             }
             for (int i=0; i<count; ++i)
@@ -613,6 +680,15 @@ class Insert final : public AudioProcessor
             if (watching)
             {
                 if (bpm>0.) monitor.tempo.store((float)bpm,std::memory_order_relaxed);
+                monitor.songSync.store(grid!=nullptr,std::memory_order_relaxed);
+                if (grid)
+                {
+                    const auto here=grid->beatAt(pos);
+                    monitor.seconds[0].store(float(period),std::memory_order_relaxed);
+                    if (effect==delay)
+                        monitor.seconds[1].store(float(grid->duration(here,beats[echoes[1].division->getIndex()])),
+                                                 std::memory_order_relaxed);
+                }
                 monitor.phase.store((float)phase,std::memory_order_relaxed);
                 monitor.send(wet.getReadPointer(3),wet.getReadPointer(4),left,right,count);
             }
@@ -671,7 +747,7 @@ public:
             for (auto& e : echoes)
             {
                 // 2/1 at 20 BPM is 24 seconds. Allocate it once, never in processBlock.
-                e.ring.resize(size_t(24*sampleRateHz)+4);
+                e.ring.resize(size_t(26*sampleRateHz)+4);
                 e.distance.reset(sampleRateHz,.025);
             }
         }
@@ -679,6 +755,8 @@ public:
             for (auto& d : delays) d.prepare(spec);
         if (effect == phaser)
             for (auto& p : phases) p.prepare(spec);
+        if (effect == chorus || effect == flanger || effect == phaser)
+            beatModulation.prepare(sampleRateHz,effect == phaser);
         monitor.sampleRate.store((int)sampleRateHz,std::memory_order_relaxed);
         for (auto* control : {&trim,&level,&blend,&enabled}) control->reset(sampleRateHz,.003);
         reset();
@@ -702,6 +780,8 @@ public:
             }
         if (effect == chorus || effect == flanger) for (auto& d : delays) d.reset();
         if (effect == phaser) for (auto& p : phases) p.reset();
+        beatModulation.reset();
+        monitor.songSync.store(false,std::memory_order_relaxed);
     }
     void processBlock(AudioBuffer<float>& buffer, MidiBuffer&) override { run(buffer,bypass->get()); }
     void processBlockBypassed(AudioBuffer<float>& buffer, MidiBuffer&) override { run(buffer,true); }
@@ -728,6 +808,7 @@ public:
         // Old states lack the cut parameters. Recall them with transparent edges
         // even if this instance was previously used with an active cut.
         bool sawLow = false, sawHigh = false, sawPattern = false, sawLeft = false, sawRight = false;
+        bool sawClock = false, sawDivision = false;
         for (auto* child : root->getChildWithTagNameIterator("PARAM"))
         {
             const auto id = child->getStringAttribute("id");
@@ -740,6 +821,8 @@ public:
                 {
                     if (p == eqLowCut) sawLow = true;
                     if (p == eqHighCut) sawHigh = true;
+                    if (p == clockMode) sawClock = true;
+                    if (p == division) sawDivision = true;
                     if (p == delayPattern) sawPattern = true;
                     if (p == echoes[0].fine) sawLeft = true;
                     if (p == echoes[1].fine) sawRight = true;
@@ -753,6 +836,8 @@ public:
         if (delayPattern && !sawPattern) delayPattern->setValueNotifyingHost(0.f);
         if (delayPattern && !sawLeft) echoes[0].fine->setValueNotifyingHost(.5f);
         if (delayPattern && !sawRight) echoes[1].fine->setValueNotifyingHost(.5f);
+        if (effect == gatedRoom && !sawClock) clockMode->setValueNotifyingHost(0.f);
+        if (effect == gatedRoom && !sawDivision) division->setValueNotifyingHost(division->convertTo0to1(14.f));
     }
 
     struct Editor final : AudioProcessorEditor

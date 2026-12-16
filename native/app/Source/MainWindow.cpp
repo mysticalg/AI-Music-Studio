@@ -387,26 +387,27 @@ juce::String suggestTemplateBaseName(const juce::File& currentProjectFile, const
     return name.isNotEmpty() ? name : juce::String("Mutagen Template");
 }
 
-bool tryDetectDemucsCommand(juce::StringArray& outCommandPrefix)
+bool tryDetectDemucsCommand(juce::StringArray& prefix, bool& gpu)
 {
-    const std::array<juce::String, 2> launchers = { "py", "python" };
-    for (const auto& launcher : launchers)
+    // The Python installation must agree with the one running Demucs.
+    // Query it on the separation worker, never in the UI or audio callback.
+    for (auto launcher : { "py", "python3", "python" })
     {
         juce::ChildProcess probe;
-        juce::StringArray probeCommand { launcher, "-m", "demucs", "--help" };
-        if (!probe.start(probeCommand))
-            continue;
-
-        if (!probe.waitForProcessToFinish(12000))
-            continue;
-
-        if (probe.getExitCode() == 0)
+        const juce::StringArray args { launcher, "-c",
+            "import demucs, torch; print('mutagen-gpu' if torch.cuda.is_available() else 'mutagen-cpu')" };
+        if (!probe.start(args,juce::ChildProcess::wantStdOut)) continue;
+        if (!probe.waitForProcessToFinish(30000))
         {
-            outCommandPrefix = { launcher, "-m", "demucs" };
-            return true;
+            probe.kill();
+            continue;
         }
+        const auto reply = probe.readAllProcessOutput().trim();
+        if (probe.getExitCode() != 0 || !(reply.endsWith("mutagen-gpu") || reply.endsWith("mutagen-cpu"))) continue;
+        gpu=reply.endsWith("mutagen-gpu");
+        prefix={ launcher, "-m", "demucs" };
+        return true;
     }
-
     return false;
 }
 
@@ -1932,14 +1933,21 @@ VstInstrument makeRackPluginEntry(const juce::File& pluginFile)
     return entry;
 }
 
-int playbackRefreshRateForComponent(const juce::Component& component)
+// JUCE uses a native peer per window. Select by name so builds without
+// hardware acceleration keep the rendering engine provided by the OS.
+#if JUCE_WINDOWS
+bool useSoftwareGraphics = false;
+void applyGraphicsPreference(juce::Component& window)
 {
-    const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect(component.getScreenBounds());
-    const auto hz = display != nullptr && display->verticalFrequencyHz.has_value()
-        ? *display->verticalFrequencyHz
-        : 60.0;
-    return juce::jlimit(60, 240, juce::roundToInt(hz));
+    if (auto* peer = window.getPeer())
+    {
+        const auto engines = peer->getAvailableRenderingEngines();
+        const auto selected = engines.indexOf(useSoftwareGraphics ? "Software Renderer" : "Direct2D");
+        if (selected >= 0 && peer->getCurrentRenderingEngine() != selected)
+            peer->setCurrentRenderingEngine(selected);
+    }
 }
+#endif
 
 struct SequenceTickOption
 {
@@ -2795,14 +2803,9 @@ AppRuntimeProfiler& appRuntimeProfiler()
 
 constexpr juce::uint32 kPlaybackRackEditorSyncIntervalMs = 96;
 constexpr juce::uint32 kDeferredEngineParameterFlushIntervalMs = 24;
-constexpr int kPlaybackRefreshRateWithOpenEditorHz = 30;
 constexpr int kIdleRefreshRateWithOpenEditorHz = 2;
-constexpr int kPlaybackRefreshRateWithOpenPianoRollHz = 45;
-constexpr int kPlaybackHeavyUiRefreshDivisorWithOpenEditor = 2;
-constexpr int kPlaybackHeavyUiRefreshDivisorWithOpenPianoRoll = 2;
-constexpr int kPlaybackFloatingRefreshDivisorWithOpenEditor = 6;
+constexpr int kPlaybackFloatingRefreshDivisorWithOpenEditor = 12;
 constexpr int kPlaybackFloatingRefreshDivisorWithOpenPianoRoll = 12;
-constexpr int kPlaybackFloatingPianoRollRefreshDivisor = 2;
 
 class ScopedAppProfileSample final
 {
@@ -3200,6 +3203,9 @@ public:
         setResizable(true, true);
         setAlwaysOnTop(alwaysOnTop);
         setIcon(loadMutagenLogoBinaryData(true));
+       #if JUCE_WINDOWS
+        applyGraphicsPreference(*this);
+       #endif
     }
 
     std::function<void()> onClosePressed;
@@ -5717,8 +5723,14 @@ public:
         syncHorizontalScrollFrom(noteViewport);
     }
 
-    void refreshPlaybackState()
+    void refreshPlaybackState(int previous = -1)
     {
+        if (previous >= 0 && noteEditor && controllerEditor)
+        {
+            noteEditor->repaintPlayback(previous);
+            controllerEditor->repaintPlayback(previous);
+            return;
+        }
         noteViewport.repaint();
         controllerViewport.repaint();
     }
@@ -11268,6 +11280,8 @@ StudioShellComponent::StudioShellComponent()
 
 StudioShellComponent::~StudioShellComponent()
 {
+    playbackFrames.stop();
+    stopTimer();
     syncInsertEditors(true);
     spectrumWindow.reset();
     spectrumPanel = nullptr;
@@ -12340,14 +12354,9 @@ void StudioShellComponent::timerCallback()
     }
 
     ++playbackUiTickCounter;
-    const auto heavyUiRefreshDivisor = shouldThrottleForRackEditor ? kPlaybackHeavyUiRefreshDivisorWithOpenEditor
-        : (shouldThrottleForPianoRoll ? kPlaybackHeavyUiRefreshDivisorWithOpenPianoRoll : 1);
     const auto floatingRefreshDivisor = shouldThrottleForRackEditor ? kPlaybackFloatingRefreshDivisorWithOpenEditor
-        : (shouldThrottleForPianoRoll ? kPlaybackFloatingRefreshDivisorWithOpenPianoRoll : 4);
-    const bool shouldRefreshTimelineViewsThisTick = (playbackUiTickCounter % heavyUiRefreshDivisor) == 0;
+        : (shouldThrottleForPianoRoll ? kPlaybackFloatingRefreshDivisorWithOpenPianoRoll : 8);
     const bool shouldRefreshEditorsThisTick = (playbackUiTickCounter % floatingRefreshDivisor) == 0;
-    const bool shouldRefreshFloatingPianoRollThisTick = hasVisibleFloatingPianoRoll
-        && (playbackUiTickCounter % kPlaybackFloatingPianoRollRefreshDivisor) == 0;
     const bool shouldFlushDeferredParameterSyncThisTick = (projectPreviewRunning || rackPreviewRunning)
         && (nowMs - lastDeferredParameterFlushMs) >= kDeferredEngineParameterFlushIntervalMs;
 
@@ -12405,6 +12414,7 @@ void StudioShellComponent::timerCallback()
     // sorts and rebuilds every track, starving mouse and keyboard dispatch.
     auto& playback = documentState.project;
     const auto oldTick = playback.playheadTick;
+    const auto oldSeconds = playback.playheadSec;
     playback.playheadTick = juce::jlimit(playback.leftLocatorTick, playback.rightLocatorTick,
                                         frameToTick(playback, positionFrame, sampleRate));
     playback.playheadSec = (double)positionFrame / sampleRate;
@@ -12421,23 +12431,26 @@ void StudioShellComponent::timerCallback()
         if (arrangementOverview) arrangementOverview->followPlayhead();
         if (floatingArrangementOverview) floatingArrangementOverview->followPlayhead();
     }
-    if (shouldRefreshTimelineViewsThisTick)
+    if (playback.playheadTick != oldTick)
     {
-        if (pianoRoll != nullptr && !pianoRollViewport.getBounds().isEmpty())
-            pianoRoll->repaint();
-        if (arrangementOverview != nullptr && !arrangementViewport.getBounds().isEmpty())
+        if (pianoRoll != nullptr && pianoRoll->isShowing())
+            pianoRoll->repaintPlayback(oldTick);
+        if (hasVisibleFloatingPianoRoll)
+            floatingPianoRollWorkspace->refreshPlaybackState(oldTick);
+        if (arrangementOverview != nullptr && arrangementOverview->isShowing())
             arrangementOverview->repaintPlayhead(oldTick);
-        if (sampleTimeline != nullptr && !sampleTimelineViewport.getBounds().isEmpty())
-            sampleTimeline->repaint();
-        if (automationEditor != nullptr && !automationEditor->getBounds().isEmpty())
+        if (floatingArrangementOverview && floatingArrangementOverview->isShowing())
+            floatingArrangementOverview->repaintPlayhead(oldTick);
+        if (automationEditor != nullptr && automationEditor->isShowing())
             automationEditor->refreshViewState();
+        if (floatingAutomationEditor && floatingAutomationEditor->isShowing())
+            floatingAutomationEditor->refreshViewState();
     }
+    if (sampleTimeline && sampleTimeline->isShowing()) sampleTimeline->repaintPlayback(oldSeconds);
     if (mixerComponent != nullptr)
         mixerComponent->refreshMeters();
     if (trackMeterLevelsChanged)
         repaintTrackVolumeMeters();
-    if (shouldRefreshFloatingPianoRollThisTick)
-        floatingPianoRollWorkspace->refreshPlaybackState();
 
     if (!stillRunning)
     {
@@ -12457,6 +12470,7 @@ void StudioShellComponent::timerCallback()
         refreshPlaybackToggleButton();
         updateEditorState();
         statusLabel.setText("Native preview finished.", juce::dontSendNotification);
+        refreshPollingTimerState();
     }
 
     refreshFloatingWindows(shouldRefreshEditorsThisTick, false);
@@ -14352,10 +14366,10 @@ void StudioShellComponent::refreshFloatingWindows(bool includeEditorRefresh, boo
     if (includeEditorRefresh && floatingRenderManager != nullptr && renderManagerWindow != nullptr && renderManagerWindow->isVisible())
         floatingRenderManager->refreshFromModel();
 
-    if (includeEditorRefresh && floatingArrangementOverview != nullptr && arrangementWindow != nullptr && arrangementWindow->isVisible())
+    if (includeEditorRefresh && refreshMixer && floatingArrangementOverview != nullptr && arrangementWindow != nullptr && arrangementWindow->isVisible())
         floatingArrangementOverview->refreshFromModel();
 
-    if (includeEditorRefresh && floatingAutomationEditor != nullptr && automationWindow != nullptr && automationWindow->isVisible())
+    if (includeEditorRefresh && refreshMixer && floatingAutomationEditor != nullptr && automationWindow != nullptr && automationWindow->isVisible())
         floatingAutomationEditor->refreshFromModel();
 
     if (includeEditorRefresh && floatingSampleWorkspace != nullptr && samplesWindow != nullptr && samplesWindow->isVisible())
@@ -14363,9 +14377,7 @@ void StudioShellComponent::refreshFloatingWindows(bool includeEditorRefresh, boo
 
     if (includeEditorRefresh && floatingPianoRollWorkspace != nullptr && pianoRollWindow != nullptr && pianoRollWindow->isVisible())
     {
-        if (projectPreviewRunning || rackPreviewRunning)
-            floatingPianoRollWorkspace->refreshPlaybackState();
-        else
+        if (!projectPreviewRunning && !rackPreviewRunning)
             floatingPianoRollWorkspace->refreshFromModel();
     }
 
@@ -17485,16 +17497,6 @@ void StudioShellComponent::separateSampleClipToStems(int clipIndex)
         return;
     }
 
-    juce::StringArray demucsCommandPrefix;
-    if (!tryDetectDemucsCommand(demucsCommandPrefix))
-    {
-        juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::InfoIcon,
-                                               "Audio Stem Extraction Unavailable",
-                                               "Audio stem extraction requires Demucs.\n\nInstall it with:\npy -m pip install demucs\n\nMore info: "
-                                                   + juce::String(kDemucsInstallUrl));
-        return;
-    }
-
     const auto sourceClip = documentState.project.sampleClips[static_cast<size_t>(clipIndex)];
     const juce::File sourceFile(sourceClip.path);
     if (!sourceFile.existsAsFile())
@@ -17520,11 +17522,20 @@ void StudioShellComponent::separateSampleClipToStems(int clipIndex)
                           + sourceTrackName);
 
     stemSeparationFuture = std::async(std::launch::async,
-                                      [demucsCommandPrefix, sourceClip, sourceTrackName]() -> StemSeparationResult
+                                      [sourceClip, sourceTrackName]() -> StemSeparationResult
                                       {
                                           StemSeparationResult result;
                                           result.sourceClip = sourceClip;
                                           result.sourceTrackName = sourceTrackName;
+
+                                          juce::StringArray demucsCommandPrefix;
+                                          bool gpu=false;
+                                          if (!tryDetectDemucsCommand(demucsCommandPrefix,gpu))
+                                          {
+                                              result.errorMessage = "Audio stem extraction requires Demucs.\n\n"
+                                                  "Install with py -m pip install demucs\n\n" + juce::String(kDemucsInstallUrl);
+                                              return result;
+                                          }
 
                                           const juce::File inputFile(sourceClip.path);
                                           if (!inputFile.existsAsFile())
@@ -17544,33 +17555,45 @@ void StudioShellComponent::separateSampleClipToStems(int clipIndex)
                                           const auto jobFolderName = (baseName.isNotEmpty() ? baseName : juce::String("stems"))
                                               + "-"
                                               + juce::String::toHexString(static_cast<juce::int64>(juce::Time::getCurrentTime().toMilliseconds()));
-                                          const auto jobFolder = outputRoot.getChildFile(jobFolderName);
+                                          auto jobFolder = outputRoot.getChildFile(jobFolderName);
                                           if (!jobFolder.createDirectory())
                                           {
                                               result.errorMessage = "Could not create the stem separation job folder.";
                                               return result;
                                           }
 
-                                          juce::StringArray command(demucsCommandPrefix);
-                                          command.add("-d");
-                                          command.add("cpu");
-                                          command.add("--out");
-                                          command.add(jobFolder.getFullPathName());
-                                          command.add(inputFile.getFullPathName());
-
-                                          juce::ChildProcess process;
-                                          if (!process.start(command))
+                                          const auto separate = [&](bool useGpu) -> juce::Result
                                           {
-                                              result.errorMessage = "Could not launch Demucs. Install it with: py -m pip install demucs";
-                                              return result;
+                                              juce::StringArray command(demucsCommandPrefix);
+                                              command.add("-d");
+                                              command.add(useGpu ? "cuda" : "cpu");
+                                              command.add("--out");
+                                              command.add(jobFolder.getFullPathName());
+                                              command.add(inputFile.getFullPathName());
+                                              juce::ChildProcess process;
+                                              if (!process.start(command))
+                                                  return juce::Result::fail("Could not launch Demucs.");
+                                              // Read while Demucs runs. Its progress output can fill the pipe.
+                                              const auto output = process.readAllProcessOutput().trim();
+                                              process.waitForProcessToFinish(-1);
+                                              return process.getExitCode()==0 ? juce::Result::ok()
+                                                  : juce::Result::fail("Demucs failed to separate the stems.\n\n"+output);
+                                          };
+                                          auto outcome=separate(gpu);
+                                          result.processor=gpu ? "GPU" : "CPU";
+                                          if (gpu && outcome.failed())
+                                          {
+                                              // Keep partial GPU results separate from the complete fallback set.
+                                              jobFolder=outputRoot.getChildFile(jobFolderName+"-cpu");
+                                              if (jobFolder.createDirectory())
+                                              {
+                                                  outcome=separate(false);
+                                                  result.processor="CPU (GPU attempt failed)";
+                                              }
                                           }
-
-                                          process.waitForProcessToFinish(-1);
-                                          const auto processOutput = process.readAllProcessOutput().trim();
-                                          if (process.getExitCode() != 0)
+                                          if (outcome.failed())
                                           {
-                                              result.errorMessage = "Demucs failed to separate the stems."
-                                                  + (processOutput.isNotEmpty() ? "\n\n" + processOutput : juce::String());
+                                              result.errorMessage=outcome.getErrorMessage();
                                               return result;
                                           }
 
@@ -18908,9 +18931,6 @@ void StudioShellComponent::pollAceStepServerOutput()
 void StudioShellComponent::refreshPollingTimerState()
 {
     const bool hasOpenRackEditors = hasOpenRackEditorSessions();
-    const bool hasVisibleFloatingPianoRoll = floatingPianoRollWorkspace != nullptr
-        && pianoRollWindow != nullptr
-        && pianoRollWindow->isVisible();
     const bool shouldPauseForRackEditor = !nativeVstHost.isReady() && loadedRackEditorOpen
         && !hasOpenRackEditors
         && !rackPreviewRunning
@@ -18926,11 +18946,7 @@ void StudioShellComponent::refreshPollingTimerState()
     }
     else if (projectPreviewRunning || rackPreviewRunning)
     {
-        targetHz = playbackRefreshRateForComponent(*this);
-        if (loadedRackEditorOpen || hasOpenRackEditors)
-            targetHz = juce::jmin(targetHz, kPlaybackRefreshRateWithOpenEditorHz);
-        else if (hasVisibleFloatingPianoRoll)
-            targetHz = juce::jmin(targetHz, kPlaybackRefreshRateWithOpenPianoRollHz);
+        targetHz = 60;
     }
     else if (aiComposeBusy || aceStepGenerationBusy || stemSeparationBusy)
     {
@@ -18938,9 +18954,18 @@ void StudioShellComponent::refreshPollingTimerState()
     }
     else if (loadedRackEditorOpen || hasOpenRackEditors || watchingInserts)
     {
-        targetHz = mixerWindow && mixerWindow->isVisible() ? 24 : kIdleRefreshRateWithOpenEditorHz;
+        targetHz = mixerWindow && mixerWindow->isVisible() ? 60 : kIdleRefreshRateWithOpenEditorHz;
     }
 
+    if (targetHz == 60)
+    {
+        stopTimer();
+        if (!playbackFrames.running())
+            playbackFrames.start(*this,[this] { timerCallback(); });
+        pollingTimerHz = 60;
+        return;
+    }
+    if (playbackFrames.running()) playbackFrames.stop();
     if (targetHz <= 0)
     {
         if (pollingTimerHz != 0 || isTimerRunning())
@@ -19217,7 +19242,7 @@ void StudioShellComponent::pollStemSeparationFuture()
                           "Separated audio clip into "
                               + juce::String(stemCount)
                               + " stem(s)\nOutput: "
-                              + result.outputDirectory.getFullPathName());
+                              + result.outputDirectory.getFullPathName() + "\nProcessor: " + result.processor);
     }
     catch (const std::exception& exc)
     {
@@ -21400,6 +21425,10 @@ MainWindow::MainWindow(const juce::File& startupProject)
 
     shell = new StudioShellComponent();
     setContentOwned(shell, true);
+   #if JUCE_WINDOWS
+    useSoftwareGraphics = shell->windowStateSettings && shell->windowStateSettings->getBoolValue("software_graphics",false);
+    applyGraphicsPreference(*this);
+   #endif
     if (const auto* display = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
     {
         const auto area = display->userBounds.toNearestInt().reduced(12, 28);
@@ -21487,6 +21516,24 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
             menu.addItem(menuSettingsVstFolders, "VST Folder Manager...");
             menu.addItem(menuSettingsTemplates, "Template Settings...");
             menu.addItem(menuSettingsAi, "AI Settings...");
+            {
+                juce::PopupMenu graphics;
+                const auto fps = shell->playbackFrames.framesPerSecond();
+                graphics.addSectionHeader(shell->playbackFrames.running() && fps>0.
+                    ? "Playback updates   " + juce::String(fps,1) + " fps" : juce::String("Playback target   60 fps"));
+               #if JUCE_WINDOWS
+                if (auto* peer = getPeer())
+                {
+                    const auto engines = peer->getAvailableRenderingEngines();
+                    const auto current = engines[peer->getCurrentRenderingEngine()];
+                    graphics.addItem(menuGraphicsDirect2D,"Direct2D (GPU)",engines.contains("Direct2D"),current=="Direct2D");
+                    graphics.addItem(menuGraphicsSoftware,"Software renderer",engines.contains("Software Renderer"),current=="Software Renderer");
+                }
+               #else
+                graphics.addItem(-1,"System renderer",false,true);
+               #endif
+                menu.addSubMenu("Graphics",graphics);
+            }
             {
                 juce::PopupMenu themesMenu;
                 for (int themeIndex = 0; themeIndex < shell->getThemeCount(); ++themeIndex)
@@ -21609,6 +21656,23 @@ void MainWindow::menuItemSelected(int menuItemID, int topLevelMenuIndex)
         case menuEditDuplicate: shell->duplicateNotesFromMenu(); break;
         case menuEditPaste: shell->pasteNotesFromMenu(); break;
         case menuSettingsAudio: shell->showAudioSettingsWindow(); break;
+       #if JUCE_WINDOWS
+        case menuGraphicsDirect2D:
+        case menuGraphicsSoftware:
+        {
+            useSoftwareGraphics = menuItemID == menuGraphicsSoftware;
+            if (shell->windowStateSettings)
+            {
+                shell->windowStateSettings->setValue("software_graphics",useSoftwareGraphics);
+                shell->windowStateSettings->saveIfNeeded();
+            }
+            applyGraphicsPreference(*this);
+            for (int i=0; i<juce::TopLevelWindow::getNumTopLevelWindows(); ++i)
+                if (auto* panel=dynamic_cast<FloatingPanelWindow*>(juce::TopLevelWindow::getTopLevelWindow(i)))
+                    applyGraphicsPreference(*panel);
+            break;
+        }
+       #endif
         case menuSettingsVstFolders: shell->showVstFolderManagerWindow(); break;
         case menuSettingsTemplates: shell->showTemplateSettingsDialog(); break;
         case menuSettingsAi: shell->showAiSettingsDialog(); break;

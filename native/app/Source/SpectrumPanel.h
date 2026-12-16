@@ -1,5 +1,6 @@
 #pragma once
 #include "../../analysis/Spectrum.h"
+#include "../../../plugins/AdvancedVSTi/Source/FrameClock.h"
 #include "ProjectModel.h"
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <functional>
@@ -8,7 +9,7 @@ namespace aims
 {
 // Non-destructive comparison of one channel, a folder sum and the master.
 // The provider is borrowed only for the duration of a message-thread call.
-class SpectrumPanel final : public juce::Component, private juce::Timer
+class SpectrumPanel final : public juce::Component
 {
 public:
     using Feed=mutagen::analysis::MixFeed;
@@ -62,8 +63,9 @@ private:
     Rect plot;
     Point cursor{-1,-1}, start;
     float startLow=0,startHigh=1,startSlope=0,startPerspective=0;
-    double lastFrame=0;
-    void timerCallback() override;
+    double lastFrame=0, lastHistory=-100.;
+    mutagen::ui::FrameClock displayClock;
+    void updateFrame();
     void updateChoices(bool force);
     void connect();
     void clear();

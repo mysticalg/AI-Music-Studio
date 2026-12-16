@@ -10,6 +10,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
+#include "../../analysis/GrooveClock.h"
 #if JUCE_WINDOWS
 #include <windows.h>
 #include <crtdbg.h>
@@ -7398,16 +7399,21 @@ private:
         for (auto& input : audioEngine.busInputs)
             input.setSize(2, frames, false, false, true);
         const auto channels = [](const auto& plugin) { return plugin ? juce::jmax(2, plugin->getTotalNumInputChannels(), plugin->getTotalNumOutputChannels()) : 2; };
+        const auto connectEffect = [this] (auto& slot)
+        {
+            if (slot.plugin && slot.plugin->getPlayHead() != &enginePlayHead)
+            {
+                slot.plugin->setPlayHead(&enginePlayHead);
+                mutagen::grid::attach(*slot.plugin, effectClock);
+            }
+        };
         for (auto& track : audioEngine.tracks)
         {
             if (track.plugin && track.plugin->getPlayHead() != &enginePlayHead) track.plugin->setPlayHead(&enginePlayHead);
-            for (auto& fx : track.fxChain)
-                if (fx.plugin && fx.plugin->getPlayHead() != &enginePlayHead) fx.plugin->setPlayHead(&enginePlayHead);
+            for (auto& fx : track.fxChain) connectEffect(fx);
         }
-        for (auto& bus : audioEngine.sharedFxBuses)
-            if (bus.plugin) bus.plugin->setPlayHead(&enginePlayHead);
-        for (auto& fx : audioEngine.masterFxChain)
-            if (fx.plugin && fx.plugin->getPlayHead() != &enginePlayHead) fx.plugin->setPlayHead(&enginePlayHead);
+        for (auto& bus : audioEngine.sharedFxBuses) connectEffect(bus);
+        for (auto& fx : audioEngine.masterFxChain) connectEffect(fx);
         int maxChannels = 2;
         for (auto& track : audioEngine.tracks)
         {
@@ -8645,6 +8651,16 @@ private:
             }
 
             const auto chunkStartFrame = audioEngine.positionFrame;
+            // Insert timing uses the same prepared map as MIDI. Continue the
+            // musical clock during the tail without advancing the UI cursor.
+            if (transportRunning || !tailStopping)
+                effectTailFrame = static_cast<double>(chunkStartFrame);
+            effectClock.start(audioEngine.timing,effectTailFrame,sampleRate,audioEngine.bpm,
+                              audioEngine.ticksPerBeat,transportRunning || tailStopping,
+                              static_cast<double>(audioEngine.loopStartTick)/audioEngine.ticksPerBeat,
+                              static_cast<double>(audioEngine.loopEndTick)/audioEngine.ticksPerBeat,
+                              looping ? static_cast<double>(loopEndFrame-loopStartFrame) : 0.);
+            effectTailFrame += chunkSamples;
             auto& clock = enginePlayHead.current;
             clock.setTimeInSamples(chunkStartFrame);
             clock.setTimeInSeconds((double) chunkStartFrame / sampleRate);
@@ -9670,6 +9686,8 @@ private:
         PositionInfo current;
         juce::Optional<PositionInfo> getPosition() const override { return current; }
     } enginePlayHead;
+    mutagen::grid::Clock effectClock;
+    double effectTailFrame = 0.;
     // Serializes builders and format changes only. The audio callback never takes it.
     juce::CriticalSection graphBuilderLock;
     AudioEngineState audioEngine;

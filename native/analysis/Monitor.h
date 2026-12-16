@@ -57,6 +57,8 @@ struct InsertFrame { Stereo input, output; };
 struct InsertFeed : AudioQueue<InsertFrame,8192>
 {
     std::atomic<bool> watching {false};
+    std::atomic<bool> songSync {false};
+    std::atomic<float> seconds[2] {};
     std::atomic<float> tempo {120.f}, phase {0.f}, reduction {0.f};
     void send(const float* dl,const float* dr,const float* l,const float* r,int n) noexcept
     {

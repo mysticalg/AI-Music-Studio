@@ -48,7 +48,7 @@ class EffectsView final : public juce::Component, private juce::Timer
                            "Reverb Damping","Rhythm Gate Depth","Gate Floor","Room Bloom","Diffusion"}.contains(id);
             if (id == "Timing Division" || id == "Delay Right Division") clockRole = 1;
             if (id == "Delay Time" || id == "Delay Right Time" || id == "FX Rate" ||
-                id == "Rhythm Gate Rate" || id == "Reverb Time") clockRole = -1;
+                id == "Rhythm Gate Rate" || id == "Reverb Time" || id == "Gate Hold") clockRole = -1;
             unit=p.getLabel();
             if(unit.isEmpty())
             {
@@ -203,6 +203,7 @@ class EffectsView final : public juce::Component, private juce::Timer
             add("FX Mix","Mix");
             if(kind=="Gated Room")
             {
+                if(find("Timing Mode")) { add("Timing Mode","Clock");add("Timing Division","Hold sync"); }
                 add("Threshold");add("Gate Hold","Hold");add("Gate Release","Release");
                 add("Pre Delay","Pre-delay");add("Room Bloom","Bloom");
                 add("Room Decay","Decay");add("Diffusion");add("Low Cut");

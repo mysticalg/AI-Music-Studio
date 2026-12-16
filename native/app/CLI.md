@@ -92,9 +92,20 @@ All track indexes are zero based. Ticks are integers at 480 per quarter note. A 
 | `master` | Set `volume` (0–2) or `ceiling_db` (−12 to 0, zero disables limiting). |
 | `range` | Set locators `start` and exclusive `end`. Extend these when arranging beyond the initial bar. |
 
+## Tempo and swing
+
+Set `swing` on a `tempo` operation. The project grid sets the subdivision. In the editor select **Sync** or send `"Timing Mode":100` in the insert values. Delay, Rhythm Gate, Chorus, Flanger, Phaser, Reverb and Gated Room follow the song clock in both playback and offline renders. Use `"Timing Mode":0` for free timing. For example, this batch adds the new gated snare preset on track 0.
+
+```json
+[
+  {"op":"tempo","bpm":120,"swing":50},
+  {"op":"fx","track":0,"chain":[{"id":"AI Gated Room","preset":"Swinging eighths"}]}
+]
+```
+
 ## Effect presets
 
-Use `presets ID` to list the six factory programs for a bundled effect. Select one by name or zero-based index. A slot applies the preset first and then any overrides in `values`, using the same normalized 0–100 scale as instrument parameters. Each occurrence has independent settings. The project saves the settings directly.
+Use `presets ID` to list the factory programs for a bundled effect. Select one by name or zero-based index. A slot applies the preset first and then any overrides in `values`, using the same normalized 0–100 scale as instrument parameters. Each occurrence has independent settings. The project saves the settings directly.
 
 Save this array as `inserts.json`. It adds a short echo to the guitar, leaves a second delay ready to switch on and compresses the master.
 
@@ -146,7 +157,7 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 `--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
 
 ```json
-{"schema":1,"ok":true,"data":{"version":"0.4.5","project_version":13}}
+{"schema":1,"ok":true,"data":{"version":"0.4.6","project_version":13}}
 ```
 
 ```json

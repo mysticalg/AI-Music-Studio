@@ -52,7 +52,7 @@ var inspect(const File& plugin)
     return state;
 }
 
-void makeWave(const File& file)
+void makeWave(const File& file,bool click=false)
 {
     AudioBuffer<float> data(2,48000);
     for(int i=0;i<48000;++i)
@@ -60,13 +60,18 @@ void makeWave(const File& file)
         data.setSample(0,i,.18f*std::sin(float(MathConstants<double>::twoPi*375.*i/48000.)));
         data.setSample(1,i,.14f*std::cos(float(MathConstants<double>::twoPi*750.*i/48000.)));
     }
+    if (click)
+    {
+        data.clear();
+        for (int c=0;c<2;++c) data.setSample(c,24000,.6f);
+    }
     std::unique_ptr<OutputStream> stream=file.createOutputStream();
     auto writer=WavAudioFormat{}.createWriterFor(stream,AudioFormatWriterOptions{}
         .withSampleRate(48000).withNumChannels(2).withBitsPerSample(24));
     check(writer && writer->writeFromAudioSampleBuffer(data,0,48000),"Test source");
 }
 
-std::vector<float> render(const ProjectState& project,bool monitor)
+std::vector<float> render(const ProjectState& project,bool monitor,int blocks=120)
 {
     NativeVstHostSession renderer(true);
     require(renderer.ensureCreated(48000,256));
@@ -77,7 +82,7 @@ std::vector<float> render(const ProjectState& project,bool monitor)
     require(renderer.startAudioEngine(0));
     std::vector<float> result;
     float level=0,original=0,difference=0;
-    for(int block=0;block<120;++block)
+    for(int block=0;block<blocks;++block)
     {
         AudioBuffer<float> buffer(2,256);
         require(renderer.renderBridgeBlock(buffer.getWritePointer(0),buffer.getWritePointer(1),256));
@@ -106,6 +111,69 @@ std::vector<float> render(const ProjectState& project,bool monitor)
     check(level>.01f,"Silent test mix");
     if(monitor)check(original>.01f && difference>.01f,"Track or master monitor did not reflect processing");
     return result;
+}
+
+void checkHostTiming(const File& delay,const File& tmp)
+{
+    const auto click=tmp.getNonexistentChildFile("Swing",".wav");
+    makeWave(click,true);
+    for (int place=0;place<3;++place)
+    {
+        ProjectState song;
+        song.bpm=120;
+        song.rightLocatorTick=1920;
+        song.loopEnabled=false;
+        song.quantizeDiv=8;
+        song.vstRack.push_back({"AI Delay",delay.getFullPathName(),"AI Delay",false,true});
+        song.tracks.emplace_back();
+        auto& track=song.tracks.front();
+        track.trackType="sample";
+        song.sampleClips.push_back({click.getFullPathName(),0,0.,1.,0.,1.,48000});
+        var state(new DynamicObject());
+        auto& parameters=state.getDynamicObject()->getProperties();
+        parameters.set("FX Mix",100.);
+        parameters.set("Timing Mode",100.);
+        parameters.set("Timing Division",1100./18.);
+        parameters.set("Delay Right Division",1100./18.);
+        parameters.set("Delay Left Filter",0.);
+        parameters.set("Delay Right Filter",0.);
+        parameters.set("Delay Feedback",40.);
+        if (place==0)
+        {
+            track.vstFxChain.add("AI Delay");
+            insertSettings::write(track.vstFxParameters,track.vstFxChain,0,state);
+        }
+        if (place==1)
+        {
+            auto& bus=song.sharedFxBuses.emplace_back();
+            bus.id="test";
+            bus.name="Test echo";
+            bus.effect="AI Delay";
+            bus.parameters=parameters;
+            track.routingTarget=bus.id;
+        }
+        if (place==2)
+        {
+            song.masterFxChain.add("AI Delay");
+            insertSettings::write(song.masterFxParameters,song.masterFxChain,0,state);
+        }
+        for (int swing : {0,50,100})
+        {
+            song.timing.amount=swing;
+            song.recalculateTimeFields();
+            auto samples=render(song,false,202);
+            const int expected=36000+swing*40;
+            int peak=-1;
+            float value=0.f;
+            const auto sample = [&](int i){return std::abs(samples[(size_t)(i/256*512+i%256)]);};
+            for (int i=0;i<50400;++i)
+                if (sample(i)>value){value=sample(i);peak=i;}
+            const auto title=String(place==0?"Track":place==1?"Bus":"Master")+" "+String(swing)+"%";
+            std::cout<<title<<" expected="<<expected<<" first="<<peak<<" second="<<sample(48000)<<std::endl;
+            check(std::abs(peak-expected)<=1 && sample(48000)>.01f,"Swung VST3 repeats "+title);
+        }
+    }
+    check(click.deleteFile(),"Swing test cleanup");
 }
 
 void verify(const File& plugins,const File& tmp)
@@ -152,6 +220,7 @@ void verify(const File& plugins,const File& tmp)
     auto c=render(loaded.project,false);
     check(a!=c,"Master settings did not reach the live VST3");
     check(wav.deleteFile() && path.deleteFile(),"Cleanup");
+    checkHostTiming(delay,tmp);
 }
 }
 int main(int argc,char** argv)

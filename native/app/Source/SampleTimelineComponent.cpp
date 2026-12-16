@@ -28,6 +28,14 @@ SampleTimelineComponent::SampleTimelineComponent(ProjectGetter projectGetterIn,
     updateContentSize();
 }
 
+void SampleTimelineComponent::repaintPlayback(double previousSeconds)
+{
+    const auto oldX=juce::roundToInt(secondsToX(previousSeconds));
+    const auto nextX=juce::roundToInt(secondsToX(project().playheadSec));
+    if (oldX==nextX) return;
+    for (auto x:{oldX,nextX}) repaint(x-1,0,3,getHeight());
+}
+
 void SampleTimelineComponent::refreshFromModel()
 {
     if (!previewActive)

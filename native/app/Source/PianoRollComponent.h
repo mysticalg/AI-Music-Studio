@@ -75,6 +75,7 @@ public:
     bool selectAllNotes();
 
     void paint(juce::Graphics& g) override;
+    void repaintPlayback(int previousTick);
     void resized() override;
     void mouseMove(const juce::MouseEvent& event) override;
     void mouseDown(const juce::MouseEvent& event) override;

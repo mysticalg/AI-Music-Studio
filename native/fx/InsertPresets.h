@@ -138,6 +138,8 @@ public:
                     {"ROOMBLOOM",.59f},{"FXSPREAD",1},{"FXMIX",.36f}});
                 add("Bloom and cut",{{"GATEHOLD",327},{"GATERELEASE",9},{"GATEPRE",32},{"ROOMRT60",1.6f},
                     {"ROOMBLOOM",.98f},{"DIFFUSION",.78f},{"FXMIX",.44f}});
+                add("Swinging eighths",{{"TIMEMODE",1},{"TIMEDIV",11},{"GATEPRE",0},{"GATERELEASE",24},
+                    {"ROOMRT60",1.25f},{"ROOMBLOOM",.64f},{"FXMIX",.42f}});
                 break;
         }
     }

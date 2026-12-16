@@ -143,11 +143,11 @@ void SpectrumPanel::inspect(int index,const String& folder,bool justMaster)
     waterSource.setSelectedId(justMaster?3:selected>=0?1:folderId.isNotEmpty()?2:3,dontSendNotification);
     updateChoices(true);
     lastFrame=Time::getMillisecondCounterHiRes();
-    startTimerHz(30);
+    displayClock.start(*this,[this] { updateFrame(); });
 }
 void SpectrumPanel::stop()
 {
-    stopTimer();
+    displayClock.stop();
     if(subscribed) if(auto* feed=source();feed && feed->revision()==generation)feed->close();
     subscribed=false;
 }
@@ -211,6 +211,7 @@ void SpectrumPanel::clear()
 {
     for(auto* lane:lanes)lane->clear();
     historyIndex=idle=0;
+    lastHistory=-100.;
     times.fill(0.);
     repaint();
 }
@@ -249,7 +250,7 @@ void SpectrumPanel::resized()
     groupNames.setBounds(row);
     plot=getLocalBounds().toFloat().withTrimmedLeft(61).withTrimmedRight(34).withTrimmedTop(155).withTrimmedBottom(68);
 }
-void SpectrumPanel::timerCallback()
+void SpectrumPanel::updateFrame()
 {
     if(!isShowing())
     {
@@ -264,7 +265,7 @@ void SpectrumPanel::refresh()
     const auto now=Time::getMillisecondCounterHiRes();
     const auto dt=jlimit(.001f,.15f,(float)((now-lastFrame)*.001));
     lastFrame=now;
-    if (++choiceTick>=10){choiceTick=0; updateChoices(false);}
+    if (++choiceTick>=20){choiceTick=0; updateChoices(false);}
     auto* feed=source();
     if (!feed)
     {
@@ -292,12 +293,18 @@ void SpectrumPanel::refresh()
     }
     else
     {
-        idle=jmin(100,idle+1);
-        if (idle>3 && idle<86)
+        idle=jmin(200,idle+1);
+        if (idle>6 && idle<172)
             for(auto* lane:lanes)lane->trace.fade(dt*74.f);
-        if (idle>85) return;
+        if (idle>171) return;
     }
-    if (frames || idle>3) appendHistory();
+    // Keep the same history duration as the 30 Hz version. The front
+    // trace still follows every frame on a 60 Hz display.
+    if ((frames || idle>6) && (now-lastHistory>=31. || !isShowing()))
+    {
+        appendHistory();
+        lastHistory=now;
+    }
     repaint();
 }
 float SpectrumPanel::hz(float x) const {return 20.f*std::pow(1000.f,low+(high-low)*x);}
@@ -526,7 +533,7 @@ void SpectrumPanel::paint(Graphics& g)
 {
     g.fillAll(panel);
     writeText(g,{18,10,106,32},"Spectrum",bright,22,Justification::centredLeft,true);
-    const bool live=subscribed && idle<5 && !frozen;
+    const bool live=subscribed && idle<10 && !frozen;
     const auto led=live?mint:frozen?Colour(0xffffc67d):dim;
     g.setColour(led);g.fillEllipse(134,23,7,7);
     const String status=frozen?"Frozen":!subscribed?"Offline":live?"Live":"Idle";

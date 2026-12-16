@@ -171,13 +171,18 @@ public:
                         int beatTickLengthIn,
                         int barTickLengthIn)
     {
+        const auto before=playheadTick;
+        const auto moved=loopStartTick!=loopStartTickIn || loopEndTick!=loopEndTickIn || maxTick!=maxTickIn
+                         || beatTickLength!=beatTickLengthIn || barTickLength!=barTickLengthIn;
         playheadTick = juce::jmax(0, playheadTickIn);
         loopStartTick = juce::jmax(0, loopStartTickIn);
         loopEndTick = juce::jmax(loopStartTick + 1, loopEndTickIn);
         beatTickLength = juce::jmax(1, beatTickLengthIn);
         barTickLength = juce::jmax(beatTickLength, barTickLengthIn);
         maxTick = juce::jmax(barTickLength, maxTickIn);
-        repaint();
+        if (moved) repaint();
+        else for (const auto tick:{before,playheadTick})
+            repaint(juce::roundToInt(tickToX(tick))-1,0,3,getHeight());
     }
 
     void paint(juce::Graphics& g) override

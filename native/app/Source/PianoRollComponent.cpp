@@ -900,6 +900,20 @@ void PianoRollComponent::moved()
     repaint(0,rulerY,getWidth(),26);
 }
 
+void PianoRollComponent::repaintPlayback(int previousTick)
+{
+    if (!showsNoteEditor()) return;
+    repaintMarker(previousTick);
+    repaintMarker(project().playheadTick);
+    // Include the ruler's left/right arrows when the cursor leaves the viewport.
+    if (auto* viewport=findParentComponentOfClass<juce::Viewport>())
+    {
+        const auto area=viewport->getViewArea();
+        repaint(area.getX(),rulerY,juce::roundToInt(pitchLaneWidth())+20,26);
+        repaint(area.getRight()-20,rulerY,20,26);
+    }
+}
+
 void PianoRollComponent::repaintMarker(int tick)
 {
     if (const auto* section=currentSection())
