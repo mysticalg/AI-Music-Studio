@@ -45,25 +45,7 @@ bool fxSlotBypassed(const std::vector<bool>& bypassStates, int index)
 
 bool trackIsAudible(const ProjectState& project, int trackIndex)
 {
-    bool anySolo = false;
-    for (const auto& track : project.tracks)
-    {
-        if (track.solo)
-        {
-            anySolo = true;
-            break;
-        }
-    }
-
-    if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(project.tracks.size())))
-        return false;
-
-    const auto& track = project.tracks[static_cast<size_t>(trackIndex)];
-    if (track.mute)
-        return false;
-    if (anySolo && !track.solo)
-        return false;
-    return true;
+    return projectTrackIsAudible(project, trackIndex);
 }
 
 bool trackHasEnabledRoutes(const juce::Array<juce::var>& routes)
@@ -183,7 +165,7 @@ juce::Array<juce::var> buildFxChainPayload(const ProjectState& project,
         fxObject->setProperty("name", entry->name.isNotEmpty() ? entry->name : fxName);
         fxObject->setProperty("plugin_path", entry->path);
         fxObject->setProperty("state_path", "");
-        const auto parameters = track.vstFxParameters.getProperty(juce::Identifier(fxName), {});
+        const auto parameters = insertSettings::read(track.vstFxParameters, track.vstFxChain, fxIndex);
         fxObject->setProperty("parameters", parameters.isObject() ? parameters : juce::var(new juce::DynamicObject()));
         fxObject->setProperty("bypassed", fxSlotBypassed(track.vstFxSlotBypassed, fxIndex));
         payload.add(juce::var(fxObject));
@@ -891,7 +873,8 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
 
     // The legacy per-track exporter ignores parameter lanes and resets instrument
     // state between chunks. Use a private, device-free instance of the sequencer
-    // for automated mixes. Pre-roll the left locator so releases and delays survive.
+    // for automated and insert mixes. The per-track exporter has no shared
+    // sends or master inserts. Pre-roll so releases and delays survive.
     const bool hasParameterMotion = std::any_of(project.tracks.begin(), project.tracks.end(), [](const auto& track)
     {
         return std::any_of(track.automationLanes.begin(), track.automationLanes.end(), [](const auto& lane)
@@ -899,7 +882,10 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
             return lane.enabled && !lane.points.empty() && lane.target.startsWithIgnoreCase("vsti_parameter:");
         });
     });
-    if (forceSequencer || hasParameterMotion || project.timing.active() || project.duckDb > 0
+    const bool hasInserts = !project.masterFxChain.isEmpty() || !project.sharedFxBuses.empty()
+        || std::any_of(project.tracks.begin(), project.tracks.end(),
+                       [](const auto& track) { return !track.vstFxChain.isEmpty(); });
+    if (forceSequencer || hasInserts || hasParameterMotion || project.timing.active() || project.duckDb > 0
         || project.compressorDb < 0 || project.outputCeilingDb < 0
         || project.removeDc || project.stereoWidth != 1.0)
     {

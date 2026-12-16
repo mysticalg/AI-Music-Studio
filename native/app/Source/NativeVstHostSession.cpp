@@ -221,6 +221,8 @@ extern "C"
                                                                 int errorBufferBytes);
 
     int aims_vst_host_set_project_mix_v2(void*, const float*, int, float);
+    mutagen::analysis::MixFeed* aims_vst_host_mix_analyser(void*);
+    int aims_vst_host_collect_insert_edits(void*, void*, int);
     int aims_vst_host_set_master_settings(void*, const aims::StudioMasterSettings*, int);
     int aims_vst_host_render_bridge_block(void*, float*, float*, int);
     int aims_vst_host_capture_instrument(void*, int, void*, void (*)(void*, const void*, size_t));
@@ -271,25 +273,7 @@ juce::Result resultFromResponse(const juce::var& response, const juce::String& f
 
 bool trackIsAudible(const aims::ProjectState& project, int trackIndex)
 {
-    bool anySolo = false;
-    for (const auto& track : project.tracks)
-    {
-        if (track.solo)
-        {
-            anySolo = true;
-            break;
-        }
-    }
-
-    if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(project.tracks.size())))
-        return false;
-
-    const auto& track = project.tracks[static_cast<size_t>(trackIndex)];
-    if (track.mute)
-        return false;
-    if (anySolo && !track.solo)
-        return false;
-    return true;
+    return aims::projectTrackIsAudible(project, trackIndex);
 }
 
 juce::var buildParameterPayload(const juce::NamedValueSet& parameters)
@@ -377,7 +361,7 @@ juce::Array<juce::var> buildFxChainPayload(const aims::ProjectState& project,
         fxObject->setProperty("name", entry->name.isNotEmpty() ? entry->name : reference);
         fxObject->setProperty("plugin_path", entry->path);
         fxObject->setProperty("state_path", "");
-        const auto parameters = settings.getProperty(juce::Identifier(reference), {});
+        const auto parameters = aims::insertSettings::read(settings, fxChain, fxIndex);
         fxObject->setProperty("parameters", parameters.isObject() ? parameters : juce::var(new juce::DynamicObject()));
         fxObject->setProperty("bypassed", fxSlotBypassed(fxSlotBypassedStates, fxIndex));
         payload.add(juce::var(fxObject));
@@ -591,7 +575,8 @@ juce::var buildAudioEngineStatePayload(const aims::ProjectState& project, double
     payload->setProperty("mix_dynamics", juce::var(dynamics));
     payload->setProperty("master_fx_chain", juce::var(buildFxChainPayload(project,
                                                                           project.masterFxChain,
-                                                                          project.masterFxSlotBypassed)));
+                                                                          project.masterFxSlotBypassed,
+                                                                          project.masterFxParameters)));
     payload->setProperty("master_fx_bypassed", project.masterFxBypassed);
     return juce::var(payload);
 }
@@ -661,6 +646,64 @@ void NativeVstHostSession::destroy()
 bool NativeVstHostSession::isReady() const noexcept
 {
     return handle != nullptr;
+}
+
+mutagen::analysis::MixFeed* NativeVstHostSession::mixAnalyser() const noexcept
+{
+    return aims_vst_host_mix_analyser(handle);
+}
+
+bool NativeVstHostSession::collectInsertEdits(ProjectState& project, bool& watching, bool detach)
+{
+    juce::Array<juce::var> edits;
+    watching = aims_vst_host_collect_insert_edits(handle, &edits, detach ? 1 : 0) != 0;
+    bool modified = false;
+    for (const auto& edit : edits)
+    {
+        const int track = edit["track"], index = edit["index"];
+        const auto path = edit["path"].toString();
+        const auto& values = edit["settings"];
+        if (!values.isObject() || path.isEmpty()) continue;
+        const auto matches = [&path](const VstInstrument& entry)
+        {
+            return entry.path.equalsIgnoreCase(path)
+                || entry.path.startsWithIgnoreCase(path+"/")
+                || entry.path.startsWithIgnoreCase(path+"\\");
+        };
+        if (track == -2)
+        {
+            for (auto& bus : project.sharedFxBuses)
+            {
+                if (bus.id != edit["bus"].toString()) continue;
+                const auto* effect = findRackEntryByReference(project, bus.effect, true);
+                if (effect && matches(*effect))
+                {
+                    bus.parameters = values.getDynamicObject()->getProperties();
+                    modified = true;
+                }
+            }
+            continue;
+        }
+        if (track != -1 && !juce::isPositiveAndBelow(track, (int)project.tracks.size())) continue;
+        auto* t = track < 0 ? nullptr : &project.tracks[(size_t)track];
+        const auto& chain = t ? t->vstFxChain : project.masterFxChain;
+        auto& settings = t ? t->vstFxParameters : project.masterFxParameters;
+        // Missing plug-ins are skipped by buildFxChainPayload.
+        int liveIndex = 0;
+        for (int i=0; i<chain.size(); ++i)
+        {
+            const auto* entry = findRackEntryByReference(project, chain[i], true);
+            if (!entry || entry->path.isEmpty() || !juce::File(entry->path).exists()) continue;
+            if (liveIndex++ != index) continue;
+            if (matches(*entry))
+            {
+                insertSettings::write(settings, chain, i, values);
+                modified = true;
+            }
+            break;
+        }
+    }
+    return modified;
 }
 
 juce::Result NativeVstHostSession::clearPluginGraph()
@@ -883,13 +926,13 @@ juce::Result NativeVstHostSession::setProjectMix(const ProjectState& project, in
     // A solo edit can change the audibility of every other track, even when
     // the clicked channel was already audible. Compute the whole mask once.
     const auto& tracks = project.tracks;
-    const bool anySolo = std::any_of(tracks.begin(), tracks.end(), [](const auto& t) { return t.solo; });
+
     std::vector<float> rows;
     rows.reserve(tracks.size() * 4);
     for (int i = 0; i < static_cast<int>(tracks.size()); ++i)
     {
         const auto& track = tracks[static_cast<size_t>(i)];
-        const bool audible = !track.mute && (isolatedTrack >= 0 ? isolatedTrack == i : !anySolo || track.solo);
+        const bool audible = projectTrackIsAudible(project, i, isolatedTrack);
         rows.push_back(static_cast<float>(track.volume));
         rows.push_back(static_cast<float>(track.vstiOutputGainDb));
         rows.push_back(static_cast<float>(track.pan));

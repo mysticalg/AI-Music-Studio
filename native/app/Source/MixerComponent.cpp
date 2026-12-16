@@ -178,11 +178,12 @@ juce::String stereoMeterTooltipText(double gain, float leftLevel, float rightLev
         + " | R: " + peakDbfsLabel(rightLevel);
 }
 
-void removeFxSlotAt(juce::StringArray& chain, std::vector<bool>& bypassStates, int index)
+void removeFxSlotAt(juce::var& settings, juce::StringArray& chain, std::vector<bool>& bypassStates, int index)
 {
     if (!juce::isPositiveAndBelow(index, chain.size()))
         return;
 
+    settings = insertSettings::reorder(settings,chain,index,-1);
     chain.remove(index);
     if (juce::isPositiveAndBelow(index, static_cast<int>(bypassStates.size())))
         bypassStates.erase(bypassStates.begin() + index);
@@ -190,9 +191,10 @@ void removeFxSlotAt(juce::StringArray& chain, std::vector<bool>& bypassStates, i
     ensureFxBypassStateSize(bypassStates, chain.size());
 }
 
-void appendFxSlot(juce::StringArray& chain, std::vector<bool>& bypassStates, const juce::String& reference)
+void appendFxSlot(juce::var& settings, juce::StringArray& chain, std::vector<bool>& bypassStates, const juce::String& reference)
 {
     chain.add(reference);
+    insertSettings::initialise(settings,chain,chain.size()-1);
     ensureFxBypassStateSize(bypassStates, chain.size());
     if (juce::isPositiveAndBelow(chain.size() - 1, static_cast<int>(bypassStates.size())))
         bypassStates[static_cast<size_t>(chain.size() - 1)] = false;
@@ -294,6 +296,14 @@ void MixerComponent::MasterStrip::refreshGain(double gain)
     volumeLabel.setText(gainDbLabel(gain), juce::dontSendNotification);
 }
 
+void MixerComponent::refreshInsertSettings()
+{
+    const auto& song=projectGetter();
+    for (int i=0; i<juce::jmin(strips.size(), (int)song.tracks.size()); ++i)
+        strips[i]->refreshInsertSettings(song.tracks[(size_t)i]);
+    if (masterStrip) masterStrip->refreshInsertSettings(song);
+}
+
 void MixerComponent::refreshMeters()
 {
     for (auto* strip : strips)
@@ -383,6 +393,29 @@ void MixerComponent::MeterScaleComponent::paint(juce::Graphics& g)
     }
 }
 
+MixerComponent::SpectrumButton::SpectrumButton(int index)
+    : juce::Button(index < 0 ? "Show master spectrum" : "Show track spectrum")
+{
+    setTooltip(getName() + " (F5)");
+    setMouseCursor(juce::MouseCursor::PointingHandCursor);
+    onClick = [this,index]
+    {
+        if (auto* mixer = findParentComponentOfClass<MixerComponent>())
+            if (mixer->onShowSpectrum) mixer->onShowSpectrum(index);
+    };
+}
+
+void MixerComponent::SpectrumButton::paintButton(juce::Graphics& g, bool over, bool down)
+{
+    const auto accent = juce::Colour(0xff79e6ce);
+    g.setColour(accent.withAlpha(down ? .46f : (over || hasKeyboardFocus(false)) ? .25f : .09f));
+    g.fillRoundedRectangle(getLocalBounds().toFloat(), 4.f);
+    g.setColour(over ? juce::Colours::white : accent);
+    constexpr int bars[] {5, 9, 12, 7, 4};
+    for (int i=0; i<5; ++i)
+        g.fillRect(getWidth()/2-7+i*3, (getHeight()+12)/2-bars[i], 2, bars[i]);
+}
+
 MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
                                            ProjectGetter projectGetterIn,
                                            TrackWriter trackWriterIn,
@@ -397,6 +430,7 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
     nameLabel.setJustificationType(juce::Justification::centred);
     nameLabel.setFont(ui::sectionFont());
     addAndMakeVisible(nameLabel);
+    addAndMakeVisible(spectrumButton);
 
     fxSummaryLabel.setJustificationType(juce::Justification::centred);
     fxSummaryLabel.setFont(ui::font());
@@ -725,7 +759,7 @@ void MixerComponent::ChannelStrip::showAddFxMenu(juce::Component* target)
                                if (result != itemId)
                                    continue;
 
-                               appendFxSlot(safeThis->currentTrack.vstFxChain,
+                               appendFxSlot(safeThis->currentTrack.vstFxParameters, safeThis->currentTrack.vstFxChain,
                                             safeThis->currentTrack.vstFxSlotBypassed,
                                             reference);
                                safeThis->commitTrackEdit("Add Track FX");
@@ -748,7 +782,7 @@ void MixerComponent::ChannelStrip::removeEffectAt(int effectIndex)
     if (!juce::isPositiveAndBelow(effectIndex, currentTrack.vstFxChain.size()))
         return;
 
-    removeFxSlotAt(currentTrack.vstFxChain, currentTrack.vstFxSlotBypassed, effectIndex);
+    removeFxSlotAt(currentTrack.vstFxParameters, currentTrack.vstFxChain, currentTrack.vstFxSlotBypassed, effectIndex);
     commitTrackEdit("Remove Track FX");
 }
 
@@ -801,7 +835,9 @@ void MixerComponent::ChannelStrip::paint(juce::Graphics& g)
 void MixerComponent::ChannelStrip::resized()
 {
     auto area = getLocalBounds().reduced(7);
-    nameLabel.setBounds(area.removeFromTop(18));
+    auto title = area.removeFromTop(18);
+    spectrumButton.setBounds(title.removeFromRight(23));
+    nameLabel.setBounds(title);
     area.removeFromTop(4);
 
     const int minimumFxAreaHeight = 44;
@@ -962,6 +998,7 @@ void MixerComponent::ChannelStrip::showFxMenu()
                                    return;
 
                                safeThis->currentTrack.vstFxChain.clear();
+                               safeThis->currentTrack.vstFxParameters = juce::var();
                                safeThis->currentTrack.vstFxSlotBypassed.clear();
                                safeThis->commitTrackEdit("Clear Track FX Chain");
                                return;
@@ -983,9 +1020,9 @@ void MixerComponent::ChannelStrip::showFxMenu()
                                }
 
                                if (existingIndex >= 0)
-                                   removeFxSlotAt(safeThis->currentTrack.vstFxChain, safeThis->currentTrack.vstFxSlotBypassed, existingIndex);
+                                   removeFxSlotAt(safeThis->currentTrack.vstFxParameters, safeThis->currentTrack.vstFxChain, safeThis->currentTrack.vstFxSlotBypassed, existingIndex);
                                else
-                                   appendFxSlot(safeThis->currentTrack.vstFxChain, safeThis->currentTrack.vstFxSlotBypassed, reference);
+                                   appendFxSlot(safeThis->currentTrack.vstFxParameters, safeThis->currentTrack.vstFxChain, safeThis->currentTrack.vstFxSlotBypassed, reference);
 
                                safeThis->commitTrackEdit("Update Track FX Chain");
                                return;
@@ -1156,6 +1193,8 @@ void MixerComponent::ChannelStrip::moveEffectToInsertIndex(int sourceIndex, int 
     const auto movedReference = currentTrack.vstFxChain[sourceIndex];
     const auto movedBypassed = fxSlotBypassed(currentTrack.vstFxSlotBypassed, sourceIndex);
 
+    currentTrack.vstFxParameters = insertSettings::reorder(currentTrack.vstFxParameters, currentTrack.vstFxChain,
+        sourceIndex, adjustedInsertIndex > sourceIndex ? adjustedInsertIndex-1 : adjustedInsertIndex);
     currentTrack.vstFxChain.remove(sourceIndex);
     if (juce::isPositiveAndBelow(sourceIndex, static_cast<int>(currentTrack.vstFxSlotBypassed.size())))
         currentTrack.vstFxSlotBypassed.erase(currentTrack.vstFxSlotBypassed.begin() + sourceIndex);
@@ -1224,6 +1263,7 @@ MixerComponent::MasterStrip::MasterStrip(ProjectGetter projectGetterIn,
     nameLabel.setColour(juce::Label::textColourId, juce::Colours::white);
     nameLabel.setFont(ui::sectionFont());
     addAndMakeVisible(nameLabel);
+    addAndMakeVisible(spectrumButton);
 
     fxSummaryLabel.setJustificationType(juce::Justification::centred);
     fxSummaryLabel.setColour(juce::Label::textColourId, juce::Colour::fromRGB(227, 234, 240));
@@ -1331,6 +1371,7 @@ void MixerComponent::MasterStrip::applyProject(const ProjectState& project)
     currentProject.stereoWidth = project.stereoWidth;
     currentProject.removeDc = project.removeDc;
     currentProject.masterFxChain = project.masterFxChain;
+    currentProject.masterFxParameters = project.masterFxParameters;
     currentProject.masterFxSlotBypassed = project.masterFxSlotBypassed;
     currentProject.masterFxBypassed = project.masterFxBypassed;
     ensureFxBypassStateSize(currentProject.masterFxSlotBypassed, currentProject.masterFxChain.size());
@@ -1548,7 +1589,7 @@ void MixerComponent::MasterStrip::showAddFxMenu(juce::Component* target)
                                if (result != itemId)
                                    continue;
 
-                               appendFxSlot(safeThis->currentProject.masterFxChain,
+                               appendFxSlot(safeThis->currentProject.masterFxParameters, safeThis->currentProject.masterFxChain,
                                             safeThis->currentProject.masterFxSlotBypassed,
                                             reference);
                                safeThis->commitProjectEdit("Add Master FX");
@@ -1571,7 +1612,7 @@ void MixerComponent::MasterStrip::removeEffectAt(int effectIndex)
     if (!juce::isPositiveAndBelow(effectIndex, currentProject.masterFxChain.size()))
         return;
 
-    removeFxSlotAt(currentProject.masterFxChain, currentProject.masterFxSlotBypassed, effectIndex);
+    removeFxSlotAt(currentProject.masterFxParameters, currentProject.masterFxChain, currentProject.masterFxSlotBypassed, effectIndex);
     commitProjectEdit("Remove Master FX");
 }
 
@@ -1624,7 +1665,9 @@ void MixerComponent::MasterStrip::paint(juce::Graphics& g)
 void MixerComponent::MasterStrip::resized()
 {
     auto area = getLocalBounds().reduced(7);
-    nameLabel.setBounds(area.removeFromTop(18));
+    auto title = area.removeFromTop(18);
+    spectrumButton.setBounds(title.removeFromRight(23));
+    nameLabel.setBounds(title);
     area.removeFromTop(4);
 
     const int minimumFxAreaHeight = 44;
@@ -1863,6 +1906,7 @@ void MixerComponent::MasterStrip::showFxMenu()
                                    return;
 
                                safeThis->currentProject.masterFxChain.clear();
+                               safeThis->currentProject.masterFxParameters = juce::var();
                                safeThis->currentProject.masterFxSlotBypassed.clear();
                                safeThis->commitProjectEdit("Clear Master FX");
                                return;
@@ -1884,9 +1928,9 @@ void MixerComponent::MasterStrip::showFxMenu()
                                }
 
                                if (existingIndex >= 0)
-                                   removeFxSlotAt(safeThis->currentProject.masterFxChain, safeThis->currentProject.masterFxSlotBypassed, existingIndex);
+                                   removeFxSlotAt(safeThis->currentProject.masterFxParameters, safeThis->currentProject.masterFxChain, safeThis->currentProject.masterFxSlotBypassed, existingIndex);
                                else
-                                   appendFxSlot(safeThis->currentProject.masterFxChain, safeThis->currentProject.masterFxSlotBypassed, reference);
+                                   appendFxSlot(safeThis->currentProject.masterFxParameters, safeThis->currentProject.masterFxChain, safeThis->currentProject.masterFxSlotBypassed, reference);
 
                                safeThis->commitProjectEdit("Update Master FX Chain");
                                return;
@@ -1983,6 +2027,8 @@ void MixerComponent::MasterStrip::moveEffectToInsertIndex(int sourceIndex, int i
     const auto movedReference = currentProject.masterFxChain[sourceIndex];
     const auto movedBypassed = fxSlotBypassed(currentProject.masterFxSlotBypassed, sourceIndex);
 
+    currentProject.masterFxParameters = insertSettings::reorder(currentProject.masterFxParameters, currentProject.masterFxChain,
+        sourceIndex, adjustedInsertIndex > sourceIndex ? adjustedInsertIndex-1 : adjustedInsertIndex);
     currentProject.masterFxChain.remove(sourceIndex);
     if (juce::isPositiveAndBelow(sourceIndex, static_cast<int>(currentProject.masterFxSlotBypassed.size())))
         currentProject.masterFxSlotBypassed.erase(currentProject.masterFxSlotBypassed.begin() + sourceIndex);
@@ -2046,6 +2092,7 @@ void MixerComponent::MasterStrip::commitProjectEdit(const juce::String& actionNa
     }
     auto updated = projectGetter();
     updated.masterFxChain = currentProject.masterFxChain;
+    updated.masterFxParameters = currentProject.masterFxParameters;
     updated.masterFxSlotBypassed = currentProject.masterFxSlotBypassed;
     updated.masterFxBypassed = currentProject.masterFxBypassed;
     projectWriter(updated, true, actionName);

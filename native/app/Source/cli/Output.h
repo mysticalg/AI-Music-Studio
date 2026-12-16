@@ -2,6 +2,8 @@
 #include "Edit.h"
 #if JUCE_WINDOWS
 #include <windows.h>
+#elif JUCE_MAC
+#include <stdio.h>
 #elif JUCE_LINUX
 #include <fcntl.h>
 #include <stdio.h>
@@ -109,6 +111,8 @@ inline var render(Args& args, Library& library)
     for (int i = 0; i < (stems ? count : 1); ++i)
     {
         int index = stems ? i : only;
+        if (index >= 0)
+            for (auto& folder : p.trackFolders) folder.mute = folder.solo = false;
         if (index >= 0)
             for (int k = 0; k < count; ++k)
             {

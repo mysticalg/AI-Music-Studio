@@ -39,6 +39,7 @@ public:
 
     void refreshFromModel();
     void repaintPlayhead(int previousTick);
+    void followPlayhead();
     int lastPaintedTick = -1;
     void setHorizontalZoom(float pixelsPerBarIn);
     float getHorizontalZoom() const noexcept;
@@ -98,7 +99,8 @@ private:
     float rulerHeight() const;
     float laneHeight() const;
     float trackClipTop(int trackIndex, const ProjectState& state) const;
-    float trackTotalHeight(int trackIndex, const ProjectState& state) const;
+    // All clip positions in a repaint share the same visible row lookup.
+    const std::vector<int>* paintTrackRows = nullptr;
     bool hitTestTrackLane(float y, int& outTrackIndex, juce::String& outAutomationTarget) const;
     DragMode hitTestTransportMarker(juce::Point<float> position) const;
     float tickToX(int tick) const;

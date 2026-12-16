@@ -577,6 +577,6 @@ int verifyBundledContent()
     for (const auto& demo : demos)
         if (!checkSong(demo))
             ok = false;
-    return ok && instruments == 19 && effects == 14 && programs == 121 ? 0 : 3;
+    return ok && instruments == 19 && effects == 14 && programs == 178 ? 0 : 3;
 }
 } // namespace aims

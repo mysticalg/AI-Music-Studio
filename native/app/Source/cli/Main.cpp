@@ -49,7 +49,8 @@ var execute(Args& args)
     {
         args.finish();
         require(library.missing.isEmpty(),
-                "Missing bundles in vsti beside mutagen-cli: " + library.missing.joinIntoString(", "), 5);
+                "Missing bundles in " + bundledInstrumentsDirectory().getFullPathName() + ": "
+                    + library.missing.joinIntoString(", "), 5);
         auto probe = library.names.contains("AI Piano") ? String("AI Piano") : library.names[0];
         library.open(probe)->releaseResources();
         return obj({{"offline", true},

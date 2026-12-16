@@ -53,7 +53,7 @@ foreach ($path in @($portableRoot, $archivePath)) {
 
 New-Item -ItemType Directory -Path $releaseRoot -Force | Out-Null
 
-& (Join-Path $RepoRoot "scripts\\build_native_app.ps1") -Configuration $Configuration
+& (Join-Path $RepoRoot "scripts\\build_native_app.ps1") -Configuration $Configuration -WithCli
 if ($LASTEXITCODE -ne 0) {
     throw "Native app build failed."
 }
@@ -66,7 +66,8 @@ if (-not (Test-Path $builtExe)) {
 New-Item -ItemType Directory -Path $portableRoot -Force | Out-Null
 Copy-Item $builtExe -Destination (Join-Path $portableRoot "Mutagen.exe") -Force
 
-& python (Join-Path $RepoRoot "scripts/stage_studio_content.py") $RepoRoot $portableRoot $bundledVstDir
+$cli = Join-Path $RepoRoot "build\native-app\MutagenCLI_artefacts\$Configuration\mutagen-cli.exe"
+& python (Join-Path $RepoRoot "scripts/stage_studio_content.py") $RepoRoot $portableRoot $bundledVstDir $cli
 if ($LASTEXITCODE -ne 0) { throw "Studio demo staging failed." }
 
 Copy-Item (Join-Path $RepoRoot "README.md") -Destination $readmePath -Force

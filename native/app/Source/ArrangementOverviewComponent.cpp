@@ -826,77 +826,77 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
     g.fillRect(0.0f, 0.0f, static_cast<float>(getWidth()), topHeight);
     g.fillRect(0.0f, 0.0f, headerWidth, static_cast<float>(getHeight()));
 
-    float currentY = topHeight;
-    for (int trackIndex = 0; trackIndex < static_cast<int>(state.tracks.size()); ++trackIndex)
+    const auto displayRows = trackDisplayRows(state);
+    std::vector<int> trackRows(state.tracks.size(), -1);
+    for (int i = 0; i < (int)displayRows.size(); ++i)
     {
-        const auto& track = state.tracks[static_cast<size_t>(trackIndex)];
-        const auto baseColour = trackDisplayColour(track, trackIndex);
-        auto clipRow = juce::Rectangle<float>(headerWidth,
-                                              currentY,
-                                              static_cast<float>(getWidth()) - headerWidth,
-                                              laneHeight());
-
-        g.setColour((trackIndex % 2) == 0 ? kLaneEven : kLaneOdd);
-        g.fillRect(clipRow);
-        g.setColour(baseColour.withAlpha(0.10f));
-        g.fillRect(clipRow);
-
-        const auto label = track.name.isNotEmpty() ? track.name : "Track " + juce::String(trackIndex + 1);
-        g.setColour(juce::Colour::fromRGB(182, 190, 201));
-        g.setFont(ui::font());
-        if (!hasTrackList) g.drawText(label,
-                   6,
-                   juce::roundToInt(currentY),
-                   juce::roundToInt(headerWidth) - 8,
-                   juce::roundToInt(laneHeight()),
-                   juce::Justification::centredLeft,
-                   true);
-
-        g.setColour(juce::Colour::fromRGB(46, 52, 64));
-        g.drawHorizontalLine(juce::roundToInt(currentY), 0.0f, static_cast<float>(getWidth()));
-
-        currentY += laneHeight();
-        const auto visibleTargets = visibleArrangementAutomationTargets(track);
-        for (int laneIndex = 0; laneIndex < visibleTargets.size(); ++laneIndex)
+        const auto& row = displayRows[(size_t)i];
+        if (row.track >= 0 && row.automationTarget.isEmpty()) trackRows[(size_t)row.track] = i;
+    }
+    const juce::ScopedValueSetter<const std::vector<int>*> paintRows(paintTrackRows, &trackRows);
+    float currentY = topHeight;
+    for (const auto& row : displayRows)
+    {
+        const auto bounds = juce::Rectangle<float>(0, currentY, (float)getWidth(), laneHeight());
+        if (row.folder >= 0)
         {
-            const auto target = visibleTargets[laneIndex];
-            const auto* lane = findTrackAutomationLane(track, target);
-            auto laneRow = juce::Rectangle<float>(headerWidth,
-                                                  currentY,
-                                                  static_cast<float>(getWidth()) - headerWidth,
-                                                  laneHeight());
-
-            auto laneFill = ((trackIndex + laneIndex) % 2) == 0
-                ? kLaneOdd.brighter(0.03f)
-                : kLaneEven.darker(0.03f);
-            laneFill = laneFill.interpolatedWith(baseColour.withAlpha(0.16f), 0.35f);
-            if (lane != nullptr && !lane->enabled)
-                laneFill = laneFill.darker(0.18f);
-
-            g.setColour(laneFill);
-            g.fillRect(laneRow);
-
-            auto laneLabel = automationTargetLabel(track, target);
-            if (lane != nullptr && !lane->enabled)
-                laneLabel << " (Byp)";
-
-            g.setColour(juce::Colour::fromRGB(154, 163, 179));
-            g.setFont(ui::tinyFont());
-            if (!hasTrackList) g.drawText(laneLabel,
-                       14,
-                       juce::roundToInt(currentY),
-                       juce::roundToInt(headerWidth) - 18,
-                       juce::roundToInt(laneHeight()),
-                       juce::Justification::centredLeft,
-                       true);
-
-            g.setColour(juce::Colour::fromRGB(40, 46, 58));
-            g.drawHorizontalLine(juce::roundToInt(currentY), 0.0f, static_cast<float>(getWidth()));
-            currentY += laneHeight();
+            const auto& folder = state.trackFolders[(size_t)row.folder];
+            g.setColour(juce::Colour(0xff283544));
+            g.fillRect(bounds);
+            // Show a summary on a folded row without creating editable clips.
+            if (folder.collapsed)
+            {
+                auto drawRange = [&](int track, int start, int end)
+                {
+                    if (!juce::isPositiveAndBelow(track, (int)state.tracks.size())) return;
+                    const auto& member = state.tracks[(size_t)track];
+                    if (member.folderId != folder.id) return;
+                    const auto x = tickToX(start);
+                    const auto h = juce::jmin(8.f, laneHeight() * 0.22f);
+                    g.setColour(trackDisplayColour(member, track).withAlpha(0.55f));
+                    g.fillRect(x, bounds.getBottom()-h-2, juce::jmax(1.f, tickToX(end)-x-1.f), h);
+                };
+                for (const auto& section : state.midiSections)
+                    drawRange(section.trackIndex, section.startTick, section.startTick+section.lengthTicks);
+                for (const auto& clip : state.sampleClips)
+                    drawRange(clip.trackIndex, secondsToTick(state, clip.startSec),
+                              secondsToTick(state, clip.startSec+clip.durationSec));
+            }
+            g.setColour(juce::Colour(0xffb4cce4));
+            g.setFont(ui::strongFont());
+            auto label = bounds.withTrimmedLeft(hasTrackList ? headerWidth + 6 : 6);
+            if (folder.collapsed) label = label.withTrimmedBottom(juce::jmin(10.f, laneHeight()*0.25f));
+            g.drawText(folder.name, label, juce::Justification::centredLeft, true);
         }
-
-        g.setColour(juce::Colour::fromRGB(46, 52, 64));
-        g.drawHorizontalLine(juce::roundToInt(currentY), 0.0f, static_cast<float>(getWidth()));
+        else
+        {
+            const auto& track = state.tracks[(size_t)row.track];
+            const auto colour = trackDisplayColour(track, row.track);
+            const bool automation = row.automationTarget.isNotEmpty();
+            const auto* lane = automation ? findTrackAutomationLane(track, row.automationTarget) : nullptr;
+            const bool bypassed = lane != nullptr && !lane->enabled;
+            auto fill = row.track % 2 ? kLaneOdd : kLaneEven;
+            if (bypassed) fill = fill.darker(0.18f);
+            const auto laneArea = bounds.withTrimmedLeft(headerWidth);
+            g.setColour(fill);
+            g.fillRect(laneArea);
+            g.setColour(colour.withAlpha(automation ? 0.045f : 0.10f));
+            g.fillRect(laneArea);
+            if (!hasTrackList)
+            {
+                g.setColour(juce::Colour(automation ? 0xff9aa3b3 : 0xffb6bec9));
+                g.setFont(automation ? ui::tinyFont() : ui::font());
+                auto label = automation ? automationTargetLabel(track, row.automationTarget) : track.name;
+                if (label.isEmpty()) label = "Track " + juce::String(row.track+1);
+                if (bypassed) label << " (Byp)";
+                const int inset = automation ? 14 : 6;
+                g.drawText(label, inset, juce::roundToInt(currentY), juce::roundToInt(headerWidth)-inset-2,
+                           juce::roundToInt(laneHeight()), juce::Justification::centredLeft, true);
+            }
+        }
+        g.setColour(juce::Colour(0xff2e3440));
+        g.drawHorizontalLine(juce::roundToInt(currentY), 0, (float)getWidth());
+        currentY += laneHeight();
     }
 
     const auto totalBars = displayedBarCount();
@@ -1075,6 +1075,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
     for (int trackIndex = 0; trackIndex < static_cast<int>(state.tracks.size()); ++trackIndex)
     {
         const auto& track = state.tracks[static_cast<size_t>(trackIndex)];
+        if (trackRows[(size_t)trackIndex] < 0) continue;
         const auto visibleTargets = visibleArrangementAutomationTargets(track);
         if (visibleTargets.isEmpty())
             continue;
@@ -1252,6 +1253,7 @@ void ArrangementOverviewComponent::mouseDown(const juce::MouseEvent& event)
     const auto hitSampleClipIndex = hitTestSampleClip(event.position, hitEdge);
     const auto hitSectionIndex = hitTestMidiSection(event.position, hitEdge);
     contextMenuTrackIndex = hitTrackIndex >= 0 ? hitTrackIndex : yToTrackIndex(event.position.y);
+    if (contextMenuTrackIndex < 0) return;
     contextMenuTick = xToSnapStartTick(event.position.x);
     if (event.mods.isPopupMenu())
     {
@@ -1665,9 +1667,7 @@ void ArrangementOverviewComponent::mouseDrag(const juce::MouseEvent& event)
         if (dragMode == DragMode::moveSampleClip)
         {
             const auto requestedStartTick = juce::jmax(0, xToSnapStartTick(event.position.x) - dragOffsetTick);
-            const auto requestedTrackIndex = juce::jlimit(0,
-                                                          juce::jmax(0, static_cast<int>(previewProject.tracks.size()) - 1),
-                                                          yToTrackIndex(event.position.y));
+            const auto requestedTrackIndex = yToTrackIndex(event.position.y);
             clip.startSec = tickToSeconds(beforeProject, requestedStartTick);
             if (juce::isPositiveAndBelow(requestedTrackIndex, static_cast<int>(previewProject.tracks.size()))
                 && previewProject.tracks[static_cast<size_t>(requestedTrackIndex)].trackType.equalsIgnoreCase("sample"))
@@ -1747,10 +1747,22 @@ void ArrangementOverviewComponent::mouseDrag(const juce::MouseEvent& event)
     if (dragMode == DragMode::moveSection)
     {
         const auto requestedAnchorStartTick = juce::jmax(0, xToSnapStartTick(event.position.x) - dragOffsetTick);
-        const auto targetTrackIndex = juce::jlimit(0,
-                                                   juce::jmax(0, static_cast<int>(previewProject.tracks.size()) - 1),
-                                                   yToTrackIndex(event.position.y));
-        const auto trackCount = static_cast<int>(previewProject.tracks.size());
+        // Move selections in displayed order, skipping headers and hidden members.
+        const auto targetTrackIndex = yToTrackIndex(event.position.y);
+        std::vector<int> visibleTracks;
+        std::vector<int> order(previewProject.tracks.size(), -1);
+        for (const auto& row : trackDisplayRows(previewProject))
+        {
+            if (row.track < 0 || row.automationTarget.isNotEmpty()) continue;
+            order[(size_t)row.track] = (int)visibleTracks.size();
+            visibleTracks.push_back(row.track);
+        }
+        auto visualIndex = [&](int index)
+        {
+            return juce::isPositiveAndBelow(index, (int)order.size()) ? order[(size_t)index] : -1;
+        };
+        const int trackCount = (int)visibleTracks.size();
+        bool canMoveVertically = visualIndex(targetTrackIndex) >= 0 && visualIndex(dragAnchorTrackIndex) >= 0;
 
         auto minimumBaseStartTick = std::numeric_limits<int>::max();
         auto minimumBaseTrackIndex = std::numeric_limits<int>::max();
@@ -1758,15 +1770,17 @@ void ArrangementOverviewComponent::mouseDrag(const juce::MouseEvent& event)
         for (size_t index = 0; index < draggedSectionBaseStartTicks.size(); ++index)
         {
             minimumBaseStartTick = juce::jmin(minimumBaseStartTick, draggedSectionBaseStartTicks[index]);
-            minimumBaseTrackIndex = juce::jmin(minimumBaseTrackIndex, draggedSectionBaseTrackIndices[index]);
-            maximumBaseTrackIndex = juce::jmax(maximumBaseTrackIndex, draggedSectionBaseTrackIndices[index]);
+            const auto base = visualIndex(draggedSectionBaseTrackIndices[index]);
+            if (base < 0) canMoveVertically = false;
+            minimumBaseTrackIndex = juce::jmin(minimumBaseTrackIndex, base);
+            maximumBaseTrackIndex = juce::jmax(maximumBaseTrackIndex, base);
         }
 
         auto tickDelta = requestedAnchorStartTick - dragAnchorStartTick;
         if (minimumBaseStartTick != std::numeric_limits<int>::max())
             tickDelta = juce::jmax(tickDelta, -minimumBaseStartTick);
 
-        auto trackDelta = targetTrackIndex - dragAnchorTrackIndex;
+        auto trackDelta = visualIndex(targetTrackIndex) - visualIndex(dragAnchorTrackIndex);
         if (minimumBaseTrackIndex != std::numeric_limits<int>::max()
             && maximumBaseTrackIndex != std::numeric_limits<int>::min()
             && trackCount > 0)
@@ -1784,9 +1798,9 @@ void ArrangementOverviewComponent::mouseDrag(const juce::MouseEvent& event)
 
             auto& draggedSection = previewProject.midiSections[static_cast<size_t>(sectionIndex)];
             draggedSection.startTick = juce::jmax(0, draggedSectionBaseStartTicks[index] + tickDelta);
-            draggedSection.trackIndex = juce::jlimit(0,
-                                                     juce::jmax(0, trackCount - 1),
-                                                     draggedSectionBaseTrackIndices[index] + trackDelta);
+            const auto base = draggedSectionBaseTrackIndices[index];
+            draggedSection.trackIndex = canMoveVertically
+                ? visibleTracks[(size_t)(visualIndex(base)+trackDelta)] : base;
         }
         previewDirty = true;
         repaint();
@@ -1831,9 +1845,8 @@ void ArrangementOverviewComponent::mouseDrag(const juce::MouseEvent& event)
                                             xToSnapEndTick(event.position.x));
         const auto lengthTicks = juce::jmax(kMinSequenceSnapTicks, dragEndTick - createStartTick);
         section.lengthTicks = lengthTicks;
-        section.trackIndex = juce::jlimit(0,
-                                          juce::jmax(0, static_cast<int>(previewProject.tracks.size()) - 1),
-                                          yToTrackIndex(event.position.y));
+        const int destination = yToTrackIndex(event.position.y);
+        if (destination >= 0) section.trackIndex = destination;
         if (auto* pattern = findMidiPattern(previewProject, section.patternId))
             pattern->lengthTicks = lengthTicks;
         repaint();
@@ -2194,15 +2207,7 @@ void ArrangementOverviewComponent::updateContentSize()
     const auto width = juce::roundToInt(tickToX(displayedBarCount() * ticksPerBar(displayedProject())));
     auto totalHeight = rulerHeight();
     const auto& state = displayedProject();
-    if (state.tracks.empty())
-    {
-        totalHeight += laneHeight();
-    }
-    else
-    {
-        for (int trackIndex = 0; trackIndex < static_cast<int>(state.tracks.size()); ++trackIndex)
-            totalHeight += trackTotalHeight(trackIndex, state);
-    }
+    totalHeight += laneHeight() * juce::jmax(1, (int)trackDisplayRows(state).size());
 
     if (hasTrackList) totalHeight += laneHeight() + (float) bottomPadding; // table's Add Track row
     const auto height = juce::roundToInt(totalHeight);
@@ -2226,62 +2231,37 @@ float ArrangementOverviewComponent::laneHeight() const
 
 float ArrangementOverviewComponent::trackClipTop(int trackIndex, const ProjectState& state) const
 {
-    auto top = rulerHeight();
-    const auto clampedTrackIndex = juce::jlimit(0, static_cast<int>(state.tracks.size()), trackIndex);
-    for (int index = 0; index < clampedTrackIndex; ++index)
-        top += trackTotalHeight(index, state);
-    return top;
+    const int row = paintTrackRows && juce::isPositiveAndBelow(trackIndex, (int)paintTrackRows->size())
+        ? (*paintTrackRows)[(size_t)trackIndex] : trackDisplayRowIndex(state, trackIndex);
+    return row < 0 ? -laneHeight() : rulerHeight() + row * laneHeight();
 }
 
-float ArrangementOverviewComponent::trackTotalHeight(int trackIndex, const ProjectState& state) const
-{
-    if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(state.tracks.size())))
-        return laneHeight();
-
-    const auto& track = state.tracks[static_cast<size_t>(trackIndex)];
-    if (track.arrangementVisibleAutomationTargets.isEmpty()) return laneHeight();
-    const auto visibleTargets = visibleArrangementAutomationTargets(track);
-    return laneHeight() * static_cast<float>(1 + visibleTargets.size());
-}
-
-bool ArrangementOverviewComponent::hitTestTrackLane(float y,
-                                                    int& outTrackIndex,
+bool ArrangementOverviewComponent::hitTestTrackLane(float y, int& outTrackIndex,
                                                     juce::String& outAutomationTarget) const
 {
     outTrackIndex = -1;
     outAutomationTarget.clear();
+    if (y < rulerHeight()) return false;
+    const auto rows = trackDisplayRows(displayedProject());
+    const int row = (int)((y-rulerHeight()) / laneHeight());
+    if (!juce::isPositiveAndBelow(row, (int)rows.size()) || rows[(size_t)row].track < 0) return false;
+    outTrackIndex = rows[(size_t)row].track;
+    outAutomationTarget = rows[(size_t)row].automationTarget;
+    return true;
+}
 
-    const auto& state = displayedProject();
-    if (state.tracks.empty() || y < rulerHeight())
-        return false;
-
-    auto currentY = rulerHeight();
-    for (int trackIndex = 0; trackIndex < static_cast<int>(state.tracks.size()); ++trackIndex)
-    {
-        const auto clipBottom = currentY + laneHeight();
-        if (y >= currentY && y < clipBottom)
-        {
-            outTrackIndex = trackIndex;
-            return true;
-        }
-
-        currentY = clipBottom;
-        const auto visibleTargets = visibleArrangementAutomationTargets(state.tracks[static_cast<size_t>(trackIndex)]);
-        for (const auto& target : visibleTargets)
-        {
-            const auto laneBottom = currentY + laneHeight();
-            if (y >= currentY && y < laneBottom)
-            {
-                outTrackIndex = trackIndex;
-                outAutomationTarget = target;
-                return true;
-            }
-
-            currentY = laneBottom;
-        }
-    }
-
-    return false;
+void ArrangementOverviewComponent::followPlayhead()
+{
+    if (dragMode != DragMode::none) return;
+    auto* viewport = findParentComponentOfClass<juce::Viewport>();
+    if (!viewport || !isShowing()) return;
+    const int width = viewport->getMaximumVisibleWidth();
+    if (width <= 0) return;
+    const int x = juce::roundToInt(tickToX(project().playheadTick));
+    const int left = viewport->getViewPositionX();
+    const int margin = juce::jmin(48, width / 8);
+    if (x < left + margin || x > left + width - margin)
+        viewport->setViewPosition(juce::jmax(0, x-width/5), viewport->getViewPositionY());
 }
 
 bool ArrangementOverviewComponent::isInterestedInFileDrag(const juce::StringArray& files)
@@ -2384,12 +2364,20 @@ int ArrangementOverviewComponent::yToTrackIndex(float y) const
     if (hitTestTrackLane(y, trackIndex, automationTarget))
         return trackIndex;
 
-    const auto trackCount = static_cast<int>(displayedProject().tracks.size());
-    if (trackCount <= 0)
-        return -1;
+    const auto rows = trackDisplayRows(displayedProject());
+    if (y >= rulerHeight() && y < rulerHeight() + (float)rows.size()*laneHeight())
+        return -1; // Folder headers must never redirect edits to a different track.
     if (y < rulerHeight())
-        return 0;
-    return trackCount - 1;
+    {
+        for (const auto& row : rows)
+            if (row.track >= 0) return row.track;
+    }
+    else
+    {
+        for (auto it = rows.rbegin(); it != rows.rend(); ++it)
+            if (it->track >= 0) return it->track;
+    }
+    return -1;
 }
 
 int ArrangementOverviewComponent::displayedBarCount() const

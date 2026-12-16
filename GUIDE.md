@@ -2,17 +2,21 @@
 
 ## Install Mutagen
 
-Choose your [Mutagen 0.4.4 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.4) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
+Choose your [Mutagen 0.4.5 installer](https://mysticalg.github.io/AI-Music-Studio/#downloads) or expand **Portable builds & requirements** for an archive. The [release page](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.5) lists the matching SHA-256 checksums. The installers are unsigned, so your system may show a warning or block installation. The Mac app has an ad hoc signature and is not notarized.
 
 - **Windows x64** — Run the EXE and launch Mutagen from the Start menu. To use the ZIP, extract the entire folder before running `Mutagen.exe`.
 - **macOS on Apple silicon** — Open the PKG to install `Mutagen.app` in Applications. The ZIP contains the same complete app. This build requires an Apple silicon Mac.
 - **Ubuntu 24.04 x64** — Open the DEB with your package installer, or run the following command from the download directory. Launch Mutagen from the applications menu. The portable TAR.GZ uses the same system libraries. Extract the whole folder and run the `Mutagen` executable inside it.
 
 ```sh
-sudo apt install ./Mutagen-v0.4.4-linux-amd64.deb
+sudo apt install ./Mutagen-v0.4.5-linux-amd64.deb
 ```
 
 Open **File → Demo Songs** and choose *Night Bus* for a slower groove or *Slipstream* for 180 BPM drum and bass. Use **Save As** to make your own copy. All ten songs use the included instruments. The Windows and Linux builds keep `Demos` and `vsti` beside the executable. On Mac, both are inside the app.
+
+## Run the offline tools
+
+Every installer and portable download includes the [Mutagen command-line tool](https://github.com/mysticalg/AI-Music-Studio/blob/v0.4.5/native/app/CLI.md). It uses the same bundled instruments as the desktop studio. Look for `Mutagen-CLI.md` next to the program on Windows and Linux. On Mac, the documentation, example sounds and importer are in `Mutagen.app/Contents/Resources`. You can create and edit arrangements, inspect folders and render stems without opening the studio.
 
 ## Play the new instruments
 
@@ -20,13 +24,13 @@ Open **AI VEC1 Drum Pads**. The first menu includes **Linn Mix**, a layered drum
 
 For independent mixer processing, choose **LinnDrum / Studio** and step through to the **Direct** sounds. Use the wire mic and dry shell on different tracks. Add **AI Gated Room** after EQ. Set Threshold so that the loud hits open the gate, set Hold for the room length and listen to Release against the next beat. Some local installations have extra user kits. The downloadable projects use included sounds.
 
-**Live Room** adds 112 recorded strikes to VEC. Choose Auto for alternating takes that follow your playing dynamics. Use a pad’s arrows to lock one take. In **AI Sampler**, use the Session menu for four electric bass sounds, Muted Wire, Analog Horn, Bow Ensemble, Prism Lead and Low Rev. Choose Original to return to the six Source programs. See the [playing guide and recording credits](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.4/tools/Session.md) for more detail.
+**Live Room** adds 112 recorded strikes to VEC. Choose Auto for alternating takes that follow your playing dynamics. Use a pad’s arrows to lock one take. In **AI Sampler**, use the Session menu for four electric bass sounds, Muted Wire, Analog Horn, Bow Ensemble, Prism Lead and Low Rev. Choose Original to return to the six Source programs. See the [playing guide and recording credits](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/tools/Session.md) for more detail.
 
 **AI Clean Guitar** models a plucked string, two pickups and an amplifier. Click and drag on the fretboard, then try *Single coil funk*. Pedal sets the centre of the wah. Touch opens it according to pick velocity. Use the modulation wheel for vibrato. Double-click a knob to restore the current patch value.
 
 On the synths, try the Pitch page for glide, vibrato and pitch bend. Choose a log envelope on the Envelopes page and watch the attack and release graph as you edit. Earlier sessions retain their original settings.
 
-## Remix Phase Lines
+## Work with timing and dynamics
 
 1. In **Borrowed Light**, move **Swing** beside the tempo control. Open **Timing** to see how the groove changes between sections. In **Salt Lanterns**, watch the tempo travel from 68 up to 76 BPM and back down to 66.
 2. Set the locators around a passage, choose **Ramp**, **Curve** or **Triangle**, and drag in either timing lane. Use **Clear tempo** or **Clear swing** to remove that lane's automation. Undo restores the previous edit.
@@ -39,13 +43,13 @@ On the synths, try the Pitch page for glide, vibrato and pitch bend. Choose a lo
 
    Choose **Output ceiling (sample peak)** to catch transient peaks after the master fader, DC cut and width. The ten songs use −1.5 dBFS. Both channels share one gain envelope with instant attack and a 40 ms release. The ceiling adds no lookahead delay. Leave extra headroom for intersample peaks and lossy encoding. All three controls are saved with the project, apply to WAV export and follow Master bypass. Earlier sessions open at 100% width with DC removal off and retain any saved ceiling.
 
-The [online player](https://mysticalg.github.io/AI-Music-Studio/#listen) opens on the covers. **Play all** advances through the current list. Click a waveform to seek. The .aims link downloads a portable arrangement. Some recordings use local kits or guest synths.
+The [Covers player](https://mysticalg.github.io/AI-Music-Studio/#covers) starts with **Firestarter**. Press **Play all** to hear the nine covers, or click a waveform to skip ahead. Download the **.aims** beside any track and open it in Mutagen. The projects use factory sounds, so some drum kits and effects differ from the online mixes.
 
 ## Compare the effects
 
-Open the [effect player](https://mysticalg.github.io/AI-Music-Studio/#effects), select an insert and press **Play**. Switch between **Dry** and **FX on** in the middle of a phrase. Both clips start on the same sample and use matched listening levels. The player isolates a part and turns up the effect to make it easier to hear. Select the screenshot to see the settings.
+Open the [effect player](https://mysticalg.github.io/AI-Music-Studio/features.html#effects), select an insert and press **Play**. Switch between **Dry** and **FX on** in the middle of a phrase. Both clips start on the same sample and use matched listening levels. The player isolates a part and turns up the effect to make it easier to hear. Select the screenshot to see the settings.
 
-Try the [rhythm gate on Sunward](https://mysticalg.github.io/AI-Music-Studio/?fx=rhythm-gate#effects). In Mutagen, open **File → Demo Songs → Sunward**. Press **F3** and choose **Edit** on the rhythm gate in the string channel. Turn up the mix, adjust the gate depth, then press **Bypass** to bring the sustained notes back. Use **Save As** to keep your version.
+Try the [rhythm gate on Sunward](https://mysticalg.github.io/AI-Music-Studio/features.html?fx=rhythm-gate#effects). In Mutagen, open **File → Demo Songs → Sunward**. Press **F3** and choose **Edit** on the rhythm gate in the string channel. Turn up the mix, adjust the gate depth, then press **Bypass** to bring the sustained notes back. Use **Save As** to keep your version.
 
 For a stereo example, open *Salt Lanterns* and compare the left and right divisions on the delay. With **Sync** selected, the echoes follow changes on the tempo lane. The parametric and graphic equalizers both show the input and output spectrum while their editors are open.
 
@@ -55,7 +59,7 @@ For a stereo example, open *Salt Lanterns* and compare the left and right divisi
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Ten editable songs, 19 instruments, 14 effects, 121 factory programs, 10 modeled kits and the Studio Kit with 59 original samples
+- Ten editable songs, 19 instruments with 178 programs, 14 effects with 84 presets, 10 modeled kits and the Studio Kit with 59 original samples
 
 ## Build from source on Windows
 
@@ -94,6 +98,8 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 
 ## Sequencer
 
+Turn on **Follow** to keep the playback locator visible in the arrangement. The view moves horizontally when the locator approaches the edge or loops back. You can turn Follow off while playing to work elsewhere. Mutagen remembers this preference between sessions.
+
 - New pattern size defaults to `1 bar`.
 - Sequencer snap is independent from piano-roll quantize.
 - Pattern clips can be drawn, moved, resized, duplicated, pasted, glued, or erased.
@@ -119,12 +125,29 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 
 ## Tracks and mixer
 
+Use **New folder** above the tracks to create a group. Right-click a track, choose **Move to Folder** and select the group, or create one from that menu. The triangle on a folder header folds the tracks and their automation lanes without changing playback. Right-click the header to rename or remove the folder. Removing it keeps its tracks.
+
+Folder **M** mutes every member. Folder **S** adds its members to the solo selection. Individual mutes still apply. The buttons above the tracks change from **Mute all** and **Solo all** to **Unmute all** and **Unsolo all** when any corresponding switch is active. Each clears both track and folder switches of that kind in one undoable edit.
+
+Projects in format 13 store the folder assignments and their switches. Older projects open with all tracks ungrouped. Choose **Save As** to keep a copy for earlier releases.
+
 - Mute and solo live in the first track columns.
 - The `V` column shows or hides the live VST editor window.
 - The `Vol` strip beside the track name shows level and opens the mixer on click.
 - Mixer meters and transport meters come from the native shared engine.
 - An **A** beside a fader level means volume automation is active. The fader scales the whole curve. Pull it down to silence the channel, or double-click to restore the programmed level. Hover over the fader to read the trim in dB. The pan knob offsets a pan curve in the same way. Both changes can be undone, saved and exported.
-- F2 brings up transport, F3 brings up the mixer and F4 fits the song. Make the mixer taller to show more effect slots.
+- F2 brings up transport, F3 brings up the mixer, F4 fits the song and F5 toggles Spectrum. Make the mixer taller to show more effect slots.
+
+## Compare a track, folder and master
+
+1. Choose **File → Demo Songs → Sunward**. Group the first four percussion tracks in a folder named **Drums**. Start playback around bar 33 and select **Foundation / bass**.
+2. Press **F5** or choose **Windows → Spectrum**. Select **Drums** in the folder menu. The track is blue, the folder purple and the master green. Toggle any of the three labels to hide a curve. Use the spectrum buttons on the mixer strips for individual tracks or the master. You can also right-click a track or folder and choose **Show track spectrum** or **Show folder spectrum**.
+3. Hover over the bass peak to read its frequency and note. Scroll to zoom, drag to pan and double-click to return to the full frequency range. Use **Peak hold** for short hits or **Freeze** to compare a single moment while the music continues. **Reset** clears the held peaks, restores the view and resumes the live display.
+4. Switch to **3D history**. Choose the track, folder or master as the source and drag to rotate and tilt the view. Follow the peaks to see how long each bass note overlaps the next kick.
+
+The track tap follows inserts, fader, pan and mute/solo. A folder shows the sum of its audible members before shared returns. The master includes the returns and final output processing. Stereo measures power in both channels. Choose Left or Right to isolate one side, Mid for the centre or Side for the difference. The 60, 84 and 108 dB ranges change the display only.
+
+[Watch both views on Firestarter](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum)
 
 ## VST workflow
 
@@ -167,25 +190,46 @@ py -3.10 -m pip install demucs basic-pitch librosa pretty_midi soundfile numpy s
 Build a portable Windows ZIP with this command.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.4
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.5
 ```
 
 Then build the Windows installer.
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.4
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.5
 ```
 
 For Mac and Linux, run the [Native desktop installers workflow](.github/workflows/native-installers.yml) with the full build selected. It produces both installers and portable archives, tests them on their native systems and saves verification reports. A manual run leaves the downloads as build artifacts.
 
 ## Studio effects
 
-Press **F3** to bring the mixer forward. Click **+** to add an insert or **Edit** to open a slot. Turn on **Bypass** for a dry comparison. Double-click a knob to restore its default.
+Press **F3**, then use **+** to insert an effect and **Edit** to see it. Start playback so the graph receives audio. Turn on **Bypass** to compare with the original.
+
+- Drag a labelled point. Its horizontal and vertical controls are shown beside the graph. The matching knobs move with it. Hold **Shift** for fine adjustments, or scroll over a point to change the wheel control shown there. Double-click a point to reset its axes.
+- For any other control, choose the parameter below the graph and drag the slider. Try moving both delay taps, dragging the compressor threshold and ratio, or shortening the hold on Gated Room.
+- Choose a preset at the top or step with the arrows. Each of the 14 effects has **Studio** and five more starting points. Try **Tape slap** and **Dub throw** in Delay, or **Drum punch** and **Bus glue** in Compressor. Preset changes keep the existing bypass state.
+- Choose **Save…**, enter a name and recall it under **My presets**. Use **Refresh presets** in another open instance or **Show preset folder** to find the files. A project stores the actual settings, so it opens on another machine without your personal preset files. Repeated instances of one effect keep independent settings.
+
+### Shape the sound
+
+The parametric EQ has independent **Low cut** and **High cut** filters. Both start off. The low cut reduces rumble below its frequency with a fourth-order filter. The high cut rolls off the top end with an eighth-order filter. Both are Butterworth filters, about 3 dB down at the cutoff. Double-click either knob to return to Off.
 
 - **Parametric EQ** provides 3, 5 or 7 bands. **Graphic EQ** provides 3, 6, 12, 24 or 48 bands. The lower display shows pre-EQ and post-EQ spectra.
 - **Delay** has independent left and right divisions, filters and feedback. Choose **Sync** to follow the tempo, including tempo ramps, or **Free** to set seconds. In **Sync**, D means dotted and T means triplet.
+  **Pattern** defaults to **Dual**, where each side repeats at its own time. Choose **Staggered** for alternating echoes. Left time sets the first left echo and Right time sets the first right echo and the interval between repeats on each side. For example, with 0.33 s on the left and 0.66 s on the right, the next left echo lands at 0.99 s. The two channels retain their own feedback and filter settings.
+  **Fine L** and **Fine R** offset each time by up to 5 ms in either direction, in 0.01 ms steps. These adjustments work in both clock modes. Double-click to return to zero.
 - **Chorus**, **Flanger**, **Phaser**, **Reverb** and **Rhythm Gate** also follow the song clock. Try the gate on *Tidal Glass*.
 - Use the stereo-linked **Compressor** on a single channel, or use the independent master dynamics controls for the whole song.
 - **Overdrive**, **Distortion**, **Amp Emulator** and **Bit Crusher** each have a wet/dry mix. Try a small amount on the bass in *Slipstream* or the rhythm guitar in *Arcade Romance*.
 
 The songs use instrument output gain lanes for section changes. The track faders remain available for your mix. Use **Save As** to keep edits outside the installation folder.
+
+## VEC pads and Virus Synth
+
+On the AI VEC1 Drum Pads instrument, **Browse** loads an individual one-shot from a personal pad library. **Use kit sound** restores just that pad. Keep the personal index and audio together when moving a project. To try the four original Orbit kicks, follow the [import instructions](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/docs/PersonalPads.md) with the included `examples` folder. Restart the studio and choose **Orbit** in the browser on a kick pad.
+
+For long pads or drones in **Virus Synth**, open **Envelopes** and enable **Full note** in the Contour row. The timed Note gate and its modulation are bypassed. Set Amp Sustain above zero for a sustained sound. Note-off still starts the release. Turn Full note off to use the timed gate again. Older patches open with it off.
+
+The 40 revised Astral presets keep their existing program numbers. Start with [Astral Bass](https://mysticalg.github.io/AI-Music-Studio/features.html?instrument=virus-synth&preset=35#instruments) for the 12 Flying Into a Star sounds, or [Dancing Galaxy Bass](https://mysticalg.github.io/AI-Music-Studio/features.html?instrument=virus-synth&preset=47#instruments) for the 28 Dancing Galaxy sounds.
+
+The [Virus Synth guide](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html) covers all nine pages. Drag the amplitude and filter envelopes to edit them. On **Effects**, choose **EQ** to adjust the three bands over the live spectrum, or **FX** to shape the insert, delay and reverb. On **Vocal**, start with **Firestarter Voice**. Hold a note and drag F1–F4 to change the vowel. Move vertically for level and scroll for focus. Try **Firestarter Shout** for a more forceful attack.

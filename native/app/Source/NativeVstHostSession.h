@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ProjectModel.h"
+#include "../../analysis/Monitor.h"
 
 #include <juce_core/juce_core.h>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -57,6 +58,9 @@ public:
     void destroy();
 
     bool isReady() const noexcept;
+    // Borrow on the message thread only. Never retain across a host restart.
+    mutagen::analysis::MixFeed* mixAnalyser() const noexcept;
+    bool collectInsertEdits(ProjectState&, bool& watching, bool detach = false);
 
     juce::Result clearPluginGraph();
     juce::Result renderOfflinePluginGraph(const juce::var& tracks, int frames, juce::var& response);

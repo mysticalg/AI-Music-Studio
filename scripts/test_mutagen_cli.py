@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 import wave
@@ -41,18 +42,84 @@ class Studio(unittest.TestCase):
 
     def test_discovery(self):
         self.assertIn("stems", self.cli("--help")["help"])
-        self.assertEqual(self.cli("--version")["project_version"], 12)
+        self.assertEqual(self.cli("--version")["project_version"], 13)
         self.assertTrue(self.cli("doctor")["offline"])
         items = self.cli("plugins")["items"]
         instruments = [i["id"] for i in items if i["kind"] == "instrument"]
         self.assertEqual((len(items), len(instruments)), (33, 19))
-        self.assertEqual(sum(max(1, self.cli("presets", name)["total"]) for name in instruments), 121)
+        self.assertEqual(sum(max(1, self.cli("presets", name)["total"]) for name in instruments), 178)
+        voices = self.cli("presets", "Virus Synth")
+        self.assertEqual(voices["total"], 77)
+        self.assertEqual(voices["items"][20]["name"], "Prodigy Sub Kick")
+        self.assertEqual(voices["items"][35]["name"], "Astral Bass")
+        self.assertEqual(voices["items"][75]["name"], "Firestarter Voice")
+        self.assertEqual(voices["items"][76]["name"], "Firestarter Shout")
+        for item in items:
+            if item["kind"] == "effect":
+                self.assertEqual(self.cli("presets", item["id"])["total"], 6)
         self.assertEqual(self.cli("presets", "AI Clean Guitar", "--offset", 2, "--limit", 1)["next_offset"], 3)
         self.assertEqual(self.cli("params", "AI Delay", "--search", "fx mix")["items"][0]["name"], "FX Mix")
         self.cli("params", "unbundled", code=5)
         self.cli("inspect", code=2)
         self.cli("validate", "missing.aims", code=3)
         self.cli("plugins", "--limit", 0, code=2)
+
+    def test_independent_inserts(self):
+        self.create()
+        chain = [dict(id="AI Delay", preset="Tape slap"), dict(id="AI Delay", preset="Dub throw"),
+                 dict(id="AI Delay")]
+        self.cli("edit", "test.aims", "--ops", "-", "--out", "doubles.aims", ops=[
+            dict(op="fx", track=0, chain=chain), dict(op="fx", track="master", chain=chain)])
+        raw = self.cli("inspect", "doubles.aims", "--raw")["project"]
+        for p in [raw["tracks"][0]["vst_fx_parameters"], raw["master_fx_parameters"]]:
+            self.assertNotEqual(p["AI Delay"]["Delay Feedback"], p["AI Delay #2"]["Delay Feedback"])
+            self.assertEqual(p["AI Delay #3"], {})
+        self.cli("render", "doubles.aims", "--out", "doubles.wav", "--check-signal")
+
+    def test_effect_presets(self):
+        self.create()
+        self.cli("edit", "test.aims", "--ops", "-", "--out", "bus.aims", ops=[
+            dict(op="fx", track=0, chain=[dict(id="AI Delay", preset="Tape slap", values={"FX Mix": 18})]),
+            dict(op="fx", track="master", chain=[dict(id="AI Compressor", preset="Bus glue")])])
+        raw = self.cli("inspect", "bus.aims", "--raw")["project"]
+        delay = raw["tracks"][0]["vst_fx_parameters"]["AI Delay"]
+        self.assertAlmostEqual(delay["FX Mix"], 18)
+        self.assertAlmostEqual(delay["Delay Time"], 100 * (.09-.05) / 1.15, places=3)
+        self.assertAlmostEqual(raw["master_fx_parameters"]["AI Compressor"]["Ratio"], 100 / 19, places=3)
+        self.cli("render", "bus.aims", "--out", "bus.wav", "--check-signal")
+        self.cli("edit", "bus.aims", "--ops", "-", "--dry-run", code=4, ops=[
+            dict(op="fx", track="master", chain=[dict(id="AI Delay", preset="Missing sound")])])
+
+    def test_virus_full_note(self):
+        # A nine-second note is longer than the maximum timed oscillator gate.
+        # The new switch must preserve both the note-off and the release tail.
+        setup = {"Osc Note Length Gate": 100, "Amp Attack": 0, "Amp Sustain": 100,
+                 "Amp Release": 3, "FX Mix": 0, "Reverb Mix": 0, "Delay Send": 0,
+                 "LFO1 Enabled": 0, "LFO2 Enabled": 0, "LFO3 Enabled": 0}
+        self.cli("create", "--bpm", 120, "--ops", "-", "--out", "timed.aims", ops=[
+            dict(op="track", name="Sustained", instrument="Virus Synth", preset=0),
+            dict(op="params", track=0, values=setup),
+            dict(op="pattern", track=0, id="A", length=9600, notes=[[0, 8640, 48, 100]]),
+            dict(op="range", start=0, end=9600)])
+        self.cli("edit", "timed.aims", "--ops", "-", "--out", "full.aims", ops=[
+            dict(op="params", track=0, values={"Osc Full Note": 100})])
+        for name in ("timed", "full"):
+            self.cli("render", name + ".aims", "--rate", 44100, "--check-signal",
+                     "--out", name + ".wav")
+            pcm = self.pcm(name + ".wav")
+
+            def peak(t):
+                start = round(t * 44100) * 6
+                return max(abs(int.from_bytes(pcm[i:i+3], "little", signed=True))
+                           for i in range(start, start + 6 * 1100, 6))
+
+            self.assertGreater(peak(1), 10000)
+            if name == "full":
+                self.assertGreater(peak(8.75), 10000)
+                self.assertGreater(peak(9.01), 1000)
+            else:
+                self.assertLess(peak(8.75), 100)
+            self.assertLess(peak(9.85), 100)
 
     def test_example(self):
         ops = self.cli("operations")["example"]
@@ -161,9 +228,87 @@ class Studio(unittest.TestCase):
                          ("AI Piano", 1, 0, -0.3))
         self.cli("render", "piano.aims", "--out", "solo.wav", "--rate", 96000, "--check-signal")
 
+    def test_track_folders(self):
+        self.cli("create", "--out", "folders.aims", "--ops", "-", ops=[
+            dict(op="track", instrument="AI Piano", name="Inside"),
+            dict(op="track", instrument="AI Piano", name="Outside"),
+            dict(op="pattern", track=0, id="in", length=1920, notes=[[0,480,60,95]]),
+            dict(op="pattern", track=1, id="out", length=1920, notes=[[480,480,67,95]]),
+            dict(op="folder", id="keys", name="Keys", collapsed=True, solo=True),
+            dict(op="mix", track=0, folder="keys"), dict(op="range", start=0, end=1920)])
+        info = self.cli("validate", "folders.aims")
+        self.assertEqual([t["audible"] for t in info["tracks"]], [True,False])
+        self.assertTrue(info["folders"][0]["collapsed"])
+        self.cli("edit", "folders.aims", "--out", "muted.aims", "--ops", "-", ops=[
+            dict(op="folder", id="keys", mute=True), dict(op="mix", track=1, mute=True)])
+        self.cli("render", "muted.aims", "--out", "silent.wav", "--check-signal", code=6)
+        # Explicit track exports still work inside muted / soloed folders.
+        self.cli("render", "muted.aims", "--track", 0, "--out", "inside.wav", "--check-signal")
+        self.cli("edit", "muted.aims", "--out", "clear.aims", "--ops", "-", ops=[
+            dict(op="all_switches", mute=False, solo=False)])
+        clear = self.cli("validate", "clear.aims")
+        self.assertEqual([t["audible"] for t in clear["tracks"]], [True,True])
+        self.assertFalse(clear["folders"][0]["mute"] or clear["folders"][0]["solo"])
+        self.cli("edit", "clear.aims", "--out", "ungrouped.aims", "--ops", "-", ops=[
+            dict(op="folder", id="keys", remove=True)])
+        removed = self.cli("validate", "ungrouped.aims")
+        self.assertEqual(removed["folders"], [])
+        self.assertEqual(removed["tracks"][0]["folder_id"], "")
+        self.cli("edit", "clear.aims", "--dry-run", "--ops", "-", code=4, ops=[
+            dict(op="mix", track=0, folder="missing")])
+
+    def test_folder_combinations(self):
+        info = self.cli("create", "--out", "groups.aims", "--ops", "-", ops=[
+            dict(op="track", instrument="AI Piano", name="One"),
+            dict(op="track", instrument="AI Piano", name="Two"),
+            dict(op="track", instrument="AI Piano", name="Three"),
+            dict(op="folder", id="empty", name="Empty", solo=True),
+            dict(op="folder", id="group", name="Group"),
+            dict(op="mix", track=0, folder="group", mute=True),
+            dict(op="mix", track=1, folder="group")])
+        # An empty soloed folder must not mute the mix.
+        self.assertEqual([t["audible"] for t in info["tracks"]], [False, True, True])
+        self.cli("edit", "groups.aims", "--out", "selected.aims", "--ops", "-", ops=[
+            dict(op="folder", id="group", name="Renamed", solo=True, collapsed=True),
+            dict(op="mix", track=2, solo=True)])
+        info = self.cli("inspect", "selected.aims")
+        self.assertEqual(info["folders"][1]["name"], "Renamed")
+        self.assertEqual([t["audible"] for t in info["tracks"]], [False, True, True])
+        info = self.cli("edit", "selected.aims", "--ops", "-", "--dry-run", ops=[
+            dict(op="folder", id="group", mute=True), dict(op="all_switches", solo=False)])
+        self.assertTrue(all(not item["solo"] for item in info["folders"] + info["tracks"]))
+        self.assertEqual([t["audible"] for t in info["tracks"]], [False, False, True])
+        info = self.cli("edit", "selected.aims", "--ops", "-", "--dry-run", ops=[
+            dict(op="mix", track=1, folder=""), dict(op="all_switches", mute=False)])
+        self.assertEqual([t["audible"] for t in info["tracks"]], [True, False, True])
+        for bad in [dict(op="mix", track=0, folder=None), dict(op="all_switches"),
+                    dict(op="folder", id="no_name"), dict(op="folder", id="group", mute=1)]:
+            self.cli("edit", "groups.aims", "--ops", "-", "--dry-run", ops=[bad], code=4)
+        doc = json.loads((self.cwd / "groups.aims").read_bytes())
+        doc["project"]["track_folders"].append(doc["project"]["track_folders"][0])
+        (self.cwd / "duplicate.aims").write_text(json.dumps(doc), encoding="utf-8")
+        self.cli("validate", "duplicate.aims", code=4)
+
+    def test_release_tools(self):
+        if not INSTALLED:
+            self.skipTest("requires --installed and an unpacked studio")
+        from build_native_installers import project_version
+        version = project_version()
+        self.assertEqual(self.cli("--version")["version"], version)
+        self.assertEqual((DATA / "VERSION.txt").read_text().strip().removeprefix("v"), version)
+        for doc in ("Mutagen-CLI.md", "skills/mutagen-cli/SKILL.md", "docs/PersonalPads.md",
+                    "skills/mutagen-cli/agents/openai.yaml", "scripts/generate_orbit_kicks.py"):
+            self.assertGreater((DATA / doc).stat().st_size, 0)
+        library = self.cwd / "Pad Library"
+        subprocess.run([sys.executable, "-B", DATA / "scripts/import_pad_library.py",
+                        DATA / "examples", "--output", library], cwd=self.cwd, check=True, timeout=45)
+        rows = (library / "index.tsv").read_text(encoding="utf-8").splitlines()
+        self.assertEqual([r.split("\t")[0] for r in rows], ["36"] * 4 + ["37"] * 4)
+        self.assertEqual(len(list((library / "Audio").glob("*.wav"))), 4)
+
     def test_demos(self):
-        projects = sorted((Path(__file__).resolve().parents[1] / "distribution/Demos").glob("*.aims"))
-        self.assertTrue(projects)
+        projects = sorted((DATA / "Demos").glob("*.aims"))
+        self.assertEqual(len(projects), 10)
         for project in projects:
             with self.subTest(demo=project.name):
                 self.assertGreater(self.cli("validate", project)["notes"], 0)
@@ -176,5 +321,11 @@ class Studio(unittest.TestCase):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("exe", type=Path)
-    EXE = parser.parse_args().exe.resolve(strict=True)
+    parser.add_argument("--installed", action="store_true", help="Test the installed demos, importer and version")
+    args = parser.parse_args()
+    EXE = args.exe.resolve(strict=True)
+    INSTALLED = args.installed
+    DATA = Path(__file__).resolve().parents[1] / "distribution"
+    if INSTALLED:
+        DATA = EXE.parent.parent / "Resources" if sys.platform == "darwin" else EXE.parent
     unittest.main(argv=["test_mutagen_cli"], verbosity=2)

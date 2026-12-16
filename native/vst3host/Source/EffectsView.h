@@ -112,6 +112,7 @@ class EffectsView final : public juce::Component, private juce::Timer
     int lastClock = -1;
     int columns=0,rows=0,bandCount=-1;
     bool supported=true, graphic=false, parametric=false;
+    int cellHeight = 156;
     Param* find(const String& key)
     {
         for(auto* p:processor.getParameters())
@@ -183,6 +184,11 @@ class EffectsView final : public juce::Component, private juce::Timer
         {
             mode=find(kind+" Mode");
             add(kind+" Mode","Bands");
+            if (parametric && find("EQ Low Cut") && find("EQ High Cut"))
+            {
+                add("EQ Low Cut","Low cut");
+                add("EQ High Cut","High cut");
+            }
             if(mode)bandCount=mode->getCurrentValueAsText().getIntValue();
             columns=graphic?12:7;
             rows=graphic?4:3;
@@ -216,9 +222,14 @@ class EffectsView final : public juce::Component, private juce::Timer
             else if(kind=="Delay")
             {
                 add("Timing Mode","Clock");
-                add("Timing Division","Left sync");add("Delay Time","Left time");add("Delay Feedback","Feedback L");
+                if(find("Delay Pattern"))add("Delay Pattern","Pattern");
+                add("Timing Division","Left sync");add("Delay Time","Left time");
+                if(find("Delay Left Fine"))add("Delay Left Fine","Fine L");
+                add("Delay Feedback","Feedback L");
                 add("Delay Left Filter","Filter L");add("Delay Left Cutoff","Cutoff L");
-                add("Delay Right Division","Right sync");add("Delay Right Time","Right time");add("Delay Right Feedback","Feedback R");
+                add("Delay Right Division","Right sync");add("Delay Right Time","Right time");
+                if(find("Delay Right Fine"))add("Delay Right Fine","Fine R");
+                add("Delay Right Feedback","Feedback R");
                 add("Delay Right Filter","Filter R");add("Delay Right Cutoff","Cutoff R");
             }
             else if(kind=="Rhythm Gate")
@@ -235,13 +246,15 @@ class EffectsView final : public juce::Component, private juce::Timer
             }
             else supported=false;
             rows=kind=="Delay" || kind=="Gated Room"?2:1;
-            columns=(controls.size()-3)/rows;
+            columns=kind=="Delay"?(find("Delay Left Fine")?6:5):(controls.size()-3)/rows;
         }
         if(!supported)return;
         timing = find("Timing Mode");
         updateClock();
+        cellHeight=embedded ? (graphic?66:parametric?94:rows==2?118:144)
+                            : (graphic?95:parametric?122:156);
         setSize(graphic?896:parametric?800:kind=="Delay" || kind=="Gated Room" || columns>=6?758:660,
-                178+rows*(graphic?95:parametric?122:156));
+                178+rows*cellHeight);
         startTimerHz(20);
     }
 public:
@@ -272,7 +285,7 @@ public:
         const int top=controls.size()-rows*columns;
         const int count=bandCount>0?juce::jmin(graphic?48:columns,bandCount):columns;
         const int bandsPerRow=graphic?juce::jmin(count,24):columns;
-        const int height=graphic?(getHeight()-178)/((count+bandsPerRow-1)/bandsPerRow):parametric?122:156;
+        const int height=graphic?(getHeight()-178)/((count+bandsPerRow-1)/bandsPerRow):cellHeight;
         for(int i=0;i<controls.size();++i)
         {
             auto* c=controls[i];

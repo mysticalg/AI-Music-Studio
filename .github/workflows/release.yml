@@ -57,21 +57,27 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Compute artifact ref
+      - name: Match the download label to the studio version
         id: artifact_ref
         shell: pwsh
         run: |
-          $safeRef = "${{ github.ref_name }}" -replace '[<>:"/\\|?*\r\n]', '-'
-          $safeRef = $safeRef.Trim('-')
-          if (-not $safeRef) {
-            $safeRef = "ref"
+          $version = python -c "import sys; sys.path.insert(0, 'scripts'); from build_native_installers import project_version; print(project_version())"
+          if ($LASTEXITCODE -ne 0 -or $version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Could not read the studio version."
           }
-          "safe_ref=$safeRef" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Release tag and studio version differ."
+          }
+          "RELEASE_VERSION=v$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "safe_ref=v$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Check personal pad library imports
+        run: python -B plugins/AdvancedVSTi/scripts/test_pad_library.py
 
       - name: Package portable Windows build
         shell: pwsh
         run: |
-          $archiveOutput = & python ./scripts/build_release_package.py --repo-root $PWD --release-version "${{ github.ref_name }}" 2>&1
+          $archiveOutput = & python ./scripts/build_release_package.py --repo-root $PWD --release-version $env:RELEASE_VERSION 2>&1
           $status = $LASTEXITCODE
           $archiveOutput | ForEach-Object { Write-Host $_ }
           if ($status -ne 0) {
@@ -124,7 +130,7 @@ jobs:
       - name: Build Windows installer
         shell: pwsh
         run: |
-          $installerOutput = ./scripts/build_windows_installer.ps1 -RepoRoot $PWD -ReleaseVersion "${{ github.ref_name }}"
+          $installerOutput = ./scripts/build_windows_installer.ps1 -RepoRoot $PWD -ReleaseVersion $env:RELEASE_VERSION
           $installerPath = ($installerOutput | Select-Object -Last 1).ToString().Trim()
           if (-not $installerPath) {
             throw "Installer step did not return a path."
@@ -135,7 +141,7 @@ jobs:
           "INSTALLER_PATH=$installerPath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Check installed files, effects, instruments and demo playback
-        timeout-minutes: 30
+        timeout-minutes: 45
         shell: pwsh
         run: python ./scripts/check_windows_installer.py "$env:INSTALLER_PATH" "$env:ARCHIVE_PATH"
 

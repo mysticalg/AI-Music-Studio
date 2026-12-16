@@ -2,11 +2,12 @@
 # End-to-end install test for disposable GitHub-hosted macOS and Ubuntu runners.
 set -euo pipefail
 launch="$PWD/scripts/check_native_launch.py"
+cli_checks="$PWD/scripts/test_mutagen_cli.py"
 cd release-assets
 out="$PWD/../verification"
 mkdir -p "$out"
 extracted=$(mktemp -d)
-unset MUTAGEN_VEC1_DIR
+unset MUTAGEN_VEC1_DIR MUTAGEN_PAD_LIBRARY
 
 case "$(uname -s)" in
   Darwin)
@@ -20,7 +21,9 @@ case "$(uname -s)" in
     codesign --verify --deep --strict "$extracted/Mutagen.app"
     diff -qr "$extracted/Mutagen.app" "$app"
     lipo -archs "$app/Contents/MacOS/Mutagen" | grep arm64
+    lipo -archs "$app/Contents/MacOS/mutagen-cli" | grep arm64
     cd "$extracted"
+    python3 -B "$cli_checks" --installed "$app/Contents/MacOS/mutagen-cli"
     "$app/Contents/MacOS/Mutagen" --verify-content | tee "$out/render.txt"
     python3 "$launch" "$app/Contents/MacOS/Mutagen" "$app/Contents/Resources/Demos/Night Bus.aims" "$out"
     ;;
@@ -52,6 +55,7 @@ case "$(uname -s)" in
     done
     test -x /opt/mutagen/Mutagen
     cd "$extracted"
+    xvfb-run -a python3 -B "$cli_checks" --installed /opt/mutagen/mutagen-cli
     xvfb-run -a /opt/mutagen/Mutagen --verify-content | tee "$out/render.txt"
     xvfb-run -a -s "-screen 0 1600x1000x24" python3 "$launch" /opt/mutagen/Mutagen "/opt/mutagen/Demos/Night Bus.aims" "$out"
     ;;
@@ -59,7 +63,7 @@ case "$(uname -s)" in
 esac
 grep -Fx "Instruments=19 effects=14 demos=10" "$out/render.txt"
 test "$(grep -c ' FX signal=ok recall=ok bypass=ok' "$out/render.txt")" -eq 14
-grep -Fx "Factory programs=121" "$out/render.txt"
+grep -Fx "Factory programs=178" "$out/render.txt"
 grep -Fx "Embedded kits=11 sounding=253/253" "$out/render.txt"
 grep -Fx "Session voices=9 sounding=9/9" "$out/render.txt"
 test "$(grep -c ' pitch=ok notes=8' "$out/render.txt")" -eq 5

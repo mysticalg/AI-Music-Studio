@@ -42,7 +42,30 @@ def stage_runtime(repo: Path, stage: Path) -> None:
     raise FileNotFoundError("Install the Visual Studio x64 C++ redistributable build files")
 
 
-def stage_studio_content(repo: Path, stage: Path, *, mac_app: bool = False) -> None:
+def stage_tools(repo: Path, data: Path, binary_dir: Path, cli: Path) -> None:
+    """Copy only the release tools and the four synthesised example sounds."""
+    if not cli.is_file() or not os.access(cli, os.X_OK):
+        raise ValueError(f"Missing executable command-line tool: {cli}")
+    shutil.copy2(cli, binary_dir / cli.name)
+    plugin = repo / "plugins/AdvancedVSTi"
+    files = [
+        (repo / "native/app/CLI.md", "Mutagen-CLI.md"),
+        (repo / "native/app/skills/mutagen-cli/SKILL.md", "skills/mutagen-cli/SKILL.md"),
+        (repo / "native/app/skills/mutagen-cli/agents/openai.yaml", "skills/mutagen-cli/agents/openai.yaml"),
+    ]
+    for path in ("docs/PersonalPads.md", "scripts/import_pad_library.py",
+                 "scripts/test_pad_library.py", "scripts/generate_orbit_kicks.py"):
+        files.append((plugin / path, path))
+    for name in ("01 - Clean glide", "02 - Short pulse", "03 - Dark matter", "04 - Hard edge"):
+        path = f"examples/Orbit/Kicks/Orbit {name}.wav"
+        files.append((plugin / path, path))
+    for source, relative in files:
+        destination = data / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, destination)
+
+
+def stage_studio_content(repo: Path, stage: Path, cli: Path, *, mac_app: bool = False) -> None:
     content = repo / "distribution"
     songs = sorted((content / "Demos").glob("*.aims"))
     sounds = sorted((content / "StudioKit").rglob("Studio *.wav"))
@@ -59,6 +82,7 @@ def stage_studio_content(repo: Path, stage: Path, *, mac_app: bool = False) -> N
     if any(p.suffix.lower() in {".wav", ".sfz", ".sf2", ".mid", ".fxb", ".flac"} for p in vsti.rglob("*")):
         raise ValueError("Use a clean release tree without external samples or banks")
     data = stage / "Contents/Resources" if mac_app else stage
+    stage_tools(repo, data, stage / "Contents/MacOS" if mac_app else stage, cli)
     demos = data / "Demos"
     demos.mkdir(exist_ok=True)
     for song in songs:
@@ -71,7 +95,7 @@ def stage_studio_content(repo: Path, stage: Path, *, mac_app: bool = False) -> N
 
 
 if __name__ == "__main__":
-    root, stage, source = map(Path, sys.argv[1:])
+    root, stage, source, cli = map(Path, sys.argv[1:])
     check_windows_plugins(root, source)
     shutil.copytree(source, stage / "vsti")
-    stage_studio_content(root, stage)
+    stage_studio_content(root, stage, cli)

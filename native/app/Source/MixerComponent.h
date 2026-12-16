@@ -44,15 +44,25 @@ public:
                    MasterEffectEditorOpener masterEffectEditorOpenerIn = {});
     ~MixerComponent() override = default;
 
+    std::function<void(int)> onShowSpectrum; // -1 selects the stereo output.
+
     void refreshFromModel();
     void refreshSwitches(int index);
     void refreshGain(int index);
     void refreshMasterSettings(bool keyChanged);
     void refreshMeters();
+    void refreshInsertSettings();
     void paint(juce::Graphics& g) override;
     void resized() override;
 
 private:
+    class SpectrumButton final : public juce::Button
+    {
+    public:
+        explicit SpectrumButton(int track);
+        void paintButton(juce::Graphics&, bool over, bool down) override;
+    };
+
     class MeterComponent final : public juce::Component,
                                  public juce::SettableTooltipClient
     {
@@ -82,6 +92,7 @@ private:
                      TrackEffectEditorOpener trackEffectEditorOpenerIn);
 
         void applyTrack(const TrackState& track);
+        void refreshInsertSettings(const TrackState& track) { currentTrack.vstFxParameters = track.vstFxParameters; }
         void refreshSwitches(const TrackState&);
         void refreshGain(const TrackState&);
         void refreshMeter();
@@ -129,6 +140,7 @@ private:
         bool panDragging = false;
 
         juce::Label nameLabel;
+        SpectrumButton spectrumButton {trackIndex};
         juce::Label fxSummaryLabel;
         juce::Label meterLabel;
         juce::TextButton fxButton;
@@ -164,6 +176,7 @@ private:
                     MasterEffectEditorOpener masterEffectEditorOpenerIn);
 
         void applyProject(const ProjectState& project);
+        void refreshInsertSettings(const ProjectState& project) { currentProject.masterFxParameters = project.masterFxParameters; }
         void refreshGain(double gain);
         void refreshMeter();
         void paint(juce::Graphics& g) override;
@@ -209,6 +222,7 @@ private:
         bool volumeDragging = false;
 
         juce::Label nameLabel;
+        SpectrumButton spectrumButton {-1};
         juce::Label fxSummaryLabel;
         juce::Label meterLabel;
         juce::TextButton fxButton;

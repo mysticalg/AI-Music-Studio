@@ -64,7 +64,7 @@ def stage(files: Path, payload: Path, mac: bool) -> Path:
     if not os.access(binary, os.X_OK):
         raise ValueError(f"Not executable: {binary}")
     unpack_instruments(files, instruments)
-    stage_studio_content(ROOT, app, mac_app=mac)
+    stage_studio_content(ROOT, app, files / "mutagen-cli", mac_app=mac)
     shutil.copy2(files / "JUCE-LICENSE.md", data)
     (data / "VERSION.txt").write_text(project_version() + "\n", encoding="ascii")
     if len(list(instruments.rglob("*.wav"))) != 59:
@@ -83,7 +83,8 @@ def macos(app: Path, output: Path, version: str, scratch: Path) -> list[Path]:
 
     # Inserting the original kit changes the resource seal of its VST3.
     # Seal nested code first. This is an ad hoc signature, not Developer ID.
-    for bundle in sorted((app / "Contents/PlugIns").glob("*.vst3")) + [app]:
+    nested = sorted((app / "Contents/PlugIns").glob("*.vst3"))
+    for bundle in [*nested, app / "Contents/MacOS/mutagen-cli", app]:
         execute("codesign", "--force", "--sign", "-", "--timestamp=none", bundle)
     execute("codesign", "--verify", "--deep", "--strict", "--verbose=2", app)
     components = scratch / "components.plist"
@@ -107,9 +108,9 @@ def linux_dependencies(app: Path, scratch: Path) -> str:
     work = scratch / "dependencies"
     (work / "debian").mkdir(parents=True)
     (work / "debian/control").write_text("Source: mutagen\nSection: sound\n\nPackage: mutagen\nArchitecture: any\n")
-    binaries = [app / "Mutagen", *sorted((app / "vsti").rglob("*.so"))]
-    if len(binaries) != 34:
-        raise ValueError("Expected the Linux studio and 33 shared objects")
+    binaries = [app / "Mutagen", app / "mutagen-cli", *sorted((app / "vsti").rglob("*.so"))]
+    if len(binaries) != 35:
+        raise ValueError("Expected the Linux studio, CLI and 33 shared objects")
     raw = subprocess.check_output(["dpkg-shlibdeps", "-O", *map(str, binaries)], text=True, cwd=work)
     detected = next(line.split("=", 1)[1] for line in raw.splitlines() if line.startswith("shlibs:Depends="))
     dependencies = detected.split(", ")

@@ -4,18 +4,16 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "../vst3host/Source/EffectsView.h"
-#include "Spectrum.h"
+#include "../analysis/Spectrum.h"
 #include "ConsoleHardware.h"
 #include "GatedRoom.h"
+#include "ButterworthCut.h"
+#include <optional>
 
 namespace
 {
 using namespace juce;
-enum Effect
-{
-    delay = 100, room, chorus, flanger, phaser, overdrive, distortion, compressor,
-    amplifier, crusher, gate, graphic, parametric, gatedRoom
-};
+#include "InsertPresets.h"
 
 constexpr double beats[] {8., 6., 4., 8./3., 3., 2., 4./3., 1.5, 1., 2./3., .75,
                            .5, 1./3., .375, .25, 1./6., .1875, .125, 1./12.};
@@ -24,6 +22,8 @@ static StringArray divisions()
     return {"2/1","1/1D","1/1","1/1T","1/2D","1/2","1/2T","1/4D","1/4","1/4T",
             "1/8D","1/8","1/8T","1/16D","1/16","1/16T","1/32D","1/32","1/32T"};
 }
+
+#include "EffectVisualiser.h"
 
 // Stereo transposed direct form II. A mode change only alters the active
 // bands. Coefficient calculation uses a stack array, including under automation.
@@ -104,10 +104,13 @@ class Insert final : public AudioProcessor
     std::array<Float*,48> gain {};
     std::array<Float*,7> hz {}, q {};
     std::array<PeakBand,48> bands {};
+    Float *eqLowCut = nullptr, *eqHighCut = nullptr;
+    ButterworthCut<2, true> rumble;
+    ButterworthCut<4, false> treble;
     int activeBands = 0;
     struct Echo
     {
-        Float *time = nullptr, *feedback = nullptr, *cutoff = nullptr;
+        Float *time = nullptr, *feedback = nullptr, *cutoff = nullptr, *fine = nullptr;
         Choice *division = nullptr, *filter = nullptr;
         std::vector<float> ring;
         int pos = 0;
@@ -115,6 +118,9 @@ class Insert final : public AudioProcessor
         SmoothedValue<float> distance;
     };
     Echo echoes[2];
+    Choice* delayPattern = nullptr;
+    SmoothedValue<float> repeatDistance, stagger;
+    float repeatLow = 0;
     double sampleRateHz = 48000;
     float envelope = 0, lpf[2]{}, dc[2]{}, held[2]{};
     int holdRemaining = 0;
@@ -128,7 +134,8 @@ class Insert final : public AudioProcessor
     AudioBuffer<float> wet;
     SmoothedValue<float> trim, level, blend, enabled;
     bool initialise = true;
-    std::unique_ptr<StudioSpectrumFeed> spectrum;
+    mutagen::analysis::InsertFeed monitor;
+    std::unique_ptr<InsertPresets> presets;
 
     template<typename T> T* add(T* p) { addParameter(p); return p; }
     Float* knob(const String& id, const String& caption, float lo, float hi, float value)
@@ -251,11 +258,47 @@ class Insert final : public AudioProcessor
                 break;
         }
         bypass = add(new AudioParameterBool(ParameterID("STUDIOBYPASS",1),"Studio Bypass",false));
+        if (effect == delay)
+        {
+            delayPattern = menu("DELAYPATTERN","Delay Pattern",{"Dual","Staggered"},0);
+            // Retain the original 10 ms control steps and saved values. A fine
+            // offset spans the gap between adjacent steps on each channel.
+            for (int c=0; c<2; ++c)
+                echoes[c].fine = add(new Float(ParameterID(c?"DELAYFINERIGHT":"DELAYFINELEFT",1),
+                    c?"Delay Right Fine":"Delay Left Fine", NormalisableRange<float>(-5.f,5.f,.01f),
+                    0.f, AudioParameterFloatAttributes().withLabel("ms")));
+        }
+        // Append both parameters to preserve index-based automation in existing sessions.
+        if (effect == parametric)
+        {
+            auto cut = [this](const String& id, const String& label, float lo, float hi, float skew, float off)
+            {
+                auto attrs = AudioParameterFloatAttributes()
+                    .withStringFromValueFunction([off](float f, int)
+                    {
+                        return f == off ? String("Off") : String(f, f < 100.f ? 1 : 0) + " Hz";
+                    })
+                    .withValueFromStringFunction([off](const String& text)
+                    {
+                        if (text.trim().equalsIgnoreCase("off")) return off;
+                        return text.getFloatValue() * (text.containsIgnoreCase("k") ? 1000.f : 1.f);
+                    });
+                return add(new Float(ParameterID(id,1), label, NormalisableRange<float>(lo,hi,.1f,skew), off, attrs));
+            };
+            eqLowCut = cut("PARAMEQLOWCUT","EQ Low Cut",10.f,2000.f,.38f,10.f);
+            eqHighCut = cut("PARAMEQHIGHCUT","EQ High Cut",500.f,22000.f,.70f,22000.f);
+        }
     }
 
     void equalise(float* l, float* r, int n)
     {
         const bool fixed = effect == graphic;
+        if (!fixed)
+        {
+            const auto low = eqLowCut->get(), high = eqHighCut->get();
+            rumble.process(l,r,n,low <= 10.f ? 0.f : low,sampleRateHz);
+            treble.process(l,r,n,high >= 22000.f ? 0.f : high,sampleRateHz);
+        }
         const int count = fixed ? 3 << eqMode->getIndex() : 3 + 2*eqMode->getIndex();
         if (count != activeBands)
         {
@@ -283,25 +326,41 @@ class Insert final : public AudioProcessor
     {
         return 1.f - std::exp(-MathConstants<float>::twoPi * frequency / (float)sampleRateHz);
     }
-    void echo(float* channel, Echo& e, double bpm, int n)
+    float echoDistance(const Echo& e, double bpm) const
     {
-        const double duration = bpm > 0 ? seconds(e.division,bpm) : e.time->get();
+        double duration = bpm > 0 ? seconds(e.division,bpm) : e.time->get();
+        if (e.fine->get()!=0.f) duration += .001 * e.fine->get();
+        return jlimit(1.f,float(e.ring.size()-2),float(duration*sampleRateHz));
+    }
+    void echo(float* channel, Echo& e, double bpm, int n, bool left)
+    {
         const int size = (int)e.ring.size();
-        const float target = jlimit(1.f,float(size-2),float(duration*sampleRateHz));
+        const float target = echoDistance(e,bpm);
         if (initialise) e.distance.setCurrentAndTargetValue(target);
         else e.distance.setTargetValue(target);
         const float feedback = e.feedback->get(), coef = lowPass(e.cutoff->get());
         const int filter = e.filter->getIndex();
-        for (int i=0; i<n; ++i)
+        auto tap = [&](float d, float& low)
         {
-            const float d = e.distance.getNextValue();
             const int whole = int(d);
             int p = e.pos - whole;
             if (p < 0) p += size;
             const float delayed = jmap(d - whole,e.ring[p],e.ring[p == 0 ? size-1 : p-1]);
-            e.low += coef * (delayed - e.low);
-            const float y = filter == 1 ? e.low : filter == 2 ? delayed-e.low : delayed;
-            e.ring[e.pos] = channel[i] + y*feedback;
+            low += coef * (delayed - low);
+            return filter == 1 ? low : filter == 2 ? delayed-low : delayed;
+        };
+        for (int i=0; i<n; ++i)
+        {
+            const float y = tap(e.distance.getNextValue(), e.low);
+            auto loop = y;
+            if (left)
+            {
+                // Staggered keeps the first tap at L, then repeats it every R.
+                // Read the left history at R for feedback, without mixing channels.
+                const auto repeat = tap(repeatDistance.getNextValue(), repeatLow);
+                loop += stagger.getNextValue() * (repeat-y);
+            }
+            e.ring[e.pos] = channel[i] + loop*feedback;
             channel[i] = y;
             if (++e.pos == size) e.pos = 0;
         }
@@ -364,6 +423,9 @@ class Insert final : public AudioProcessor
             l[i] *= multiplier;
             r[i] *= multiplier;
         }
+        if (monitor.watching.load(std::memory_order_relaxed))
+            monitor.reduction.store(envelope>thresholdGain ? -power*Decibels::gainToDecibels(envelope/thresholdGain) : 0.f,
+                                    std::memory_order_relaxed);
     }
     void colourSignal(float* l, float* r, int n)
     {
@@ -479,6 +541,12 @@ class Insert final : public AudioProcessor
             auto* l = wet.getWritePointer(0);
             auto* r = wet.getWritePointer(1);
             auto* trimCurve = wet.getWritePointer(2);
+            const bool watching = monitor.watching.load(std::memory_order_relaxed);
+            if (watching)
+            {
+                wet.copyFrom(3,0,left,count);
+                wet.copyFrom(4,0,right,count);
+            }
             for (int i=0; i<count; ++i)
             {
                 const float scale = trimCurve[i] = trim.getNextValue();
@@ -489,10 +557,11 @@ class Insert final : public AudioProcessor
             {
                 case graphic: case parametric:
                     equalise(l,r,count);
-                    if (spectrum) spectrum->push(left,right,l,r,count);
                     break;
                 case delay:
-                    echo(l,echoes[0],bpm,count); echo(r,echoes[1],bpm,count);
+                    set(repeatDistance, echoDistance(echoes[1],bpm));
+                    set(stagger, delayPattern->getIndex() == 1 ? 1.f : 0.f);
+                    echo(l,echoes[0],bpm,count,true); echo(r,echoes[1],bpm,count,false);
                     break;
                 case room:
                 {
@@ -541,6 +610,12 @@ class Insert final : public AudioProcessor
                 left[i] = left[i]*dryGain + l[i]*wetGain;
                 right[i] = right[i]*dryGain + r[i]*wetGain;
             }
+            if (watching)
+            {
+                if (bpm>0.) monitor.tempo.store((float)bpm,std::memory_order_relaxed);
+                monitor.phase.store((float)phase,std::memory_order_relaxed);
+                monitor.send(wet.getReadPointer(3),wet.getReadPointer(4),left,right,count);
+            }
             initialise = false;
         }
     }
@@ -551,7 +626,7 @@ public:
           effect(type), name(product)
     {
         makeControls();
-        if (isEq()) spectrum = std::make_unique<StudioSpectrumFeed>();
+        presets = std::make_unique<InsertPresets>(*this,effect);
     }
 
     const String getName() const override { return name; }
@@ -564,10 +639,16 @@ public:
         if (effect == gatedRoom) return 1.25;
         return (effect >= chorus && effect <= phaser) ? 1. : .1;
     }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram(int) override {}
-    const String getProgramName(int) override { return "Studio"; }
+    int getNumPrograms() override { return (int)presets->factory.size(); }
+    int getCurrentProgram() override { return presets->program.load(); }
+    void setCurrentProgram(int n) override
+    {
+        if (isPositiveAndBelow(n,getNumPrograms())) presets->apply(presets->factory[(size_t)n],n,false);
+    }
+    const String getProgramName(int n) override
+    {
+        return isPositiveAndBelow(n,getNumPrograms()) ? presets->factory[(size_t)n].title : String();
+    }
     void changeProgramName(int,const String&) override {}
     AudioProcessorParameter* getBypassParameter() const override { return bypass; }
     bool isBusesLayoutSupported(const BusesLayout& layout) const override
@@ -579,22 +660,26 @@ public:
     {
         sampleRateHz = jmax(1.,sampleRate);
         const int frames = jmax(64,blockSize);
-        wet.setSize(3,frames);
+        wet.setSize(5,frames);
         const dsp::ProcessSpec spec { sampleRateHz, (uint32_t)frames, 1 };
         if (effect == room) reverb.setSampleRate(sampleRateHz);
         if (shortRoom) shortRoom->prepare(sampleRateHz);
         if (effect == delay)
+        {
+            repeatDistance.reset(sampleRateHz,.025);
+            stagger.reset(sampleRateHz,.01);
             for (auto& e : echoes)
             {
                 // 2/1 at 20 BPM is 24 seconds. Allocate it once, never in processBlock.
                 e.ring.resize(size_t(24*sampleRateHz)+4);
                 e.distance.reset(sampleRateHz,.025);
             }
+        }
         if (effect == chorus || effect == flanger)
             for (auto& d : delays) d.prepare(spec);
         if (effect == phaser)
             for (auto& p : phases) p.prepare(spec);
-        if (spectrum) spectrum->sampleRate.store((int)sampleRateHz,std::memory_order_relaxed);
+        monitor.sampleRate.store((int)sampleRateHz,std::memory_order_relaxed);
         for (auto* control : {&trim,&level,&blend,&enabled}) control->reset(sampleRateHz,.003);
         reset();
     }
@@ -602,10 +687,11 @@ public:
     void reset() override
     {
         initialise = true;
-        phase = 0; noise = 1; envelope = 0; holdRemaining = 0;
+        phase = 0; noise = 1; envelope = 0; holdRemaining = 0; repeatLow = 0;
         for (int c=0; c<2; ++c) held[c] = lpf[c] = dc[c] = 0;
         activeBands = 0;
         if (isEq()) for (auto& band : bands) band = {};
+        if (effect == parametric) { rumble.reset(); treble.reset(); }
         if (effect == room) reverb.reset();
         if (shortRoom) shortRoom->reset();
         if (effect == delay)
@@ -624,6 +710,7 @@ public:
     void getStateInformation(MemoryBlock& dest) override
     {
         XmlElement xml("PARAMETERS");
+        xml.setAttribute("program",getCurrentProgram());
         for (auto* item : getParameters())
         {
             auto* p = static_cast<RangedAudioParameter*>(item);
@@ -637,6 +724,10 @@ public:
     {
         auto root = getXmlFromBinary(bytes,size);
         if (!root || !root->hasTagName("PARAMETERS")) return;
+        presets->program.store(jlimit(0,getNumPrograms()-1,root->getIntAttribute("program",0)));
+        // Old states lack the cut parameters. Recall them with transparent edges
+        // even if this instance was previously used with an active cut.
+        bool sawLow = false, sawHigh = false, sawPattern = false, sawLeft = false, sawRight = false;
         for (auto* child : root->getChildWithTagNameIterator("PARAM"))
         {
             const auto id = child->getStringAttribute("id");
@@ -647,36 +738,46 @@ public:
                 auto* p = static_cast<RangedAudioParameter*>(item);
                 if (id == p->paramID)
                 {
+                    if (p == eqLowCut) sawLow = true;
+                    if (p == eqHighCut) sawHigh = true;
+                    if (p == delayPattern) sawPattern = true;
+                    if (p == echoes[0].fine) sawLeft = true;
+                    if (p == echoes[1].fine) sawRight = true;
                     p->setValueNotifyingHost(jlimit(0.f,1.f,p->convertTo0to1(value)));
                     break;
                 }
             }
         }
+        if (eqLowCut && !sawLow) eqLowCut->setValueNotifyingHost(0.f);
+        if (eqHighCut && !sawHigh) eqHighCut->setValueNotifyingHost(1.f);
+        if (delayPattern && !sawPattern) delayPattern->setValueNotifyingHost(0.f);
+        if (delayPattern && !sawLeft) echoes[0].fine->setValueNotifyingHost(.5f);
+        if (delayPattern && !sawRight) echoes[1].fine->setValueNotifyingHost(.5f);
     }
 
     struct Editor final : AudioProcessorEditor
     {
         mutagenConsole::Feel surface;
         std::unique_ptr<EffectsView> controls;
-        std::unique_ptr<StudioSpectrumView> graph;
-        explicit Editor(Insert& fx) : AudioProcessorEditor(fx), controls(EffectsView::forInsert(fx))
+        PresetSelector selector;
+        EffectVisualiser graph;
+        explicit Editor(Insert& fx) : AudioProcessorEditor(fx), controls(EffectsView::forInsert(fx)),
+                                      selector(*fx.presets),graph(fx,*fx.presets,fx.effect,fx.monitor)
         {
             jassert(controls);
             setLookAndFeel(&surface);
             addAndMakeVisible(*controls);
-            if (fx.spectrum)
-            {
-                graph = std::make_unique<StudioSpectrumView>(*fx.spectrum);
-                addAndMakeVisible(*graph);
-            }
-            setSize(controls->getWidth(),controls->getHeight()+(graph ? 136 : 0));
+            addAndMakeVisible(graph);
+            addAndMakeVisible(selector);
+            setSize(controls->getWidth(),controls->getHeight()+(fx.isEq()?244:224));
         }
         ~Editor() override { setLookAndFeel(nullptr); }
         void resized() override
         {
             auto area = getLocalBounds();
-            if (graph) graph->setBounds(area.removeFromBottom(136));
+            graph.setBounds(area.removeFromBottom(graph.preferredHeight()));
             controls->setBounds(area);
+            selector.setBounds(getWidth()-454,12,338,30);
         }
     };
     bool hasEditor() const override { return true; }

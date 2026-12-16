@@ -19,9 +19,14 @@ constexpr auto operations = R"(Pass a UTF-8 JSON array via --ops FILE or --ops -
 ]
 Notes are [offset,duration,MIDI pitch,velocity]. 'pattern' creates and places at start (default 0).
 'notes' defaults to replace, affecting all placements. 'place' reuses an ID. Set range for longer songs.
+Folders: {"op":"folder","id":"drums","name":"Drums","solo":false,"collapsed":false}.
+Assign: {"op":"mix","track":0,"folder":"drums"}; use folder:"" to ungroup.
+Clear all track and folder switches: {"op":"all_switches","mute":false,"solo":false}.
+Remove a folder keeping its tracks: {"op":"folder","id":"drums","remove":true}.
 Mix fields are optional, including name. Automation replaces a lane, [] removes it.
 Targets: volume, pan, vsti_output_gain_db or vsti_parameter:NAME. FX replaces the chain, [] clears.
-Use "track":"master" for FX without values. Program/parameter and state examples:
+Use "track":"master" for master FX. Optional slot values override a factory preset.
+{"op":"fx","track":"master","chain":[{"id":"AI Compressor","preset":"Bus glue"}]}
 {"op":"instrument","track":0,"instrument":"AI Piano","preset":"Felt Upright"}
 {"op":"preset","track":0,"preset":2}
 {"op":"recall","track":0,"from":"source.aims","source_track":1}
@@ -80,28 +85,72 @@ inline void fx(ProjectState& p, Library& lib, const var& op, TrackState* t)
     (t ? t->vstFxBypassed : p.masterFxBypassed) = flag(op.getProperty("bypass", false), "bypass");
     chain.clear();
     bypass.clear();
-    if (t)
-        t->vstFxParameters = obj();
+    auto& settings = t ? t->vstFxParameters : p.masterFxParameters;
+    settings = obj();
     for (auto& slot : list(op["chain"], "chain"))
     {
-        keys(slot, "id values bypass");
+        keys(slot, "id values bypass preset");
         auto id = str(slot["id"], "id");
         addRack(p, lib, id, false);
-        require(!chain.contains(id), "Duplicate FX share settings. Use each effect once.");
         chain.add(id);
         bypass.push_back(flag(slot.getProperty("bypass", false), "bypass"));
+        auto params = slot.hasProperty("preset") ? lib.effectPreset(id,slot["preset"]) : obj();
         if (slot.hasProperty("values"))
         {
-            require(t, "Master inserts support defaults and bypass only");
             lib.parameters(id, fields(slot["values"], "values"));
-            put(t->vstFxParameters, Identifier(id), slot["values"]);
+            for (const auto& entry : fields(slot["values"], "values"))
+                put(params, entry.name, entry.value);
         }
+        if (slot.hasProperty("values") || slot.hasProperty("preset") || chain.indexOf(id)!=chain.size()-1)
+            put(settings, insertSettings::key(chain,chain.size()-1), params);
     }
 }
 
 inline void apply(ProjectState& p, Library& lib, const var& op)
 {
     auto action = str(op["op"], "op");
+    if (action == "folder")
+    {
+        keys(op,"id name mute solo collapsed remove");
+        const auto id = str(op["id"],"folder.id");
+        int index = trackFolderIndex(p,id);
+        if (op.hasProperty("remove") && flag(op["remove"],"remove"))
+        {
+            require(index >= 0,"Unknown folder: " + id);
+            for (auto& t : p.tracks) if (t.folderId == id) t.folderId.clear();
+            p.trackFolders.erase(p.trackFolders.begin()+index);
+            return;
+        }
+        if (index < 0)
+        {
+            TrackFolder folder; folder.id = id; folder.name = str(op["name"],"folder.name");
+            p.trackFolders.push_back(folder); index = (int)p.trackFolders.size()-1;
+        }
+        auto& folder = p.trackFolders[(size_t)index];
+        if (op.hasProperty("name")) folder.name = str(op["name"],"folder.name");
+        if (op.hasProperty("mute")) folder.mute = flag(op["mute"],"mute");
+        if (op.hasProperty("solo")) folder.solo = flag(op["solo"],"solo");
+        if (op.hasProperty("collapsed")) folder.collapsed = flag(op["collapsed"],"collapsed");
+        return;
+    }
+    if (action == "all_switches")
+    {
+        keys(op,"mute solo");
+        require(op.hasProperty("mute") || op.hasProperty("solo"), "Specify mute or solo");
+        const bool mute = op.hasProperty("mute") && flag(op["mute"],"mute");
+        const bool solo = op.hasProperty("solo") && flag(op["solo"],"solo");
+        for (auto& t : p.tracks)
+        {
+            if (op.hasProperty("mute")) t.mute = mute;
+            if (op.hasProperty("solo")) t.solo = solo;
+        }
+        for (auto& f : p.trackFolders)
+        {
+            if (op.hasProperty("mute")) f.mute = false;
+            if (op.hasProperty("solo")) f.solo = false;
+        }
+        return;
+    }
     if (action == "tempo")
     {
         keys(op, "bpm points swing");
@@ -171,7 +220,14 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
     auto& t = p.tracks[(size_t)index];
     if (action == "mix")
     {
-        keys(op, "track name volume pan gain_db mute solo");
+        keys(op, "track name volume pan gain_db mute solo folder");
+        if (op.hasProperty("folder"))
+        {
+            require(op["folder"].isString(), "folder must be an ID or an empty string");
+            const auto id = op["folder"].toString();
+            require(id.isEmpty() || trackFolderIndex(p,id) >= 0,"Unknown folder: " + id);
+            t.folderId = id;
+        }
         if (op.hasProperty("name"))
             t.name = str(op["name"], "name");
         if (op.hasProperty("volume"))
