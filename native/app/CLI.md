@@ -58,6 +58,23 @@ mutagen-cli --json render glass.aims --out glass.wav
 mutagen-cli --json stems glass.aims --out glass-stems
 ```
 
+## Rebuild a recording as editable tracks
+
+Open **File → Rebuild Audio as Tracks (MP3, WAV)**, choose a recording, and save to a new project. The current session remains open. You can also use the offline command.
+
+```sh
+mutagen-cli --json rebuild "recording.mp3" --dry-run
+mutagen-cli rebuild "recording.mp3" --out "Rebuilt.aims"
+mutagen-cli rebuild "piano.wav" --bpm 112.5 --no-drums --no-harmony --out "Notes.aims"
+mutagen-cli validate "Rebuilt.aims"
+```
+
+Choose mono or stereo MP3, WAV or AIFF, from 0.5 seconds to 30 minutes at 8–192 kHz. The command estimates one tempo across the recording. Set `--bpm` from 40 to 240 to override it. The result includes `estimated_bpm` and `beat_confidence`, a 0–1 indication of rhythmic periodicity. Check for half or double tempo before editing.
+
+Mutagen looks for drum hits, a bass line, a main melody and sustained harmony. Only detected parts get tracks. Drum hits trigger VEC pads. Virus Synth plays the pitched parts with editable envelopes and cutoff automation. The mixer uses built-in EQ and compression plus delay and reverb where appropriate. The project contains MIDI and settings and needs no source recording. Use `--no-drums` or `--no-harmony` to skip parts.
+
+Review the notes, accents and patches by ear. A dense mix can cause missed notes, octave errors and false drum hits. Speech may register as melody. The importer cannot recover lyrics, original plug-in settings, separate stems or a changing tempo map.
+
 ## Working efficiently with agents
 
 * Read the summary first with `inspect FILE.aims`. Use `--track N` to get mix, controls, lanes, inserts and section IDs without duplicating all notes or encoded state. Read the notes once with `--pattern ID`. For debugging, `inspect FILE.aims --raw` returns the parsed source document before migration. It can contain large blobs, paths and private UI data. Keep it local.
