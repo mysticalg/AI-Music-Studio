@@ -40,6 +40,50 @@ class Studio(unittest.TestCase):
             self.assertEqual(audio.getsampwidth(), 3)
             return audio.readframes(audio.getnframes())
 
+    def test_audio_rebuild(self):
+        import math
+        import struct
+
+        source = self.cwd / "Café source.wav"
+        keys = [60, 64, 67, 72, 69, 67, 64, 62]
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((1, 2, 44100, 0, "NONE", ""))
+            for key in keys:
+                freq = 440 * 2 ** ((key - 69) / 12)
+                samples = (int(14000 * math.sin(2 * math.pi * freq * i / 44100)
+                               * max(0, min(1, i / 350, (18800 - i) / 350)))
+                           for i in range(22050))
+                audio.writeframes(struct.pack("<22050h", *samples))
+
+        opts = ["rebuild", source, "--bpm", "120", "--no-drums", "--no-harmony"]
+        trial = self.cli(*opts, "--dry-run")
+        self.assertEqual(trial["estimated_bpm"], 120)
+        self.assertFalse(list(self.cwd.glob("*.aims")))
+        dest = self.cwd / "editable.aims"
+        self.cli(*opts, "--out", dest)
+        original = dest.read_bytes()
+        self.cli(*opts, "--out", dest, code=3)
+        self.assertEqual(dest.read_bytes(), original)
+        self.cli("rebuild", source, "--bpm", "999", "--dry-run", code=2)
+        source.unlink()
+        self.cli("validate", dest)
+        project = self.cli("inspect", dest, "--raw")["project"]
+        self.assertFalse(project["sample_clips"] or project["sample_assets"])
+        self.assertEqual(len(project["tracks"]), 1)
+        track = project["tracks"][0]
+        self.assertEqual(track["instrument"], "Virus Synth")
+        self.assertFalse(track["rendered_audio_path"])
+        self.assertEqual([note["pitch"] for note in track["notes"]], keys)
+        self.assertIn("AI Parametric EQ", track["vst_fx_chain"])
+        self.assertIn("AI Compressor", track["vst_fx_chain"])
+        self.assertTrue(track["automation_lanes"])
+        self.cli("render", dest, "--out", "check.wav", "--check-signal")
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((1, 2, 44100, 0, "NONE", ""))
+            audio.writeframes(bytes(88200))
+        self.cli("rebuild", source, "--out", "silent.aims", code=3)
+        self.assertFalse((self.cwd / "silent.aims").exists())
+
     def test_discovery(self):
         self.assertIn("stems", self.cli("--help")["help"])
         self.assertEqual(self.cli("--version")["project_version"], 13)

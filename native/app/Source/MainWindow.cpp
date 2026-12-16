@@ -3,6 +3,7 @@
 #include "BundledContent.h"
 #include "StudioHardware.h"
 #include "AudioExport.h"
+#include "AudioRebuild.h"
 #include "UiStyle.h"
 #include <BinaryData.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -16760,6 +16761,118 @@ void StudioShellComponent::promptImportJson()
                                    });
 }
 
+namespace
+{
+class RebuildAudioJob final : public juce::ThreadWithProgressWindow
+{
+public:
+    RebuildAudioJob(juce::File source, juce::File destination, rebuild::Settings options)
+        : ThreadWithProgressWindow("Rebuilding audio", true, false),
+          input(source), output(destination), settings(options) {}
+
+    void run() override
+    {
+        try
+        {
+            auto exe = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
+            auto writer = exe.getSiblingFile(juce::SystemStats::getOperatingSystemType() & juce::SystemStats::Windows
+                                                 ? "mutagen-cli.exe" : "mutagen-cli");
+            auto result = rebuild::write(input, output, writer, settings,
+                [this](double amount, const juce::String& status)
+                {
+                    setStatusMessage(status);
+                    setProgress(amount);
+                    return !threadShouldExit();
+                });
+            message = rebuild::summary(result);
+            setProgress(1);
+        }
+        catch (const std::exception& e)
+        {
+            error = juce::String::fromUTF8(e.what());
+        }
+    }
+
+    void threadComplete(bool) override
+    {
+        if (error.isNotEmpty())
+            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Audio import failed", error);
+        else
+        {
+            juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, "Project created",
+                message + "\n\n" + output.getFullPathName() + "\n\nYour current session is unchanged.",
+                "Show in folder", "Close", nullptr, juce::ModalCallbackFunction::create([file = output](int answer)
+                {
+                    if (answer == 1)
+                        file.revealToUser();
+                }));
+        }
+        delete this;
+    }
+
+private:
+    juce::File input, output;
+    rebuild::Settings settings;
+    juce::String message, error;
+};
+}
+
+void StudioShellComponent::promptRebuildAudio()
+{
+    using Picker = juce::FileBrowserComponent;
+    auto safe = juce::Component::SafePointer<StudioShellComponent>(this);
+    activeFileChooser = std::make_unique<juce::FileChooser>("Rebuild audio as editable tracks", juce::File(),
+                                                           "*.mp3;*.wav;*.aif;*.aiff");
+    activeFileChooser->launchAsync(Picker::openMode | Picker::canSelectFiles, [safe](const juce::FileChooser& picker)
+    {
+        auto source = picker.getResult();
+        if (!safe) return;
+        safe->activeFileChooser.reset();
+        if (!source.existsAsFile()) return;
+        auto* dialog = new juce::AlertWindow("Rebuild audio", source.getFileName(), juce::AlertWindow::NoIcon);
+        dialog->addTextBlock("Estimate notes, timing and sound settings offline. Creates a separate project "
+                             "using Virus Synth, VEC drums, EQ, compression and space effects. "
+                             "The original audio stays out of the project.");
+        dialog->addTextEditor("bpm", {}, "BPM (blank for auto)");
+        dialog->getTextEditor("bpm")->setInputRestrictions(6, "0123456789.");
+        dialog->addComboBox("parts", {"Full arrangement", "No drums", "Bass and melody", "Drums, bass and melody"},
+                            "Parts");
+        dialog->getComboBoxComponent("parts")->setSelectedId(1);
+        dialog->addButton("Choose destination", 1, juce::KeyPress(juce::KeyPress::returnKey));
+        dialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
+        auto box = juce::Component::SafePointer<juce::AlertWindow>(dialog);
+        dialog->enterModalState(true, juce::ModalCallbackFunction::create([safe, box, source](int answer)
+        {
+            if (!safe || !box || answer != 1) return;
+            rebuild::Settings options;
+            auto value = box->getTextEditorContents("bpm").trim();
+            options.bpm = value.getDoubleValue();
+            if (value.isNotEmpty() && (options.bpm < 40 || options.bpm > 240 || value.lastIndexOf(".") != value.indexOf(".")))
+            {
+                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Invalid tempo",
+                                                       "Enter 40 to 240 BPM or leave the field empty.");
+                return;
+            }
+            int parts = box->getComboBoxComponent("parts")->getSelectedId();
+            options.drums = parts == 1 || parts == 4;
+            options.harmony = parts <= 2;
+            auto dest = source.getSiblingFile(source.getFileNameWithoutExtension() + " - Rebuilt.aims").getNonexistentSibling();
+            safe->activeFileChooser = std::make_unique<juce::FileChooser>("Create a new Mutagen project", dest, "*.aims");
+            safe->activeFileChooser->launchAsync(Picker::saveMode | Picker::canSelectFiles,
+                [safe, source, options](const juce::FileChooser& save)
+                {
+                    auto file = save.getResult();
+                    if (!safe) return;
+                    safe->activeFileChooser.reset();
+                    if (file == juce::File()) return;
+                    auto* job = new RebuildAudioJob(source, file.withFileExtension(".aims"), options);
+                    job->launchThread(juce::Thread::Priority::low);
+                });
+        }), true);
+    });
+}
+
+
 void StudioShellComponent::promptImportMidi()
 {
     activeFileChooser = std::make_unique<juce::FileChooser>("Import MIDI",
@@ -21457,6 +21570,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
             menu.addSeparator();
             menu.addItem(menuFileImportJson, "Import JSON Project...");
             menu.addItem(menuFileImportMidi, "Import MIDI...");
+            menu.addItem(menuFileRebuildAudio, "Rebuild Audio as Tracks (MP3, WAV)...");
             menu.addItem(menuFileImportSample, "Import Sample...");
             menu.addSeparator();
             menu.addItem(menuFileExportJson, "Export Project as JSON...");
@@ -21591,6 +21705,7 @@ void MainWindow::menuItemSelected(int menuItemID, int topLevelMenuIndex)
         case menuFileAddSampleTrack: shell->addSampleTrack(); break;
         case menuFileImportJson: shell->promptImportJson(); break;
         case menuFileImportMidi: shell->promptImportMidi(); break;
+        case menuFileRebuildAudio: shell->promptRebuildAudio(); break;
         case menuFileImportSample: shell->promptImportSample(); break;
         case menuFileExportJson: shell->promptExportJson(); break;
         case menuFileExportMp3: shell->promptExportMp3(); break;

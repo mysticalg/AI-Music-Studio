@@ -1,3 +1,4 @@
+#include "../AudioRebuild.h"
 #include "Output.h"
 namespace cli
 {
@@ -8,6 +9,8 @@ constexpr auto helpText = R"(mutagen-cli [--json] COMMAND    Offline Mutagen stu
     Lists accept --search TEXT --offset N --limit N (default 100)
   inspect FILE.aims [--track N | --pattern ID | --raw]
   validate FILE.aims             Check structure, references, snapshots and plugins
+  rebuild INPUT.mp3 --out NEW.aims [--bpm N] [--no-drums] [--no-harmony]
+    Estimates editable tracks and FX offline. Use --dry-run instead of --out for analysis.
   create [--bpm N] [--ops FILE|-] --out NEW.aims
   edit FILE.aims --ops FILE|- --out NEW.aims
     Use --dry-run instead of --out to preview. See 'operations' for batch syntax.
@@ -41,6 +44,42 @@ var execute(Args& args)
         return obj({{"help", operations}, {"example", parse(example)}});
     }
     Library library;
+    if (cmd == "rebuild")
+    {
+        aims::rebuild::Settings options;
+        options.drums = !args.take("--no-drums");
+        options.harmony = !args.take("--no-harmony");
+        auto bpm = args.option("--bpm");
+        if (bpm.isNotEmpty())
+        {
+            require(bpm.containsOnly("0123456789.") && bpm.indexOf(".") == bpm.lastIndexOf(".")
+                    && bpm.getDoubleValue() >= 40 && bpm.getDoubleValue() <= 240, "Use 40 to 240 BPM", 2);
+            options.bpm = bpm.getDoubleValue();
+        }
+        auto out = args.option("--out");
+        bool dry = args.take("--dry-run");
+        require(dry == out.isEmpty(), "Specify --dry-run or --out NEW.aims", 2);
+        auto input = path(args.finish(true));
+        aims::rebuild::Estimate analysis;
+        try
+        {
+            analysis = aims::rebuild::analyse(input, options);
+        }
+        catch (const std::runtime_error& e)
+        {
+            throw Failure{3, String::fromUTF8(e.what())};
+        }
+        StringArray writerArgs{"create"};
+        if (dry)
+            writerArgs.add("--dry-run");
+        else
+            writerArgs.addArray(StringArray{"--out", out});
+        Args writer(writerArgs);
+        auto result = writeProject(writer, library, &analysis.operations);
+        put(result, "estimated_bpm", analysis.bpm);
+        put(result, "beat_confidence", analysis.confidence);
+        return result;
+    }
     if (cmd == "create" || cmd == "edit")
         return writeProject(args, library);
     if (cmd == "render" || cmd == "stems")

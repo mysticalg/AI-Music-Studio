@@ -44,7 +44,7 @@ struct Destination
     }
 };
 
-inline var writeProject(Args& args, Library& library)
+inline var writeProject(Args& args, Library& library, const Array<var>* generated = nullptr)
 {
     bool create = args.command == "create", dry = args.take("--dry-run");
     auto source = args.option("--ops"), out = args.option("--out");
@@ -57,7 +57,12 @@ inline var writeProject(Args& args, Library& library)
     if (create)
     {
         p.bpm = integer(bpm, "bpm", 20, 300);
-        if (source.isEmpty())
+        if (generated != nullptr)
+        {
+            for (const auto& operation : *generated)
+                apply(p, library, operation);
+        }
+        else if (source.isEmpty())
             apply(p, library, obj({{"op", "track"}, {"instrument", "AI Piano"}}));
     }
     else
