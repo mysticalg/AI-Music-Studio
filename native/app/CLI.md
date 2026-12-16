@@ -65,6 +65,7 @@ Open **File → Rebuild Audio as Tracks (MP3, WAV)**, choose a recording, and sa
 ```sh
 mutagen-cli --json rebuild "recording.mp3" --dry-run
 mutagen-cli rebuild "recording.mp3" --out "Rebuilt.aims"
+mutagen-cli rebuild "song.wav" --delay korg --chorus astral --reverb off --out "My mix.aims"
 mutagen-cli rebuild "piano.wav" --bpm 112.5 --no-drums --no-harmony --out "Notes.aims"
 mutagen-cli validate "Rebuilt.aims"
 ```
@@ -75,9 +76,26 @@ When the importer detects a strong recurring kick over at least 24 seconds, it f
 
 Each synth track has an editable Virus Synth patch. The importer compares spectra against 71 measured profiles. The rhythmic model chooses between 18 starting sounds, estimates per-note filter and envelope settings, and uses a separate classifier for overlapping percussion. Filter movement over longer phrases informs free-running cutoff and resonance LFOs. The project can contain rate, depth, FX mix and intensity curves. Check the insert chain when reusing a sound, especially chorus, phaser, flanger, stereo delay, overdrive and reverb. Quieter stereo echoes can be omitted from the MIDI when a delayed repeat fits the recording.
 
-To add more repeats to a selected part, open AI Delay and choose the Astral Delay preset. Alternatively, change Taps from Classic to Astral to preserve your own timing. With the preset's dotted eighth on the left and dotted quarter on the right, the main echoes fall on sixteenth notes 3 and 6 after the attack. Softer taps land on 1 and 4 on the left and 2 and 5 on the right. A soft saturation stage rounds off the feedback peaks. Older sessions and rebuilt tracks use Classic by default.
+### FX fingerprints
 
-The coefficients run locally without Python, a network connection or a model download. Calibration used the first 72% of two electronic recordings and the corresponding handmade Mutagen reconstructions, including MIDI labels and synth settings. The remainder was used for development checks. Phrases can repeat across that split. Accuracy on other songs and styles is unverified. No recording, stem, song identifier or reference MIDI sequence is included in the models or the imported project.
+Choose Delay, Chorus and Reverb independently in Rebuild Audio. The three switches are `--delay`, `--chorus` and `--reverb`. Each takes `auto` (default), `off`, `astral`, `galaxy`, `thriller` or `firestarter`. Delay also accepts `roland` and `korg`. A quoted menu name works as well. The JSON field `fx_fingerprints` shows the choices per eligible synth part, the delay timing source and left/right milliseconds. The controls apply to these inserts. They leave the kit, dedicated bass treatment, internal Virus FX and separate phaser, flanger and dynamics decisions alone.
+
+Auto measures stereo reflections in the decoded signal. A strong pair uses the measured times with the nearest preset's tone and feedback. Weak evidence can keep an existing tempo delay, suggest a short reflection, or skip the delay. Width, stereo movement, post-attack decay and high-frequency energy during a part's notes inform the chorus and space choices. Overlapping instruments share some evidence. A mono source cannot establish a stereo repeat pair. The label describes a sound and never authenticates a producer or a particular piece of equipment.
+
+| Delay override | Left / right (ms) | Character |
+|---|---|---|
+| Astral Delay | 320 / 640 | Staggered, with ghost taps on compatible builds |
+| Dancing Galaxy Delay | 332 / 657 | Brighter staggered repeats |
+| Thriller Delay | 53 / 140 | Soft stereo reflection |
+| Firestarter Delay | 49 / 55 | Short double |
+| Roland RE-201 inspired | 167 / 241 | Dark repeats within the [second and third head ranges](https://help.uaudio.com/hc/en-us/articles/33538271334164-Roland-RE-201-Space-Echo-Manual) |
+| Korg SDD-3000 inspired | 375 / 500 | Stereo taps using 8 and 4 kHz filter choices from the [pedal manual](https://www.korg.com/us/support/download/product/0/365/) |
+
+The fixed times above apply to import overrides. The factory Astral Delay program follows tempo. The two gear-inspired recipes use the Mutagen stereo delay engine. They approximate selected traits of those units. The four mix profiles were tuned on two excerpts each from Flying Into a Star, Dancing Galaxy, Thriller and Firestarter. The first two have much clearer repeat evidence. The other two use approximate settings. The same excerpts were used for development and comparisons.
+
+To add more repeats to a selected part, open AI Delay and choose the Astral Delay preset. Alternatively, change Taps from Classic to Astral to preserve your own timing. With the preset's dotted eighth on the left and dotted quarter on the right, the main echoes fall on sixteenth notes 3 and 6 after the attack. Softer taps land on 1 and 4 on the left and 2 and 5 on the right. A soft saturation stage rounds off the feedback peaks. Older sessions and Auto use Classic by default.
+
+The coefficients run locally without Python, a network connection or a model download. Calibration used the first 72% of two electronic recordings and the corresponding handmade Mutagen reconstructions, including MIDI labels and synth settings. The remainder was used for development checks. Phrases can repeat across that split. Accuracy outside the development material is unverified. No recording, stem, song identifier or reference MIDI sequence is included in the models or the imported project.
 
 Solo the tracks to check for notes assigned to the wrong instrument. A single sound can appear on multiple tracks if its timbre changes. A track may also contain chords or notes from several similar instruments. For reuse, copy the track's `vsti_parameters` object from `inspect --raw` into the `values` field of a `params` operation on a Virus Synth track. Copy its automation separately for moving sounds.
 

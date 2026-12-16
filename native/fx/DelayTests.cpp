@@ -1,5 +1,6 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cmath>
+#include "MixProfiles.h"
 #include <iostream>
 #include <stdexcept>
 
@@ -19,6 +20,32 @@ RangedAudioParameter& param(AudioProcessor& fx, const String& name)
     for (auto* p : fx.getParameters())
         if (p->getName(64)==name) return *static_cast<RangedAudioParameter*>(p);
     throw std::runtime_error("Missing parameter " + name.toStdString());
+}
+
+void checkProfiles()
+{
+    auto checkBank=[](int id, const char* name, const auto& bank)
+    {
+        std::unique_ptr<AudioProcessor> fx(createStudioEffect(id,name));
+        int first=fx->getNumPrograms()-int(std::size(bank));
+        check(first==6,"Factory program ordering");
+        for (auto& p:bank)
+        {
+            check(fx->getProgramName(first)==p.label,"Missing FX fingerprint");
+            fx->setCurrentProgram(first++);
+            auto get=[&](String key){auto& v=param(*fx,key);return v.convertFrom0to1(v.getValue());};
+            check(std::abs(get("FX Mix")-p.mix)<.006f,"Wrong mix");
+            if constexpr (requires {p.leftMs;})
+            {
+                if (first==7) continue; // Existing tempo-synced Astral Delay
+                check(std::abs(1000*get("Delay Time")+get("Delay Left Fine")-p.leftMs)<.02f &&
+                      std::abs(1000*get("Delay Right Time")+get("Delay Right Fine")-p.rightMs)<.02f,"Tap times");
+            }
+        }
+    };
+    checkBank(100,"AI Delay",mutagenFX::delays);
+    checkBank(101,"AI Reverb",mutagenFX::spaces);
+    checkBank(102,"AI Chorus",mutagenFX::choruses);
 }
 
 void test(int rate, String screen)
@@ -188,6 +215,7 @@ int main(int argc, char** argv)
     juce::ScopedJuceInitialiser_GUI gui;
     try
     {
+        checkProfiles();
         test(44100,argc>1 ? juce::String(argv[1]) : juce::String{});
         test(48000,{});
         test(96000,{});

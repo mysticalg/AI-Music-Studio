@@ -58,6 +58,12 @@ class Studio(unittest.TestCase):
         opts = ["rebuild", source, "--bpm", "120", "--no-drums", "--no-harmony"]
         trial = self.cli(*opts, "--dry-run")
         self.assertEqual(trial["estimated_bpm"], 120)
+        self.assertEqual(trial["fx_fingerprints"][0]["delay"], "Off")
+        self.cli(*opts, "--chorus", "korg", "--dry-run", code=2)
+        fx = self.cli(*opts, "--delay", "roland", "--chorus", "astral", "--reverb", "off", "--dry-run")
+        info = fx["fx_fingerprints"][0]
+        self.assertEqual((info["left_ms"], info["right_ms"]), (167, 241))
+        self.assertEqual((info["chorus"], info["reverb"]), ("Astral Chorus", "Off"))
         self.assertFalse(list(self.cwd.glob("*.aims")))
         dest = self.cwd / "editable.aims"
         self.cli(*opts, "--out", dest)
@@ -83,6 +89,34 @@ class Studio(unittest.TestCase):
             audio.writeframes(bytes(88200))
         self.cli("rebuild", source, "--out", "silent.aims", code=3)
         self.assertFalse((self.cwd / "silent.aims").exists())
+
+    def test_fx_timing(self):
+        import math
+        import random
+        import struct
+
+        # Unlabelled stereo sequence with independent, off-grid repeats.
+        source = self.cwd / "example.wav"
+        rng = random.Random(552)
+        dry = []
+        for note in [60, 64, 67, 69, 74, 71, 67, 64, 72, 67, 64, 60]:
+            w = 2 * math.pi * 440 * 2 ** ((note - 69) / 12) / 22050
+            for i in range(11025):
+                dry.append((9500 * math.sin(i * w) + rng.uniform(-2500, 2500)) * max(0, 1 - i / 9600))
+        data = bytearray()
+        for i, sample in enumerate(dry):
+            def tap(ms):
+                n = i - round(ms * 22.05)
+                return int(sample + (0.42 * dry[n] if n >= 0 else 0))
+            data.extend(struct.pack("<hh", tap(309), tap(627)))
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((2, 2, 22050, 0, "NONE", ""))
+            audio.writeframes(data)
+        result = self.cli("rebuild", source, "--no-drums", "--bpm", 120, "--dry-run")
+        match = result["fx_fingerprints"][0]
+        self.assertEqual(match["timing"], "measured")
+        self.assertAlmostEqual(match["left_ms"], 309, delta=.2)
+        self.assertAlmostEqual(match["right_ms"], 627, delta=.2)
 
     def test_sparse_melody_over_repeating_kick(self):
         import math

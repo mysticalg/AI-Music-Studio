@@ -16838,6 +16838,14 @@ void StudioShellComponent::promptRebuildAudio()
         dialog->addComboBox("parts", {"Full arrangement", "No drums", "Bass and melody", "Drums, bass and melody"},
                             "Parts");
         dialog->getComboBoxComponent("parts")->setSelectedId(1);
+        auto addProfile = [dialog](const char* id, const char* label, const auto& bank)
+        {
+            dialog->addComboBox(id, rebuild::fingerprint::names(bank), label);
+            dialog->getComboBoxComponent(id)->setSelectedId(1);
+        };
+        addProfile("delay", "Delay", mutagenFX::delays);
+        addProfile("chorus", "Chorus", mutagenFX::choruses);
+        addProfile("reverb", "Reverb", mutagenFX::spaces);
         dialog->addButton("Choose destination", 1, juce::KeyPress(juce::KeyPress::returnKey));
         dialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
         auto box = juce::Component::SafePointer<juce::AlertWindow>(dialog);
@@ -16856,6 +16864,10 @@ void StudioShellComponent::promptRebuildAudio()
             int parts = box->getComboBoxComponent("parts")->getSelectedId();
             options.drums = parts == 1 || parts == 4;
             options.harmony = parts <= 2;
+            auto choice = [&](const char* id) { return box->getComboBoxComponent(id)->getSelectedItemIndex() - 2; };
+            options.delay = choice("delay");
+            options.chorus = choice("chorus");
+            options.space = choice("reverb");
             auto dest = source.getSiblingFile(source.getFileNameWithoutExtension() + " - Rebuilt.aims").getNonexistentSibling();
             safe->activeFileChooser = std::make_unique<juce::FileChooser>("Create a new Mutagen project", dest, "*.aims");
             safe->activeFileChooser->launchAsync(Picker::saveMode | Picker::canSelectFiles,

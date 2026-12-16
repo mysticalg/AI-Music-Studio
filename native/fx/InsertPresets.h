@@ -1,4 +1,5 @@
 #pragma once
+#include "MixProfiles.h"
 
 enum Effect
 {
@@ -41,6 +42,18 @@ public:
                 add("Astral Delay",{{"TIMEMODE",1},{"TIMEDIV",10},{"DELAYDIVRIGHT",7},{"DELAYPATTERN",1},
                     {"DELAYTAPS",1},{"DELAYFEEDBACK",.55f},{"DELAYFEEDBACKRIGHT",.49f},
                     {"DELAYCUTOFFLEFT",6800},{"DELAYCUTOFFRIGHT",5500},{"FXMIX",.38f}});
+                // Keep every existing program number, including the tempo-synced Astral preset.
+                for (const auto& d : mutagenFX::delays)
+                {
+                    if (&d == mutagenFX::delays) continue;
+                    auto coarse = [](float ms) { return jlimit(50.f,1200.f,std::round(ms*.1f)*10.f); };
+                    float l=coarse(d.leftMs), r=coarse(d.rightMs);
+                    add(d.label,{{"DELAYTIME",l*.001f},{"DELAYTIMERIGHT",r*.001f},
+                        {"DELAYFINELEFT",d.leftMs-l},{"DELAYFINERIGHT",d.rightMs-r},
+                        {"DELAYFEEDBACK",d.leftRegen},{"DELAYFEEDBACKRIGHT",d.rightRegen},
+                        {"DELAYCUTOFFLEFT",d.leftHz},{"DELAYCUTOFFRIGHT",d.rightHz},
+                        {"DELAYPATTERN",d.stagger?1.f:0.f},{"FXMIX",d.mix}});
+                }
                 break;
             case room:
                 add("Tight booth",{{"REVERBTIME",.16f},{"REVERBDAMP",.63f},{"FXSPREAD",.32f},{"FXMIX",.14f}});
@@ -48,6 +61,8 @@ public:
                 add("Dark chamber",{{"REVERBTIME",.68f},{"REVERBDAMP",.79f},{"FXSPREAD",.75f},{"FXMIX",.27f}});
                 add("Wide hall",{{"REVERBTIME",.88f},{"REVERBDAMP",.32f},{"FXSPREAD",1},{"FXMIX",.35f}});
                 add("Bar of mist",{{"TIMEMODE",1},{"TIMEDIV",2},{"REVERBDAMP",.55f},{"FXSPREAD",1},{"FXMIX",.51f}});
+                for (const auto& r : mutagenFX::spaces)
+                    add(r.label,{{"REVERBTIME",r.size},{"REVERBDAMP",r.damp},{"FXSPREAD",r.spread},{"FXMIX",r.mix}});
                 break;
             case chorus:
                 modulation("Vocal pair",.36f,.17f,.24f,.46f,.25f);
@@ -55,6 +70,8 @@ public:
                 modulation("Glass keys",1.25f,.27f,.68f,.5f,.45f);
                 modulation("Slow orbit",.13f,.81f,.68f,.93f,.54f);
                 modulation("Rotary shimmer",5.6f,.24f,.25f,.67f,.3f);
+                for (const auto& c : mutagenFX::choruses)
+                    modulation(c.label,c.hz,c.depth,c.colour,c.spread,c.mix);
                 break;
             case flanger:
                 modulation("Jet pass",.13f,.9f,.55f,.94f,.5f);

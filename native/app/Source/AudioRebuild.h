@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include "Fingerprint.h"
 
 // Offline transcription. All times are measured from the first decoded frame.
 // No source path, samples, model downloads or third-party instruments in a project.
@@ -22,11 +23,12 @@ using Progress = std::function<bool(double, const String &)>;
 struct Settings
 {
     double bpm = 0;
-    bool drums = true, harmony = true;
+    bool drums = true, harmony = true, ghost = true;
+    int delay = fingerprint::automatic, chorus = fingerprint::automatic, space = fingerprint::automatic;
 };
 struct Estimate
 {
-    Array<var> operations;
+    Array<var> operations, matches;
     int tracks = 0, notes = 0;
     double bpm = 120, seconds = 0, confidence = 0;
 };
@@ -140,6 +142,7 @@ struct Part
 } // namespace aims::rebuild
 #include "VoiceAnalysis.h"
 #include "PulseEffects.h"
+#include "MatchEffects.h"
 namespace aims::rebuild
 {
 inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, const Progress &fn,
@@ -489,6 +492,10 @@ inline std::vector<int> recurringKicks(const std::vector<float> &pcm, int initia
 inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress fn = {})
 {
     expect(in.existsAsFile(), "Cannot open the input file.");
+    expect(settings.delay >= -2 && settings.delay < int(std::size(mutagenFX::delays)) && settings.chorus >= -2 &&
+               settings.chorus < int(std::size(mutagenFX::choruses)) && settings.space >= -2 &&
+               settings.space < int(std::size(mutagenFX::spaces)),
+           "Invalid FX selection.");
     expect(settings.bpm == 0 || (settings.bpm >= 40 && settings.bpm <= 240),
            "Choose a tempo between 40 and 240 BPM.");
     juce::AudioFormatManager formats;
@@ -526,6 +533,15 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     auto tempo = grid(frames, settings.bpm);
     result.bpm = tempo.bpm;
     result.confidence = tempo.confidence;
+    auto framesFX = fingerprint::envelopes(pcm);
+    auto scene = fingerprint::measure(framesFX, nullptr, result.bpm * 8);
+    fingerprint::reflections(pcm, scene);
+    // Two clear, alternating dotted taps can disambiguate a half-speed grid
+    // when the kick drops out. Keep a user-supplied tempo authoritative.
+    if (settings.bpm == 0 && result.bpm < 90 && scene.measured && std::min(scene.positive, scene.negative) > .13 &&
+        std::abs(scene.left * result.bpm / 60000. - .375) < .016 &&
+        std::abs(scene.right * result.bpm / 60000. - .75) < .03)
+        result.bpm *= 2;
     double tps = result.bpm * 8;
     int length = (int)std::round(result.seconds * tps);
     auto tick = [&](double pos) { return (int)limit(std::round(pos * tps / 100), 0, length); };
@@ -652,6 +668,9 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                 }
             }
     std::partial_sum(beds.begin(), beds.end(), beds.begin());
+    // Sustained, bright mixes without a locked drum grid tend to lose
+    // level when split into short gated lines. Limit recovery to 3 dB.
+    double lift = electronic ? 0. : limit((scene.colour - .34) * 5) * limit((scene.decay - .4) * 5) * 3;
     bool music = false;
     for (int v = -1; v < (int)voices.size(); ++v)
     {
@@ -722,7 +741,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                         {"gain_db", electronic && !kit ? (low                                   ? 0.
                                                           : voice->seed >= 0 && voice->seed < 7 ? 2.9
                                                                                                 : .8)
-                                                       : 0.},
+                                                       : (kit ? lift * .45 : lift)},
                         {"pan", kit ? 0. : voice->pan},
                         {"folder", folder}}));
         if (contour.size() > 8)
@@ -831,6 +850,15 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                                         {"FX Spread", 78}}));
             }
         }
+        if (!kit && (!low || (voice->seed >= 0 && pulse::inserts[voice->seed].mix > 10)))
+            result.matches.add(fingerprint::apply(chain, settings, scene,
+                                                  fingerprint::measure(framesFX, voice, tps), *voice, idx));
+        else if (low && settings.delay == fingerprint::off)
+        {
+            for (int i = chain.size(); --i >= 0;)
+                if (chain[i]["id"].toString() == "AI Delay")
+                    chain.remove(i);
+        }
         ops.add(object({{"op", "fx"}, {"track", idx}, {"chain", var(chain)}}));
     }
     expect(result.notes > 0, "No clear notes or drum hits detected.");
@@ -864,8 +892,14 @@ inline Estimate write(const juce::File &in, const juce::File &out, const juce::F
 }
 inline String summary(const Estimate &e)
 {
+    juce::StringArray effects;
+    for (auto &m : e.matches)
+        for (auto key : {"delay", "chorus", "reverb"})
+            if (m[key].toString() != "Off")
+                effects.addIfNotAlreadyThere(m[key].toString());
     return String(e.tracks) + " tracks, " + String(e.notes) + " notes, " + String(e.bpm, 2) + " BPM\n" +
            (e.confidence < .23 ? "Weak beat detected. Check the tempo and timing.\n" : "") +
+           (effects.isEmpty() ? String() : effects.joinIntoString(", ") + "\n") +
            "Each synth track has an editable patch. Review the notes and sounds before mixing.";
 }
 } // namespace aims::rebuild

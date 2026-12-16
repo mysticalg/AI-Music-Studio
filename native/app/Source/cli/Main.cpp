@@ -10,6 +10,8 @@ constexpr auto helpText = R"(mutagen-cli [--json] COMMAND    Offline Mutagen stu
   inspect FILE.aims [--track N | --pattern ID | --raw]
   validate FILE.aims             Check structure, references, snapshots and plugins
   rebuild INPUT.mp3 --out NEW.aims [--bpm N] [--no-drums] [--no-harmony]
+    [--delay KEY] [--chorus KEY] [--reverb KEY]  auto, off, astral, galaxy, thriller, firestarter
+    Delay also accepts roland and korg. See fx_fingerprints in the JSON result.
     Estimates editable tracks and FX offline. Use --dry-run instead of --out for analysis.
   create [--bpm N] [--ops FILE|-] --out NEW.aims
   edit FILE.aims --ops FILE|- --out NEW.aims
@@ -49,6 +51,17 @@ var execute(Args& args)
         aims::rebuild::Settings options;
         options.drums = !args.take("--no-drums");
         options.harmony = !args.take("--no-harmony");
+        try
+        {
+            using aims::rebuild::fingerprint::parse;
+            options.delay = parse(mutagenFX::delays, args.option("--delay"));
+            options.chorus = parse(mutagenFX::choruses, args.option("--chorus"));
+            options.space = parse(mutagenFX::spaces, args.option("--reverb"));
+        }
+        catch (const std::runtime_error& e)
+        {
+            throw Failure{2, String::fromUTF8(e.what())};
+        }
         auto bpm = args.option("--bpm");
         if (bpm.isNotEmpty())
         {
@@ -78,6 +91,7 @@ var execute(Args& args)
         auto result = writeProject(writer, library, &analysis.operations);
         put(result, "estimated_bpm", analysis.bpm);
         put(result, "beat_confidence", analysis.confidence);
+        put(result, "fx_fingerprints", var(analysis.matches));
         return result;
     }
     if (cmd == "create" || cmd == "edit")
