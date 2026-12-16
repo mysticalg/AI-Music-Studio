@@ -706,6 +706,8 @@ footer nav { color: var(--muted); font-size: 13px; }
 .sleeve[data-art="arcade-romance"], .track[data-song="arcade-romance"] .start::before { background-image: url(assets/film/arcade-romance.webp); background-size: cover; }
 .sleeve[data-art="sunward"], .track[data-song="sunward"] .start::before { background-image: url(assets/film/sunward.webp); background-size: cover; }
 .sleeve[data-art="salt-lanterns"], .track[data-song="salt-lanterns"] .start::before { background-image: url(assets/film/salt-lanterns.webp); background-size: cover; }
+.sleeve[data-art="axel-f"], .track[data-song="axel-f"] .start::before { background-image: url(assets/film/axel-f.webp); background-size: cover; }
+.sleeve[data-art="axel-f"] .cover-title { font-size: 19cqw; transform: skewX(-11deg); text-transform: uppercase; letter-spacing: -.06em; }
 .sleeve[data-art="knight-rider"], .track[data-song="knight-rider"] .start::before { background-image: url(assets/film/knight-rider.webp); background-size: cover; }
 .sleeve[data-art="thriller"], .track[data-song="thriller"] .start::before { background-image: url(assets/film/thriller.webp); background-size: cover; }
 .sleeve[data-art="knight-rider"] .cover-title { font-size: 10.3cqw; text-transform: uppercase; transform: skewX(-10deg); }
@@ -717,6 +719,7 @@ footer nav { color: var(--muted); font-size: 13px; }
 
 @media (max-width: 890px) and (min-width: 721px) { .playlist ol { max-height: 291px; } }
 @media (max-width: 720px) and (min-width: 511px) { .playlist ol { max-height: 331px; } }
+.playlist:has(.editions [href="#covers"][aria-current="true"]) #songs,
 .playlist ol.expanded { max-height: none; }
 .show-all { font: 500 13px var(--mono); color: var(--accent); }
 .playlist .footnote { display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
