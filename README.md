@@ -4,28 +4,32 @@ Make a beat, draw a bass line and open the mixer while the song keeps playing. M
 
 [![Mutagen covers featuring Firestarter](docs/assets/film/firestarter.jpg)](https://mysticalg.github.io/AI-Music-Studio/?cover=firestarter#covers)
 
-[Play the nine covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Watch Spectrum](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/features.html#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/features.html#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.5)
+[Play the nine covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Watch Spectrum](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/features.html#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/features.html#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.6)
 
-| Mutagen 0.4.5 | Installer | Portable |
+| Mutagen 0.4.6 | Installer | Portable |
 |---|---|---|
-| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-windows-x64.zip) |
-| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-macos-arm64.zip) |
-| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.5/Mutagen-v0.4.5-linux-x64.tar.gz) |
+| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-windows-x64.zip) |
+| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-macos-arm64.zip) |
+| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-linux-x64.tar.gz) |
 
 Download an **.aims** file beside any song on the [demo player](https://mysticalg.github.io/AI-Music-Studio/#covers) to explore its notes and mix. The updated Windows installer registers Mutagen for these projects. Double-click to open one, or use **File → Open Project** on any platform. Choose **Save As** to keep your version.
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.5 · See and shape the mix
+## Mutagen 0.4.6 · Swing the echoes
+
+Put an eighth-note delay on a short note. Turn on **Sync** and push up **Swing** with an eighth-note grid. The first repeat moves later and the second comes back on the beat. Try **Swinging eighths** on Gated Room for a snare tail that follows the same groove.
+
+The playhead, Spectrum, animated effects and instrument displays now target 60 updates per second. Opening an editor keeps the same target. **Settings → Graphics** shows the playback update rate. Windows uses Direct2D when available and offers a software renderer for compatibility.
 
 Press **F5** during playback to compare the spectrum of a track, a folder and the master output. Try **3D history** to see where one note is still ringing as the next begins. [Watch it on Firestarter](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum).
 
 Group your drums, bass and synths with **New folder**. Mute or solo a whole folder, fold its lanes away, or press **Unsolo all** above the tracks to hear the full mix again. Turn on **Follow** to keep the locator in view during playback.
 
-- **VEC Drum Pads** lets you browse your own WAV one-shots on each pad. Try the four Orbit kicks with the [pad importer](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/docs/PersonalPads.md).
-- **Studio effects** have animated controls and 84 factory presets across 14 inserts. Drag a point, fine-tune it with the knobs and use **Save…** to add your own preset. Try **Staggered** delay and independent EQ cuts.
+- **VEC Drum Pads** lets you browse your own WAV one-shots on each pad. Try the four Orbit kicks with the [pad importer](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.6/docs/PersonalPads.md).
+- **Studio effects** have animated controls and 85 factory presets across 14 inserts. Drag a point, fine-tune it with the knobs and use **Save…** to add your own preset. Try **Staggered** delay and independent EQ cuts.
 - **Virus Synth** has [77 factory sounds](https://mysticalg.github.io/AI-Music-Studio/features.html?instrument=virus-synth&preset=20#instruments). The 40 revised Astral presets include 12 sounds from Flying Into a Star and 28 from Dancing Galaxy. Shape a held note with **Full note**, draw an envelope, or drag four resonances across the [Vocal display](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html#vocal).
-- **[Mutagen CLI](https://github.com/mysticalg/AI-Music-Studio/blob/v0.4.5/native/app/CLI.md)** ships with every download. Create and inspect projects, edit groups, or render a mix and stems offline.
+- **[Mutagen CLI](https://github.com/mysticalg/AI-Music-Studio/blob/v0.4.6/native/app/CLI.md)** ships with every download. Create and inspect projects, edit groups, or render a mix and stems offline.
 
 Mutagen opens older projects. Use **Save As** if you still need the original in a previous version. New saves use project format 13.
 
@@ -145,13 +149,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.5
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.6
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.5
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.6
 ```
 
 The Windows build ships with 19 instruments and 178 instrument programs, 14 effects and 84 effect presets, ten editable songs, ten modeled kits and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.

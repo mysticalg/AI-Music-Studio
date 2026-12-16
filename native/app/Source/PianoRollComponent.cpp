@@ -472,39 +472,52 @@ bool PianoRollComponent::cutSelected()
     return copySelected() && deleteSelected();
 }
 
+void PianoRollComponent::writeNotes(const MidiPattern& edited, const juce::String& title)
+{
+    if (patternEdit)
+    {
+        patternEdit(edited, title);
+        return;
+    }
+    auto updated = project();
+    if (auto* target = findMidiPattern(updated, edited.id))
+    {
+        target->notes = edited.notes;
+        projectWriter(updated, title.isNotEmpty(), title);
+    }
+}
+
 bool PianoRollComponent::deleteSelected()
 {
-    const auto sectionIndex = currentSectionIndex();
-    auto updatedProject = project();
-    auto* pattern = patternForSection(updatedProject, sectionIndex);
-    if (pattern == nullptr || !hasSelectedNotes(*pattern))
+    const auto* source = currentPattern();
+    if (!source) return false;
+    auto pattern = *source;
+    if (!hasSelectedNotes(pattern))
         return false;
 
-    pattern->notes.erase(std::remove_if(pattern->notes.begin(),
-                                        pattern->notes.end(),
+    pattern.notes.erase(std::remove_if(pattern.notes.begin(),
+                                        pattern.notes.end(),
                                         [] (const MidiNote& note) { return note.selected; }),
-                         pattern->notes.end());
-    projectWriter(updatedProject, true, "Delete Notes");
+                         pattern.notes.end());
+    writeNotes(pattern, "Delete Notes");
     return true;
 }
 
 bool PianoRollComponent::pasteClipboard()
 {
-    const auto sectionIndex = currentSectionIndex();
-    auto updatedProject = project();
-    auto* pattern = patternForSection(updatedProject, sectionIndex);
-    if (pattern == nullptr)
-        return false;
+    const auto* source = currentPattern();
+    if (!source) return false;
+    auto pattern = *source;
 
     std::vector<MidiNote> clipboardNotes;
     if (!parseClipboardNotes(juce::SystemClipboard::getTextFromClipboard(), clipboardNotes))
         return false;
 
     int destinationTick = 0;
-    if (hasSelectedNotes(*pattern))
+    if (hasSelectedNotes(pattern))
     {
         bool sawSelected = false;
-        for (const auto& note : pattern->notes)
+        for (const auto& note : pattern.notes)
         {
             if (!note.selected)
                 continue;
@@ -513,26 +526,26 @@ bool PianoRollComponent::pasteClipboard()
         }
         destinationTick += gridTick();
     }
-    else if (!pattern->notes.empty())
+    else if (!pattern.notes.empty())
     {
-        for (const auto& note : pattern->notes)
+        for (const auto& note : pattern.notes)
             destinationTick = juce::jmax(destinationTick, note.startTick + note.durationTick);
 
         const auto step = gridTick();
         destinationTick = ((destinationTick + step - 1) / step) * step;
     }
 
-    clearSelection(*pattern);
+    clearSelection(pattern);
     for (auto note : clipboardNotes)
     {
         note.startTick = juce::jmax(0, destinationTick + note.startTick);
         note.selected = true;
-        pattern->notes.push_back(note);
+        pattern.notes.push_back(note);
     }
 
-    sortMidiNotes(pattern->notes);
+    sortMidiNotes(pattern.notes);
 
-    projectWriter(updatedProject, true, "Paste Notes");
+    writeNotes(pattern, "Paste Notes");
     return true;
 }
 
@@ -580,14 +593,10 @@ bool PianoRollComponent::duplicateSelectedByGrid()
     if (sourcePattern == nullptr || !hasSelectedNotes(*sourcePattern))
         return false;
 
-    const auto sectionIndex = currentSectionIndex();
-    auto updatedProject = project();
-    auto* pattern = patternForSection(updatedProject, sectionIndex);
-    if (pattern == nullptr)
-        return false;
+    auto pattern = *sourcePattern;
 
     const auto step = gridTick();
-    for (auto& note : pattern->notes)
+    for (auto& note : pattern.notes)
         note.selected = false;
 
     std::vector<MidiNote> duplicates;
@@ -602,22 +611,20 @@ bool PianoRollComponent::duplicateSelectedByGrid()
         duplicates.push_back(std::move(duplicate));
     }
 
-    pattern->notes.insert(pattern->notes.end(), duplicates.begin(), duplicates.end());
-    sortMidiNotes(pattern->notes);
-    projectWriter(updatedProject, true, "Duplicate Notes");
+    pattern.notes.insert(pattern.notes.end(), duplicates.begin(), duplicates.end());
+    sortMidiNotes(pattern.notes);
+    writeNotes(pattern, "Duplicate Notes");
     return true;
 }
 
 bool PianoRollComponent::selectAllNotes()
 {
-    const auto sectionIndex = currentSectionIndex();
-    auto updatedProject = project();
-    auto* pattern = patternForSection(updatedProject, sectionIndex);
-    if (pattern == nullptr || pattern->notes.empty())
-        return false;
+    const auto* source = currentPattern();
+    if (!source || source->notes.empty()) return false;
+    auto pattern = *source;
 
     bool changed = false;
-    for (auto& note : pattern->notes)
+    for (auto& note : pattern.notes)
     {
         changed = changed || !note.selected;
         note.selected = true;
@@ -626,7 +633,7 @@ bool PianoRollComponent::selectAllNotes()
     if (!changed)
         return false;
 
-    projectWriter(updatedProject, false, {});
+    writeNotes(pattern, {});
     return true;
 }
 
@@ -637,7 +644,7 @@ void PianoRollComponent::paint(juce::Graphics& g)
     const auto contentBounds = getLocalBounds().toFloat();
     const auto pianoWidth = pitchLaneWidth();
     const auto headerHeight = rulerHeight();
-    const auto pitches = visiblePitches();
+    const auto& pitches = visiblePitches();
     const auto pitchCount = static_cast<int>(pitches.size());
 
     g.setColour(juce::Colour::fromRGB(13, 15, 19));
@@ -678,8 +685,8 @@ void PianoRollComponent::paint(juce::Graphics& g)
     g.drawRect(contentBounds.toNearestInt(), 1);
 
     const auto clip = g.getClipBounds();
-    const int firstTick = juce::jmax(0,(int)((clip.getX()-pitchLaneWidth()-40)*kTicksPerBeat/cellWidth));
-    const int totalTicks = juce::jmin(contentTickLength(),(int)((clip.getRight()+50)*kTicksPerBeat/cellWidth));
+    const int firstTick = xToGridStartTick(float(clip.getX() - 40));
+    const int totalTicks = juce::jmin(contentTickLength(), xToGridEndTick(float(clip.getRight() + 6)));
     const auto projectBarTicks = ticksPerBar(project());
     const auto projectBeatTicks = ticksPerTimeSignatureBeat(project());
     const auto step = gridTick();
@@ -823,11 +830,25 @@ void PianoRollComponent::paint(juce::Graphics& g)
         {
             for (const auto& note : drawingPattern().notes)
             {
-                auto bar = controllerBarRect(note).getIntersection(controllerLane);
+                if (note.startTick > totalTicks || note.startTick + note.durationTick < firstTick) continue;
+                auto bar = controllerBarRect(note, controllerLane).getIntersection(controllerLane);
+                if (!bar.intersects(clip.toFloat().expanded(2.0f))) continue;
                 if (bar.isEmpty())
                     continue;
 
                 g.setColour(note.selected ? trackColour.brighter(0.2f) : trackColour.withAlpha(0.75f));
+                if (bar.getWidth() <= 7.0f)
+                {
+                    // Tiny bars have no room for a separate rounded outline.
+                    const auto stem = bar.reduced(0.5f, 0.0f);
+                    g.fillRect(stem);
+                    if (note.selected)
+                    {
+                        g.setColour(kSelectionOutline);
+                        g.drawRect(stem, 1.0f);
+                    }
+                    continue;
+                }
                 g.fillRoundedRectangle(bar.reduced(0.5f, 0.0f), 2.0f);
                 g.setColour(note.selected ? kSelectionOutline : trackColour.darker(0.7f));
                 g.drawRoundedRectangle(bar.reduced(0.5f, 0.0f), 2.0f, note.selected ? 1.5f : 1.0f);
@@ -898,6 +919,20 @@ void PianoRollComponent::moved()
     repaint(0,rulerY,getWidth(),26);
     rulerY=next;
     repaint(0,rulerY,getWidth(),26);
+}
+
+void PianoRollComponent::repaintPlayback(int previousTick)
+{
+    if (!showsNoteEditor()) return;
+    repaintMarker(previousTick);
+    repaintMarker(project().playheadTick);
+    // Include the ruler's left/right arrows when the cursor leaves the viewport.
+    if (auto* viewport=findParentComponentOfClass<juce::Viewport>())
+    {
+        const auto area=viewport->getViewArea();
+        repaint(area.getX(),rulerY,juce::roundToInt(pitchLaneWidth())+20,26);
+        repaint(area.getRight()-20,rulerY,20,26);
+    }
 }
 
 void PianoRollComponent::repaintMarker(int tick)
@@ -1022,7 +1057,17 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     grabKeyboardFocus();
     pitchLanePreviewActive = false;
 
-    singlePatternGesture = patternEdit && !isControllerLanePosition(event.position);
+    const bool controller = isControllerLanePosition(event.position);
+    const bool editLane = controller && !controllerTargetEditsVelocity();
+    laneSection = editLane ? currentSectionIndex() : -1;
+    if (editLane)
+    {
+        const auto* lane = currentControllerLane();
+        laneStart = lane ? *lane : AutomationLane{};
+        laneStart.target = currentControllerTarget();
+        lanePreview = laneStart;
+    }
+    singlePatternGesture = patternEdit || editLane;
     if (singlePatternGesture)
     {
         gestureStart = *currentPattern();
@@ -1050,12 +1095,12 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
     }
 
     juce::String edge;
-    const auto noteIndex = hitTestNote(event.position, edge);
+    const auto noteIndex = controller ? -1 : hitTestNote(event.position, edge);
     anchorGridTick = xToGridStartTick(event.position.x);
-    anchorPitchRow = pitchRowForY(event.position.y);
+    anchorPitchRow = controller ? 0 : pitchRowForY(event.position.y);
     anchorControllerValue = controllerValueForY(event.position.y);
 
-    if (isControllerLanePosition(event.position)
+    if (controller
         && event.mods.isLeftButtonDown()
         && event.position.x > pitchLaneWidth())
     {
@@ -1072,9 +1117,13 @@ void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
             interaction = Interaction::drawShape;
             shapeAmplitudeRows = 6;
             shapeFrequencyCycles = 1;
-            drawPathPoints.push_back(event.position);
+            changedVelocities = 0;
+            lastControllerTick = anchorGridTick;
+            lastControllerValue = anchorControllerValue;
             rebuildControllerPreview(event.position, false);
             previewDirty = true;
+            if (controllerTargetEditsVelocity())
+                return;
         }
         else
         {
@@ -1453,8 +1502,9 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
 
         if (controllerLaneInteraction && controllerTargetEditsVelocity())
         {
+            const auto lane = controllerLaneBounds();
             for (auto& note : previewPattern->notes)
-                note.selected = controllerBarRect(note).intersects(marqueeRect);
+                note.selected = controllerBarRect(note, lane).intersects(marqueeRect);
         }
         else
         {
@@ -1472,7 +1522,8 @@ void PianoRollComponent::mouseDrag(const juce::MouseEvent& event)
         {
             rebuildControllerPreview(event.position, event.mods.isShiftDown());
             previewDirty = true;
-            repaint();
+            if (!controllerTargetEditsVelocity())
+                repaint();
         }
         return;
     }
@@ -1650,16 +1701,28 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
     if (!previewActive)
         return;
 
-    if (singlePatternGesture && (!currentPattern() || currentPattern()->id != gestureStart.id || !patternEdit))
+    const bool editingLane = laneSection >= 0;
+    const bool changedLane = editingLane && (laneSection != currentSectionIndex()
+        || !lanePreview.target.equalsIgnoreCase(currentControllerTarget()));
+    if (singlePatternGesture && (!currentPattern() || currentPattern()->id != gestureStart.id
+                                  || changedLane || (!editingLane && !patternEdit)))
     {
+        if (controllerLaneInteraction && velocityStrokeChanged) velocityStrokeChanged(nullptr);
         previewActive = false;
         interaction = Interaction::none;
         refreshFromModel();
         return;
     }
-    const bool notesOnly = singlePatternGesture || !controllerLaneInteraction || controllerTargetEditsVelocity();
+    const bool notesOnly = !controllerLaneInteraction || controllerTargetEditsVelocity();
     const bool localEdit = notesOnly && patternEdit && currentPattern();
-    const auto changed = localEdit || fingerprint(previewProject) != fingerprint(beforeProject);
+    const bool velocityStroke = controllerLaneInteraction && controllerTargetEditsVelocity()
+                             && interaction == Interaction::drawShape;
+    const auto changed = editingLane ? !std::equal(laneStart.points.begin(), laneStart.points.end(),
+                                                   lanePreview.points.begin(), lanePreview.points.end(),
+                                                   [](const AutomationPoint& a, const AutomationPoint& b)
+                                                   { return a.tick == b.tick && a.value == b.value; })
+                       : velocityStroke ? changedVelocities != 0
+                                        : localEdit || fingerprint(previewProject) != fingerprint(beforeProject);
     if (previewDirty && changed)
     {
         juce::String actionName = "Edit Notes";
@@ -1689,7 +1752,8 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
             case Interaction::none: break;
             case Interaction::marqueeSelect: break;
         }
-        if(localEdit)patternEdit(drawingPattern(),actionName);
+        if (editingLane) writeControllerLane(actionName);
+        else if(localEdit)patternEdit(drawingPattern(),actionName);
         else if (interaction == Interaction::movePlayhead)
             applyPreviewNoUndo();
         else
@@ -1708,8 +1772,12 @@ void PianoRollComponent::mouseUp(const juce::MouseEvent&)
     activeNoteIndex = -1;
     marqueeRect = {};
     selectedSnapshots.clear();
-    updateCursorForPosition({ -1.0f, -1.0f });
-    refreshFromModel();
+    if (velocityStroke && velocityStrokeChanged) velocityStrokeChanged(nullptr);
+    if (!velocityStroke)
+    {
+        updateCursorForPosition({ -1.0f, -1.0f });
+        refreshFromModel();
+    }
 }
 
 void PianoRollComponent::startPreviewNote(int pitch, int velocity)
@@ -1784,12 +1852,6 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
     if (matchesCommandShortcut(key, 'd'))
         return duplicateSelectedByGrid();
 
-    const auto sectionIndex = currentSectionIndex();
-    auto updatedProject = project();
-    auto* pattern = patternForSection(updatedProject, sectionIndex);
-    if (pattern == nullptr || !hasSelectedNotes(*pattern))
-        return tryExternalKeyHandler();
-
     const auto tickStep = gridTick();
     int deltaTick = 0;
     int deltaRows = 0;
@@ -1805,15 +1867,18 @@ bool PianoRollComponent::keyPressed(const juce::KeyPress& key)
     else
         return tryExternalKeyHandler();
 
-    for (auto& note : pattern->notes)
-    {
-        if (!note.selected)
-            continue;
-        note.startTick = juce::jmax(0, note.startTick + deltaTick);
-        note.pitch = transposePitchByVisibleRows(note.pitch, deltaRows);
-    }
+    const auto* source = currentPattern();
+    if (!source || !hasSelectedNotes(*source))
+        return tryExternalKeyHandler();
 
-    projectWriter(updatedProject, true, "Nudge Notes");
+    auto edited = *source;
+    for (auto& note : edited.notes)
+    {
+        if (!note.selected) continue;
+        note.startTick = juce::jmax(0, note.startTick + deltaTick);
+        if (deltaRows != 0) note.pitch = transposePitchByVisibleRows(note.pitch, deltaRows);
+    }
+    writeNotes(edited, "Nudge Notes");
     return true;
 }
 
@@ -1975,49 +2040,48 @@ float PianoRollComponent::durationToWidth(int durationTick) const
     return juce::jmax(1.0f, (static_cast<float>(juce::jmax(1, durationTick)) / static_cast<float>(kTicksPerBeat)) * cellWidth);
 }
 
-std::vector<int> PianoRollComponent::visiblePitches() const
+const std::vector<int>& PianoRollComponent::visiblePitches() const
 {
-    const auto& displayed = displayedProject();
-    return visiblePitchesForProjectScale(displayed,
-                                         displayed.pianoRollVisiblePitchMin,
-                                         displayed.pianoRollVisiblePitchMax);
+    // Building the scale involves testing up to 128 pitches. Cache it across
+    // hit tests, marquee selection, drawing and moving a selection as a group.
+    const auto& state = displayedProject();
+    if (pitchRows.empty() || pitchRoot != state.keyQuantizeRoot || pitchScale != state.keyQuantizeScale
+        || pitchLow != state.pianoRollVisiblePitchMin || pitchHigh != state.pianoRollVisiblePitchMax)
+    {
+        pitchRoot = state.keyQuantizeRoot;
+        pitchScale = state.keyQuantizeScale;
+        pitchLow = state.pianoRollVisiblePitchMin;
+        pitchHigh = state.pianoRollVisiblePitchMax;
+        pitchRows = visiblePitchesForProjectScale(state, pitchLow, pitchHigh);
+        int row = 0;
+        for (int pitch = 127; pitch >= 0; --pitch)
+        {
+            while (row + 1 < (int)pitchRows.size()
+                && std::abs(pitchRows[(size_t)row + 1] - pitch) < std::abs(pitchRows[(size_t)row] - pitch))
+                ++row;
+            nearestPitchRow[(size_t)pitch] = row;
+        }
+    }
+    return pitchRows;
 }
 
 int PianoRollComponent::pitchToRow(int pitch) const
 {
-    const auto pitches = visiblePitches();
-    const auto iterator = std::find(pitches.begin(), pitches.end(), juce::jlimit(kPitchMin, kPitchMax, pitch));
-    if (iterator == pitches.end())
-        return -1;
-
-    return static_cast<int>(std::distance(pitches.begin(), iterator));
+    const auto& pitches = visiblePitches();
+    const int key = juce::jlimit(kPitchMin, kPitchMax, pitch);
+    const int row = nearestPitchRow[(size_t)key];
+    return !pitches.empty() && pitches[(size_t)row] == key ? row : -1;
 }
 
 int PianoRollComponent::nearestVisibleRowForPitch(int pitch) const
 {
-    const auto pitches = visiblePitches();
-    if (pitches.empty())
-        return 0;
-
-    auto bestRow = 0;
-    auto bestDistance = std::numeric_limits<int>::max();
-    const auto clampedPitch = juce::jlimit(kPitchMin, kPitchMax, pitch);
-    for (int row = 0; row < static_cast<int>(pitches.size()); ++row)
-    {
-        const auto distance = std::abs(pitches[static_cast<size_t>(row)] - clampedPitch);
-        if (distance < bestDistance)
-        {
-            bestDistance = distance;
-            bestRow = row;
-        }
-    }
-
-    return bestRow;
+    visiblePitches();
+    return nearestPitchRow[(size_t)juce::jlimit(kPitchMin, kPitchMax, pitch)];
 }
 
 int PianoRollComponent::rowToPitch(int row) const
 {
-    const auto pitches = visiblePitches();
+    const auto& pitches = visiblePitches();
     if (pitches.empty())
         return juce::jlimit(kPitchMin, kPitchMax, kPitchMax - row);
 
@@ -2026,7 +2090,7 @@ int PianoRollComponent::rowToPitch(int row) const
 
 int PianoRollComponent::pitchRowForY(float y) const
 {
-    const auto pitches = visiblePitches();
+    const auto& pitches = visiblePitches();
     const auto pitchCount = juce::jmax(1, static_cast<int>(pitches.size()));
     const auto row = static_cast<int>(std::floor((juce::jmax(rulerHeight(), y) - rulerHeight()) / cellHeight));
     return juce::jlimit(0, pitchCount - 1, row);
@@ -2039,11 +2103,12 @@ int PianoRollComponent::pitchForY(float y) const
 
 int PianoRollComponent::transposePitchByVisibleRows(int pitch, int deltaRows) const
 {
-    const auto pitches = visiblePitches();
+    if (!deltaRows) return pitch;
+    const auto& pitches = visiblePitches();
     if (pitches.empty())
         return juce::jlimit(kPitchMin, kPitchMax, pitch - deltaRows);
 
-    const auto originalRow = nearestVisibleRowForPitch(pitch);
+    const auto originalRow = nearestPitchRow[(size_t)juce::jlimit(kPitchMin, kPitchMax, pitch)];
     const auto targetRow = juce::jlimit(0, static_cast<int>(pitches.size()) - 1, originalRow + deltaRows);
     return pitches[static_cast<size_t>(targetRow)];
 }
@@ -2111,19 +2176,14 @@ juce::Rectangle<float> PianoRollComponent::noteRect(const MidiNote& note) const
              cellHeight };
 }
 
-juce::Rectangle<float> PianoRollComponent::controllerBarRect(const MidiNote& note) const
+juce::Rectangle<float> PianoRollComponent::controllerBarRect(const MidiNote& note, juce::Rectangle<float> lane) const
 {
-    const auto laneBounds = controllerLaneBounds();
-    if (laneBounds.isEmpty())
-        return {};
-
-    const auto barWidth = juce::jmax(3.0f, juce::jmax(1.f,tickToX(note.startTick+note.durationTick)-tickToX(note.startTick)));
-    const auto y = yForControllerValue(note.velocity);
-    return { tickToX(note.startTick),
-             y,
-             barWidth,
-             juce::jmax(1.0f, laneBounds.getBottom() - y) };
+    const auto x = tickToX(note.startTick);
+    const auto width = juce::jmax(3.0f, tickToX(note.startTick + note.durationTick) - x);
+    const auto height = lane.getHeight() * (float(note.velocity) / 127.0f);
+    return { x, lane.getBottom() - height, width, juce::jmax(1.0f, height) };
 }
+
 
 juce::Rectangle<float> PianoRollComponent::noteGridBounds() const
 {
@@ -2263,6 +2323,8 @@ float PianoRollComponent::yForControllerValue(double value) const
 
 const AutomationLane* PianoRollComponent::currentControllerLane() const
 {
+    if (previewActive && laneSection >= 0)
+        return &lanePreview;
     const auto target = currentControllerTarget();
     if (controllerTargetEditsVelocity())
         return nullptr;
@@ -3035,17 +3097,71 @@ void PianoRollComponent::rebuildShapePreview(juce::Point<float> currentPosition,
     }
 }
 
-void PianoRollComponent::rebuildControllerPreview(juce::Point<float> currentPosition, bool adjustFrequency)
+const MidiPattern* PianoRollComponent::velocityStrokePattern() const
 {
-    previewProject = beforeProject;
-    auto* pattern = patternForSection(previewProject, currentSectionIndex());
-    if (pattern == nullptr)
+    if (!singlePatternGesture || !previewActive || !controllerLaneInteraction
+        || interaction != Interaction::drawShape || !controllerTargetEditsVelocity())
+        return nullptr;
+    const auto* pattern = currentPattern();
+    return pattern && pattern->id == gesturePreview.id ? &gesturePreview : nullptr;
+}
+
+void PianoRollComponent::updateVelocityPreview(int tick, double value)
+{
+    // Notes don't move during a velocity gesture. Reuse both snapshots and
+    // visit only the new brush segment, or the old and new shape bounds.
+    auto* current = singlePatternGesture ? &gesturePreview : patternForSection(previewProject, currentSectionIndex());
+    const auto* original = singlePatternGesture ? &gestureStart : patternForSection(beforeProject, currentSectionIndex());
+    if (!current || !original || current->notes.size() != original->notes.size())
         return;
 
+    const bool brush = pencilDrawMode == PencilDrawMode::brush;
+    const auto from = brush ? lastControllerTick : anchorGridTick;
+    const auto step = gridTick();
+    const auto lo = juce::jmin(from, tick);
+    const auto hi = juce::jmax(from, tick);
+    const auto visitLo = juce::jmin(lo, lastControllerTick);
+    const auto visitHi = juce::jmax(hi, lastControllerTick);
+    auto& notes = current->notes;
+    auto it = std::lower_bound(notes.begin(), notes.end(), visitLo,
+                               [] (const MidiNote& note, int start) { return note.startTick < start; });
+    int dirtyLeft = std::numeric_limits<int>::max(), dirtyRight = -1;
+    for (; it != notes.end() && it->startTick / step * step <= visitHi; ++it)
+    {
+        // Humanised notes and chords belong to the cell containing their onset.
+        const int cell = it->startTick / step * step;
+        const auto initial = original->notes[static_cast<size_t>(it - notes.begin())].velocity;
+        int next = initial;
+        if (cell >= lo && cell <= hi)
+        {
+            const double progress = from == tick ? 1.0 : (cell - from) / double(tick - from);
+            const auto point = from == tick ? value
+                             : brush ? juce::jmap(progress, lastControllerValue, value)
+                                     : valueForProgress(static_cast<float>(progress), value);
+            next = juce::jlimit(1, 127, juce::roundToInt(point));
+        }
+
+        if (next == it->velocity)
+            continue;
+        changedVelocities += int(next != initial) - int(it->velocity != initial);
+        it->velocity = next;
+        dirtyLeft = juce::jmin(dirtyLeft, it->startTick);
+        dirtyRight = juce::jmax(dirtyRight, it->startTick + it->durationTick);
+    }
+    lastControllerTick = tick;
+    lastControllerValue = value;
+    if (dirtyRight < dirtyLeft)
+        return;
+
+    if (velocityStrokeChanged) velocityStrokeChanged(this);
+    const auto x = (int)std::floor(tickToX(dirtyLeft)) - 3;
+    repaint(x, 0, (int)std::ceil(tickToX(dirtyRight)) + 6 - x, getHeight());
+}
+
+void PianoRollComponent::rebuildControllerPreview(juce::Point<float> currentPosition, bool adjustFrequency)
+{
     const auto currentTick = xToGridStartTick(currentPosition.x);
     const auto targetValue = controllerValueForY(currentPosition.y);
-    const auto minTick = juce::jmin(anchorGridTick, currentTick);
-    const auto maxTick = juce::jmax(anchorGridTick, currentTick);
     const auto step = gridTick();
 
     if (adjustFrequency
@@ -3060,128 +3176,62 @@ void PianoRollComponent::rebuildControllerPreview(juce::Point<float> currentPosi
                                             1 + juce::roundToInt((std::abs(targetValue - anchorControllerValue) / span) * 12.0));
     }
 
-    std::vector<AutomationPoint> sampledPoints;
-    std::set<int> usedTicks;
-    const auto addPoint = [&sampledPoints, &usedTicks] (int tick, double value)
-    {
-        const auto clampedTick = juce::jmax(0, tick);
-        if (!usedTicks.insert(clampedTick).second)
-        {
-            for (auto& point : sampledPoints)
-            {
-                if (point.tick == clampedTick)
-                {
-                    point.value = value;
-                    return;
-                }
-            }
-        }
-
-        AutomationPoint point;
-        point.tick = clampedTick;
-        point.value = value;
-        sampledPoints.push_back(point);
-    };
-
-    if (pencilDrawMode == PencilDrawMode::brush)
-    {
-        if (drawPathPoints.empty())
-            drawPathPoints.push_back({ tickToX(anchorGridTick), yForControllerValue(anchorControllerValue) });
-        drawPathPoints.push_back(currentPosition);
-
-        for (size_t pointIndex = 1; pointIndex < drawPathPoints.size(); ++pointIndex)
-        {
-            const auto startPoint = drawPathPoints[pointIndex - 1];
-            const auto endPoint = drawPathPoints[pointIndex];
-            const auto sampleCount = juce::jmax(1,
-                                                std::abs(xToGridStartTick(endPoint.x) - xToGridStartTick(startPoint.x)) / juce::jmax(1, step));
-            for (int sample = 0; sample <= sampleCount; ++sample)
-            {
-                const auto progress = static_cast<float>(sample) / static_cast<float>(sampleCount);
-                const auto x = juce::jmap(progress, startPoint.x, endPoint.x);
-                const auto y = juce::jmap(progress, startPoint.y, endPoint.y);
-                addPoint(xToGridStartTick(x), controllerValueForY(y));
-            }
-        }
-    }
-    else if (pencilDrawMode == PencilDrawMode::box || pencilDrawMode == PencilDrawMode::step)
-    {
-        addPoint(minTick, targetValue);
-        addPoint(maxTick, targetValue);
-    }
-    else
-    {
-        const auto stepCount = juce::jmax(1, ((maxTick - minTick) / juce::jmax(1, step)) + 1);
-        for (int stepIndex = 0; stepIndex < stepCount; ++stepIndex)
-        {
-            const auto progress = stepCount <= 1 ? 0.0f : static_cast<float>(stepIndex) / static_cast<float>(stepCount - 1);
-            const auto tick = minTick + (stepIndex * step);
-            addPoint(tick, valueForProgress(progress, targetValue));
-        }
-    }
-
-    std::sort(sampledPoints.begin(),
-              sampledPoints.end(),
-              [] (const AutomationPoint& lhs, const AutomationPoint& rhs)
-              {
-                  return lhs.tick < rhs.tick;
-              });
-
     if (controllerTargetEditsVelocity())
     {
-        for (auto& note : pattern->notes)
-        {
-            if (note.startTick < minTick || note.startTick > maxTick)
-                continue;
-
-            double nearestValue = controllerDefaultValue();
-            auto bestDistance = std::numeric_limits<int>::max();
-            for (const auto& point : sampledPoints)
-            {
-                const auto distance = std::abs(point.tick - note.startTick);
-                if (distance < bestDistance)
-                {
-                    bestDistance = distance;
-                    nearestValue = point.value;
-                }
-            }
-
-            note.velocity = juce::jlimit(1, 127, juce::roundToInt(nearestValue));
-        }
-        sortMidiNotes(pattern->notes);
+        updateVelocityPreview(currentTick, targetValue);
         return;
     }
 
-    auto* lane = editableControllerLane(previewProject, true);
-    if (lane == nullptr)
-        return;
-
-    const auto storedMinTick = controllerStoredTickFromLocalTick(minTick);
-    const auto storedMaxTick = controllerStoredTickFromLocalTick(maxTick);
-    lane->points.erase(std::remove_if(lane->points.begin(),
-                                      lane->points.end(),
-                                      [storedMinTick, storedMaxTick] (const AutomationPoint& point)
-                                      {
-                                          return point.tick >= storedMinTick && point.tick <= storedMaxTick;
-                                      }),
-                       lane->points.end());
-
-    for (auto point : sampledPoints)
+    // CC and track automation stay in a single lane until mouse-up. Brush
+    // strokes keep earlier segments, while retracting a shape restores its tail.
+    const bool brush = pencilDrawMode == PencilDrawMode::brush;
+    const int from = brush ? lastControllerTick : anchorGridTick;
+    if (!brush) lanePreview.points = laneStart.points;
+    const int first = juce::jmin(from, currentTick);
+    const int last = juce::jmax(from, currentTick);
+    const int storedFirst = controllerStoredTickFromLocalTick(first);
+    const int storedLast = controllerStoredTickFromLocalTick(last);
+    auto& points = lanePreview.points;
+    const auto begin = std::lower_bound(points.begin(), points.end(), storedFirst,
+        [](const AutomationPoint& p, int tick) { return p.tick < tick; });
+    const auto end = std::upper_bound(begin, points.end(), storedLast,
+        [](int tick, const AutomationPoint& p) { return tick < p.tick; });
+    const auto insert = points.erase(begin, end);
+    const bool endpoints = pencilDrawMode == PencilDrawMode::box || pencilDrawMode == PencilDrawMode::step;
+    const int count = endpoints ? (last == first ? 1 : 2) : 1 + (last - first) / step;
+    auto dest = points.insert(insert, (size_t)count, AutomationPoint{});
+    for (int i = 0; i < count; ++i)
     {
-        point.tick = controllerStoredTickFromLocalTick(point.tick);
-        lane->points.push_back(point);
+        const auto tick = endpoints && i == 1 ? last : first + step * i;
+        const auto progress = from == currentTick ? 1.0 : (tick - from) / double(currentTick - from);
+        const auto value = from == currentTick || endpoints ? targetValue
+                         : brush ? juce::jmap(progress, lastControllerValue, targetValue)
+                                 : valueForProgress((float)progress, targetValue);
+        *dest++ = { storedFirst + tick - first, value };
     }
+    lastControllerValue = targetValue;
+    lastControllerTick = currentTick;
+}
 
+void PianoRollComponent::writeControllerLane(const juce::String& action)
+{
+    auto updated = project();
+    auto* lane = editableControllerLane(updated, true);
+    if (!lane) return;
+    *lane = lanePreview;
     if (controllerTargetEditsPatternLane())
     {
+        auto* pattern = patternForSection(updated, currentSectionIndex());
+        if (!pattern) return;
         sanitisePatternControllerLanes(*pattern);
     }
     else
     {
-        const auto trackIndex = currentTrackIndex();
-        if (juce::isPositiveAndBelow(trackIndex, static_cast<int>(previewProject.tracks.size())))
-            sanitiseAutomationLanes(previewProject.tracks[static_cast<size_t>(trackIndex)]);
+        const auto index = currentTrackIndex();
+        if (!juce::isPositiveAndBelow(index, (int)updated.tracks.size())) return;
+        sanitiseAutomationLanes(updated.tracks[(size_t)index]);
     }
+    projectWriter(updated, true, action);
 }
 
 int PianoRollComponent::hitTestNote(juce::Point<float> position, juce::String& edgeOut) const

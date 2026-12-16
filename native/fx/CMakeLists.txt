@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(MutagenEffects VERSION 0.4.5 LANGUAGES C CXX)
+project(MutagenEffects VERSION 0.4.6 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -10,6 +10,8 @@ add_subdirectory("${JUCE_DIR}" JUCE)
 set(STUDIO_PANEL "${CMAKE_CURRENT_SOURCE_DIR}/../../plugins/AdvancedVSTi/Source")
 juce_add_binary_data(StudioSurface SOURCES "${STUDIO_PANEL}/Hardware.png")
 add_library(StudioEffectCore STATIC StudioEffect.cpp)
+target_include_directories(StudioEffectCore SYSTEM PUBLIC
+    "${JUCE_DIR}/modules/juce_audio_processors_headless/format_types/VST3_SDK")
 # Each VST3 must own the JUCE singletons compiled into the static core.
 # In particular, a process-wide FFT registry would keep pointers into other
 # insert modules after they are unloaded during a song change.
@@ -25,7 +27,7 @@ target_include_directories(StudioEffectCore PRIVATE "${STUDIO_PANEL}" PUBLIC "${
 add_custom_target(StudioEffects ALL)
 add_executable(MutagenEQChecks EXCLUDE_FROM_ALL ParametricEQTests.cpp)
 target_link_libraries(MutagenEQChecks PRIVATE StudioEffectCore)
-add_executable(MutagenDelayChecks EXCLUDE_FROM_ALL DelayTests.cpp)
+add_executable(MutagenDelayChecks EXCLUDE_FROM_ALL DelayTests.cpp GrooveTests.cpp)
 target_link_libraries(MutagenDelayChecks PRIVATE StudioEffectCore)
 add_executable(MutagenVisualChecks EXCLUDE_FROM_ALL VisualiserTests.cpp)
 target_link_libraries(MutagenVisualChecks PRIVATE StudioEffectCore)

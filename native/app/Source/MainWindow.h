@@ -12,6 +12,7 @@
 #include "TimingTracks.h"
 #include "SampleFileIO.h"
 #include "SampleTimelineComponent.h"
+#include "../../../plugins/AdvancedVSTi/Source/FrameClock.h"
 
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_gui_extra/juce_gui_extra.h>
@@ -134,6 +135,7 @@ private:
     struct StemSeparationResult
     {
         bool success = false;
+        juce::String processor;
         juce::String errorMessage;
         SampleClip sourceClip;
         juce::String sourceTrackName;
@@ -169,6 +171,7 @@ private:
     void applyMarkers(int left, int right, int cursor);
     void connectRoll(PianoRollComponent&);
     void commitPatternNotes(const MidiPattern&,const juce::String&);
+    void updateVelocityAudition();
     void setTransportPlayheadTick(int tick);
     void setTransportLeftLocatorTick(int tick);
     void setTransportRightLocatorTick(int tick);
@@ -449,6 +452,8 @@ private:
     juce::File currentProjectFile;
     bool dirty = false;
     juce::UndoManager undoManager;
+    juce::Component::SafePointer<PianoRollComponent> velocityEditor;
+    bool velocityPending = false, velocityAudible = false, velocityEditRefreshed = false;
 
     TrackTableModel tableModel;
     juce::TableListBox trackTable;
@@ -639,6 +644,7 @@ private:
     bool watchingInserts = false;
     juce::uint32 lastDeferredParameterFlushMs = 0;
     int pollingTimerHz = 0;
+    mutagen::ui::FrameClock playbackFrames;
     int playbackUiTickCounter = 0;
     int leftPaneWidthPixels = 0;
     int leftPaneDragStartWidth = 0;
@@ -759,6 +765,8 @@ private:
         menuSettingsVstFolders,
         menuSettingsTemplates,
         menuSettingsAi,
+        menuGraphicsDirect2D,
+        menuGraphicsSoftware,
         menuWindowsPanels = 2100,
         menuWindowsTransport,
         menuWindowsMixer,

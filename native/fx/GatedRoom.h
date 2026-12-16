@@ -77,6 +77,9 @@ public:
     struct Settings
     {
         float threshold, holdMs, releaseMs, preMs, bloom, rt60, diffusion, lowCut, damping, spread;
+        const mutagen::grid::Clock* clock = nullptr;
+        double length = 0;
+        int offset = 0;
     };
     void prepare(double sr)
     {
@@ -134,6 +137,14 @@ public:
             {
                 if (open == 0 && level < .001f) age = 0;
                 open = duration;
+                if (s.clock)
+                {
+                    // The detector still follows the input. Each trigger holds
+                    // one musical division from the hit, even across an offbeat.
+                    const auto now = s.offset+i;
+                    const auto end = s.clock->sampleAt(s.clock->beatAt(now)+s.length);
+                    open = juce::jmax(1,juce::roundToInt(end-s.clock->frame-now+rate*s.preMs*.001));
+                }
             }
             if (open > 0)
             {

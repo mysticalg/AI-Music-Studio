@@ -3,12 +3,14 @@
 #include "ProjectModel.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <array>
 
 namespace aims
 {
 
 class PianoRollComponent final : public juce::Component
 {
+    friend struct PianoRollChecks;
 public:
     enum class SurfaceMode
     {
@@ -75,12 +77,15 @@ public:
     bool selectAllNotes();
 
     void paint(juce::Graphics& g) override;
+    void repaintPlayback(int previousTick);
     void resized() override;
     void mouseMove(const juce::MouseEvent& event) override;
     void mouseDown(const juce::MouseEvent& event) override;
     void mouseDrag(const juce::MouseEvent& event) override;
     std::function<void(int)> seek, moveLeft, moveRight;
     std::function<void(const MidiPattern&, const juce::String&)> patternEdit;
+    std::function<void(PianoRollComponent*)> velocityStrokeChanged;
+    const MidiPattern* velocityStrokePattern() const;
     void moved() override;
     void mouseUp(const juce::MouseEvent& event) override;
     void mouseExit(const juce::MouseEvent& event) override;
@@ -133,7 +138,12 @@ private:
     float controllerLaneHeight() const;
     float tickToX(int tick) const;
     float durationToWidth(int durationTick) const;
-    std::vector<int> visiblePitches() const;
+    const std::vector<int>& visiblePitches() const;
+    mutable std::vector<int> pitchRows;
+    mutable std::array<int,128> nearestPitchRow {};
+    mutable juce::String pitchScale;
+    mutable int pitchRoot = 0, pitchLow = 0, pitchHigh = 0;
+    void writeNotes(const MidiPattern&, const juce::String&);
     int pitchToRow(int pitch) const;
     int nearestVisibleRowForPitch(int pitch) const;
     int rowToPitch(int row) const;
@@ -152,7 +162,7 @@ private:
     int xToGridStartTick(float x) const;
     int xToGridEndTick(float x) const;
     juce::Rectangle<float> noteRect(const MidiNote& note) const;
-    juce::Rectangle<float> controllerBarRect(const MidiNote& note) const;
+    juce::Rectangle<float> controllerBarRect(const MidiNote& note, juce::Rectangle<float> lane) const;
     juce::Rectangle<float> noteGridBounds() const;
     juce::Rectangle<float> controllerHeaderBounds() const;
     juce::Rectangle<float> controllerLaneBounds() const;
@@ -171,6 +181,8 @@ private:
     AutomationLane* editableControllerLane(ProjectState& state, bool createIfMissing);
     std::vector<AutomationPoint> displayedControllerPoints() const;
     void rebuildControllerPreview(juce::Point<float> currentPosition, bool adjustFrequency);
+    void updateVelocityPreview(int tick, double value);
+    void writeControllerLane(const juce::String& action);
     juce::String controllerTargetDisplayText(const juce::String& target) const;
     void showControllerTargetMenu();
 
@@ -235,6 +247,10 @@ private:
     int shapeAmplitudeRows = 6;
     int shapeFrequencyCycles = 1;
     double anchorControllerValue = 100.0;
+    int lastControllerTick = 0, changedVelocities = 0;
+    double lastControllerValue = 0.0;
+    int laneSection = -1;
+    AutomationLane laneStart, lanePreview;
     juce::Point<float> marqueeStart;
     juce::Rectangle<float> marqueeRect;
     std::vector<juce::Point<float>> drawPathPoints;

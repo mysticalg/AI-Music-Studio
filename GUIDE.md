@@ -51,7 +51,21 @@ Open the [effect player](https://mysticalg.github.io/AI-Music-Studio/features.ht
 
 Try the [rhythm gate on Sunward](https://mysticalg.github.io/AI-Music-Studio/features.html?fx=rhythm-gate#effects). In Mutagen, open **File → Demo Songs → Sunward**. Press **F3** and choose **Edit** on the rhythm gate in the string channel. Turn up the mix, adjust the gate depth, then press **Bypass** to bring the sustained notes back. Use **Save As** to keep your version.
 
-For a stereo example, open *Salt Lanterns* and compare the left and right divisions on the delay. With **Sync** selected, the echoes follow changes on the tempo lane. The parametric and graphic equalizers both show the input and output spectrum while their editors are open.
+For a stereo example, open *Salt Lanterns* and compare the left and right divisions on the delay. With **Sync** selected, the echoes follow both the tempo and swing lanes. The parametric and graphic equalizers both show the input and output spectrum while their editors are open.
+
+### Swing the echoes
+
+Set the grid to eighth notes, the tempo to 120 and both sides of Delay to **1/8** in **Sync**. Feed it one short note on the beat with some feedback. At 0% swing, the repeats are 250 ms apart. At 50%, the first echo arrives after about 292 ms and the next after about 208 ms. Both pairs take half a second. Fine adjustments on each side still add or subtract milliseconds.
+
+- **Rhythm Gate** opens on the swung grid. **Chorus**, **Flanger** and **Phaser** follow that clock as you change tempo, move the locator or loop.
+- **Gated Room** still triggers from the signal. Use **Swinging eighths** or set **Clock** to **Sync** to measure the hold in musical time. Drag the Hold point to change the division. Pre-delay and release remain in milliseconds. **Reverb** uses the current division to set its room size.
+- **Free** keeps the original time or rate. EQ, drive, amp tone, compression envelopes and bit depth retain their own units. Existing projects keep their saved clock settings. The shared swing map applies inside Mutagen. External hosts supply their own timing.
+
+### Graphics and audio processing
+
+**Settings → Graphics** shows the recent playback update rate. The transport, instrument editors, Spectrum and FX plots target 60 frames per second where the display allows it. On Windows, choose **Direct2D (GPU)** or **Software renderer**. The number reflects updates to the playback display. An overloaded machine can present fewer frames.
+
+For **Extract Audio Stems**, install Demucs separately. Mutagen asks that Python environment whether PyTorch can use a compatible GPU. On failure it retries the separation on the CPU in a fresh output directory. The Activity Log records the processor used. Synths and live effects continue running on the audio engine.
 
 ## What Mutagen includes
 
@@ -59,7 +73,7 @@ For a stereo example, open *Salt Lanterns* and compare the left and right divisi
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Ten editable songs, 19 instruments with 178 programs, 14 effects with 84 presets, 10 modeled kits and the Studio Kit with 59 original samples
+- Ten editable songs, 19 instruments with 178 programs, 14 effects with 85 presets, 10 modeled kits and the Studio Kit with 59 original samples
 
 ## Build from source on Windows
 
@@ -121,7 +135,9 @@ Turn on **Follow** to keep the playback locator visible in the arrangement. The 
 
 - The lower pane can target velocity, MIDI CC lanes, and track automation targets.
 - Shape drawing is available for controller editing, including line and waveform styles.
-- Velocity remains the fastest lane for direct note-expression editing.
+- Set the lane to **Velocity**, select the pencil and drag across the bars. **Brush** follows your stroke. **Line** draws a ramp in either direction. Drag straight up or down to change one grid cell, including all the notes in a chord. Notes with a small timing offset stay where you played them.
+- Try this with a clip looping. As you drag, the next attack plays at the new velocity. A note already sounding carries on. Releasing the mouse saves one edit for the entire stroke. **Undo** restores the original velocities across every linked copy.
+- You can also draw MIDI CC or track automation. Controller points in a pattern repeat with the clip. Track automation stays at its position in the song.
 
 ## Tracks and mixer
 

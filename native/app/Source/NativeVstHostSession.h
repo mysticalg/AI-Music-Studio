@@ -2,6 +2,7 @@
 
 #include "ProjectModel.h"
 #include "../../analysis/Monitor.h"
+#include "../../vst3host/Source/VelocityPreview.h"
 
 #include <juce_core/juce_core.h>
 #include <juce_audio_basics/juce_audio_basics.h>
@@ -60,6 +61,7 @@ public:
     bool isReady() const noexcept;
     // Borrow on the message thread only. Never retain across a host restart.
     mutagen::analysis::MixFeed* mixAnalyser() const noexcept;
+    mutagen::VelocityPreview* velocityPreview() const noexcept;
     bool collectInsertEdits(ProjectState&, bool& watching, bool detach = false);
 
     juce::Result clearPluginGraph();

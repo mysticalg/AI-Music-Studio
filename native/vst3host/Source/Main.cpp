@@ -2,6 +2,7 @@
 #include "EffectsView.h"
 #include "InsertSnapshot.h"
 #include "../../analysis/Monitor.h"
+#include "VelocityPreview.h"
 #include "StudioDynamics.h"
 #include "MixAutomation.h"
 #include "../../PerformanceMap.h"
@@ -10,6 +11,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
+#include "../../analysis/GrooveClock.h"
 #if JUCE_WINDOWS
 #include <windows.h>
 #include <crtdbg.h>
@@ -532,6 +534,7 @@ class HostComponent final : public juce::Component,
 public:
     // The mix display borrows this queue only while the in-process host lives.
     mutagen::analysis::MixFeed analyser;
+    mutagen::VelocityPreview velocityPreview;
 
     HostComponent(juce::PropertiesFile& settings,
                   const juce::String& startupPluginPath,
@@ -7398,16 +7401,21 @@ private:
         for (auto& input : audioEngine.busInputs)
             input.setSize(2, frames, false, false, true);
         const auto channels = [](const auto& plugin) { return plugin ? juce::jmax(2, plugin->getTotalNumInputChannels(), plugin->getTotalNumOutputChannels()) : 2; };
+        const auto connectEffect = [this] (auto& slot)
+        {
+            if (slot.plugin && slot.plugin->getPlayHead() != &enginePlayHead)
+            {
+                slot.plugin->setPlayHead(&enginePlayHead);
+                mutagen::grid::attach(*slot.plugin, effectClock);
+            }
+        };
         for (auto& track : audioEngine.tracks)
         {
             if (track.plugin && track.plugin->getPlayHead() != &enginePlayHead) track.plugin->setPlayHead(&enginePlayHead);
-            for (auto& fx : track.fxChain)
-                if (fx.plugin && fx.plugin->getPlayHead() != &enginePlayHead) fx.plugin->setPlayHead(&enginePlayHead);
+            for (auto& fx : track.fxChain) connectEffect(fx);
         }
-        for (auto& bus : audioEngine.sharedFxBuses)
-            if (bus.plugin) bus.plugin->setPlayHead(&enginePlayHead);
-        for (auto& fx : audioEngine.masterFxChain)
-            if (fx.plugin && fx.plugin->getPlayHead() != &enginePlayHead) fx.plugin->setPlayHead(&enginePlayHead);
+        for (auto& bus : audioEngine.sharedFxBuses) connectEffect(bus);
+        for (auto& fx : audioEngine.masterFxChain) connectEffect(fx);
         int maxChannels = 2;
         for (auto& track : audioEngine.tracks)
         {
@@ -8372,7 +8380,7 @@ private:
     // Compare notes crossing this block boundary with the sequencer's
     // existing note-ons. Live auditions are tracked independently. A note
     // starting or ending exactly at the boundary is handled by normal scheduling.
-    void reconcileHeldNotes(const AudioEngineTrack& track, juce::MidiBuffer& midi,
+    void reconcileHeldNotes(int trackIndex, const AudioEngineTrack& track, juce::MidiBuffer& midi,
                             int64_t frame, double sampleRate) const
     {
         const auto earliest = frame - audioEngine.tickToFrame(track.longestNoteTicks, sampleRate) - 1;
@@ -8395,14 +8403,15 @@ private:
             auto& keys = held[(size_t)first->channel - 1];
             if (!keys[(size_t)first->pitch] && audioEngine.tickToFrame(first->endTick, sampleRate) > frame)
             {
-                midi.addEvent(juce::MidiMessage::noteOn(first->channel, first->pitch,
-                              static_cast<float>(first->velocity) / 127.0f), 0);
+                const int velocity = velocityPreview.velocity(trackIndex, first->startTick, first->endTick,
+                                                               first->pitch, first->velocity);
+                midi.addEvent(juce::MidiMessage::noteOn(first->channel, first->pitch, velocity / 127.0f), 0);
                 keys.set((size_t)first->pitch);
             }
         }
     }
 
-    void appendAudioEngineNoteEvents(AudioEngineTrack& track,
+    void appendAudioEngineNoteEvents(int trackIndex, AudioEngineTrack& track,
                                      juce::MidiBuffer& midi,
                                      int64_t chunkStartFrame,
                                      int chunkSamples,
@@ -8436,7 +8445,8 @@ private:
             if (endFrame(*on) <= chunkStartFrame)
                 continue;
             const int offset = juce::jmax(zeroSampleEventOffset, static_cast<int>(juce::jmax<int64_t>(0, startFrame(*on) - chunkStartFrame)));
-            midi.addEvent(juce::MidiMessage::noteOn(on->channel, on->pitch, static_cast<float>(on->velocity) / 127.0f), offset);
+            const int velocity = velocityPreview.velocity(trackIndex, on->startTick, on->endTick, on->pitch, on->velocity);
+            midi.addEvent(juce::MidiMessage::noteOn(on->channel, on->pitch, velocity / 127.0f), offset);
         }
         if (wrapAfterChunk)
         {
@@ -8645,6 +8655,16 @@ private:
             }
 
             const auto chunkStartFrame = audioEngine.positionFrame;
+            // Insert timing uses the same prepared map as MIDI. Continue the
+            // musical clock during the tail without advancing the UI cursor.
+            if (transportRunning || !tailStopping)
+                effectTailFrame = static_cast<double>(chunkStartFrame);
+            effectClock.start(audioEngine.timing,effectTailFrame,sampleRate,audioEngine.bpm,
+                              audioEngine.ticksPerBeat,transportRunning || tailStopping,
+                              static_cast<double>(audioEngine.loopStartTick)/audioEngine.ticksPerBeat,
+                              static_cast<double>(audioEngine.loopEndTick)/audioEngine.ticksPerBeat,
+                              looping ? static_cast<double>(loopEndFrame-loopStartFrame) : 0.);
+            effectTailFrame += chunkSamples;
             auto& clock = enginePlayHead.current;
             clock.setTimeInSamples(chunkStartFrame);
             clock.setTimeInSeconds((double) chunkStartFrame / sampleRate);
@@ -8679,6 +8699,7 @@ private:
                     && audioEngine.tracks[(size_t)dynamics.key].busIndex == -1
                 ? &audioEngine.tracks[(size_t)dynamics.key] : nullptr;
 
+            velocityPreview.beginBlock();
             const bool analysing = analyser.begin(chunkSamples,juce::roundToInt(sampleRate));
             int monitorIndex = -1;
             for (auto& track : audioEngine.tracks)
@@ -8722,9 +8743,10 @@ private:
                     if (transportRunning)
                     {
                         if (track.pendingNoteEdit && !bootstrapActive && !track.chasePending)
-                            reconcileHeldNotes(track, midi, chunkStartFrame, sampleRate);
+                            reconcileHeldNotes(monitorIndex, track, midi, chunkStartFrame, sampleRate);
                         track.pendingNoteEdit = false;
                         appendAudioEngineNoteEvents(
+                            monitorIndex,
                             track,
                             midi,
                             chunkStartFrame,
@@ -9670,6 +9692,8 @@ private:
         PositionInfo current;
         juce::Optional<PositionInfo> getPosition() const override { return current; }
     } enginePlayHead;
+    mutagen::grid::Clock effectClock;
+    double effectTailFrame = 0.;
     // Serializes builders and format changes only. The audio callback never takes it.
     juce::CriticalSection graphBuilderLock;
     AudioEngineState audioEngine;
@@ -10267,6 +10291,11 @@ namespace
             return component ? &component->analyser : nullptr;
         }
 
+        mutagen::VelocityPreview* notePreview() noexcept
+        {
+            return component ? &component->velocityPreview : nullptr;
+        }
+
         bool collectInsertEdits(juce::Array<juce::var>& edits, bool detach)
         {
             return component && component->collectInsertEdits(edits, detach);
@@ -10842,6 +10871,11 @@ AIMS_VST_HOST_API int aims_vst_host_save_plugin_state(void* handle,
 AIMS_VST_HOST_API mutagen::analysis::MixFeed* aims_vst_host_mix_analyser(void* handle)
 {
     return handle ? static_cast<LibraryHostInstance*>(handle)->mixAnalyser() : nullptr;
+}
+
+AIMS_VST_HOST_API mutagen::VelocityPreview* aims_vst_host_velocity_preview(void* handle)
+{
+    return handle ? static_cast<LibraryHostInstance*>(handle)->notePreview() : nullptr;
 }
 
 AIMS_VST_HOST_API int aims_vst_host_collect_insert_edits(void* handle, void* changes, int detach)

@@ -82,7 +82,7 @@ void check(int id,File directory,int pictures)
         p->setRateAndBufferSizeDetails(48000,256);
         p->prepareToPlay(48000,256);
     }
-    require(fx->getNumPrograms()==6,"Expected the original and five new programs");
+    require(fx->getNumPrograms()==(id==113?7:6),"Expected the factory programs");
     const auto defaults=values(*fx);
     std::vector<std::vector<float>> seen;
     StringArray titles;
@@ -200,7 +200,7 @@ void check(int id,File directory,int pictures)
     editor.reset();
     fx->releaseResources();
     blind->releaseResources();
-    std::cout<<product<<" 6 programs, live frames="<<animated<<", gestures="<<listener.starts
+    std::cout<<product<<" "<<fx->getNumPrograms()<<" programs, live frames="<<animated<<", gestures="<<listener.starts
              <<", state and PCM OK"<<std::endl;
 }
 }

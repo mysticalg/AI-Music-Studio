@@ -125,7 +125,7 @@ inline void EffectVisualiser::paintDelay(Graphics& g,Rect r)
             const auto t=first+step*j, norm=mapTime(t);
             if(norm>1.005f || height<.01f) break;
             const float x=lane.getX()+norm*lane.getWidth();
-            const float energy=previous(jmin(memory-1,roundToInt(t*30.f))).pre;
+        const float energy=previous(jmin(memory-1,roundToInt(t*60.f))).pre;
             const float h=(.15f+feedback->getValue()*.78f)*height;
             const float y=bottom-lane.getHeight()*h;
             const float alpha=unit(.27f+height*.45f+.35f*scaled(energy));
@@ -142,7 +142,7 @@ inline void EffectVisualiser::paintDelay(Graphics& g,Rect r)
         {
             const auto level=scaled(previous(i).pre);
             if(level<.075f)continue;
-            const float pos=mapTime(i/30.f);
+        const float pos=mapTime(i/60.f);
             if(pos<0 || pos>1)continue;
             dot(g,lane.getRelativePoint(pos,.94f-.23f*level),c.withAlpha(.7f*level),1.f+level*1.5f);
         }
@@ -155,7 +155,7 @@ inline void EffectVisualiser::paintSpace(Graphics& g,Rect r)
     title=gated?"Gated reflections":"Reverb space";
     caption=gated?"Drag hold and threshold   /   Tail sets decay and bloom":"Drag time and damping   /   Wheel adjusts width";
     auto* length=gated?find("ROOMRT60"):clock("REVERBTIME");
-    const float longTail=synced()?1-length->getValue():length->getValue();
+    const float longTail=!gated&&synced()?1-length->getValue():length->getValue();
     const float damp=v("REVERBDAMP"),width=v("FXSPREAD");
     const float extent=.38f+.62f*longTail;
     const auto project=[&](float u,float z,float height) {
@@ -193,12 +193,15 @@ inline void EffectVisualiser::paintSpace(Graphics& g,Rect r)
     if (gated)
     {
         const auto hold=r.withWidth(.48f*r.getWidth());
-        const auto t=hold.getRelativePoint(find("GATEHOLD")->getValue(),1-find("GATETHRESHOLD")->getValue());
+        auto* holdParam=clock("GATEHOLD");
+        const auto t=hold.getRelativePoint(synced()?1-holdParam->getValue():holdParam->getValue(),1-find("GATETHRESHOLD")->getValue());
         const auto release=jmin(r.getRight(),t.x+20.f+find("GATERELEASE")->getValue()*r.getWidth()*.45f);
         line(g,r.getX(),t.y,t.x,t.y,gold,1.7f);line(g,t.x,t.y,release,r.getBottom(),gold,1.7f);
-        xy(hold,find("GATEHOLD"),find("GATETHRESHOLD"),"Hold",gold,find("GATERELEASE"));
+        xy(hold,holdParam,find("GATETHRESHOLD"),"Hold",gold,find("GATERELEASE"),synced()?reverse:linear);
         xy(r.withTrimmedLeft(.53f*r.getWidth()),length,find("ROOMBLOOM"),"Tail",aqua,find("DIFFUSION"));
-        text(g,{r.getX(),r.getBottom()+4,r.getWidth(),16},display(find("GATEPRE"))+" pre-delay     "+display(find("GATEHOLD"))+
+        auto holdText = display(holdParam);
+        if (synced()) holdText += " ("+String(roundToInt(beatSeconds()*1000))+" ms)";
+        text(g,{r.getX(),r.getBottom()+4,r.getWidth(),16},display(find("GATEPRE"))+" pre-delay     "+holdText+
             " hold     "+display(find("GATERELEASE"))+" release",quiet,11);
     }
     else
@@ -361,7 +364,7 @@ inline void EffectVisualiser::paintCrusher(Graphics& g,Rect r)
     grid(g,r);
     const int bits=roundToInt(v("BITDEPTH")), hold=roundToInt(v("SAMPLEREDUCE"));
     const float n=float(1<<(bits-1));
-    const bool signal=idle<=2 && inMeter>1.e-5f;
+    const bool signal=idle<=5 && inMeter>1.e-5f;
     const int size=192;
     for (int c=0;c<2;++c)
     {

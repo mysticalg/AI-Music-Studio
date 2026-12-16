@@ -93,6 +93,10 @@ target_link_libraries(AIMusicStudioVSTHost
 )
 
 add_library(AIMusicStudioVSTHostLib SHARED)
+foreach(target AIMusicStudioVSTHost AIMusicStudioVSTHostLib)
+    target_include_directories(${target} SYSTEM PRIVATE
+        "${JUCE_DIR}/modules/juce_audio_processors_headless/format_types/VST3_SDK")
+endforeach()
 
 target_sources(AIMusicStudioVSTHostLib
     PRIVATE

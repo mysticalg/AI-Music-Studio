@@ -222,6 +222,7 @@ extern "C"
 
     int aims_vst_host_set_project_mix_v2(void*, const float*, int, float);
     mutagen::analysis::MixFeed* aims_vst_host_mix_analyser(void*);
+mutagen::VelocityPreview* aims_vst_host_velocity_preview(void*);
     int aims_vst_host_collect_insert_edits(void*, void*, int);
     int aims_vst_host_set_master_settings(void*, const aims::StudioMasterSettings*, int);
     int aims_vst_host_render_bridge_block(void*, float*, float*, int);
@@ -653,6 +654,11 @@ mutagen::analysis::MixFeed* NativeVstHostSession::mixAnalyser() const noexcept
     return aims_vst_host_mix_analyser(handle);
 }
 
+mutagen::VelocityPreview* NativeVstHostSession::velocityPreview() const noexcept
+{
+    return aims_vst_host_velocity_preview(handle);
+}
+
 bool NativeVstHostSession::collectInsertEdits(ProjectState& project, bool& watching, bool detach)
 {
     juce::Array<juce::var> edits;
@@ -762,6 +768,7 @@ juce::Result NativeVstHostSession::configureAudioDevice(const juce::String& audi
 
 juce::Result NativeVstHostSession::setAudioEngineState(const ProjectState& project, bool preserveTransport)
 {
+    if (auto* preview = velocityPreview()) preview->publish({});
     if (handle == nullptr)
         return juce::Result::fail("Native VST host session is not ready.");
 

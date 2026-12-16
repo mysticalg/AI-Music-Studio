@@ -1,7 +1,7 @@
 #pragma once
 // A message-thread instrument display. Handles bind directly to the same
 // ranged parameters as EffectsView. There is no second editable DSP state.
-class EffectVisualiser final : public Component, private Timer
+class EffectVisualiser final : public Component
 {
     using Param=RangedAudioParameter;
     using Rect=Rectangle<float>;
@@ -15,8 +15,10 @@ class EffectVisualiser final : public Component, private Timer
     Trace before,after;
     float rate=48000, inMeter=0, outMeter=0, movement=0;
     double lastUpdate=0;
+    std::vector<float> lastValues;
     int idle=0,writePosition=0;
-    static constexpr int memory=128;
+    mutagen::ui::FrameClock frames;
+    static constexpr int memory=256;
     struct Envelope {float pre=0,post=0,gr=0;};
     std::array<Envelope,memory> trail {};
     const Colour ink{0xffe0edf6},quiet{0xff99afc3},aqua{0xff69ddcd},blue{0xff74adff},
@@ -80,6 +82,11 @@ class EffectVisualiser final : public Component, private Timer
     float tempo() const {return feed.tempo.load(std::memory_order_relaxed);}
     float beatSeconds(const String& id="TIMEDIV") const
     {
+        if (feed.songSync.load(std::memory_order_relaxed) && idle<10)
+        {
+            const float period=feed.seconds[id=="DELAYDIVRIGHT" ? 1 : 0].load(std::memory_order_relaxed);
+            if (period>0.f) return period;
+        }
         return float(60.*beats[jlimit(0,18,roundToInt(v(id)))]/tempo());
     }
     static void set(Param& p,float x)
@@ -132,37 +139,46 @@ class EffectVisualiser final : public Component, private Timer
         });
         const float release=std::exp(-dt*5.5f);
         inMeter=jmax(in,inMeter*release);outMeter=jmax(out,outMeter*release);
-        idle=n>0?0:jmin(200,idle+1);
+        idle=n>0?0:jmin(memory+8,idle+1);
         const bool fft=type==graphic||type==parametric||type==flanger||type==phaser||type==amplifier;
         if (n>0)
         {
             const float speed=synced()?1.f/beatSeconds():type==gate?v("RHYTHMGATE_RATE"):v("FXRATE");
             movement=std::fmod(movement+n/rate*jmax(.06f,speed),1.f);
+            if (feed.songSync.load(std::memory_order_relaxed) && (type==chorus||type==flanger||type==phaser||type==gate))
+                movement=feed.phase.load(std::memory_order_relaxed);
             if(fft)
             {
                 before.update(mutagen::analysis::Channel::stereo,dt*54);
                 after.update(mutagen::analysis::Channel::stereo,dt*54);
             }
         }
-        else if (idle>2)
+        else if (idle>5)
         {
-            if (idle==3) {before.reset();after.reset();}
+            if (idle==6) {before.reset();after.reset();}
             if (fft) {before.fade(dt*60);after.fade(dt*60);}
         }
-        if (n || idle>2)
+        if (n || idle>5)
         {
             trail[(size_t)writePosition]={in,out,n?feed.reduction.load(std::memory_order_relaxed):0.f};
             writePosition=(writePosition+1)%memory;
         }
         if (focused && !scrubbing) scrub.setValue(focused->getValue(),dontSendNotification);
     }
-    void timerCallback() override
+    void updateFrame()
     {
         const bool showing=isShowing();
         feed.watching.store(showing,std::memory_order_relaxed);
         if (!showing) return;
         advance();
-        repaint();
+        bool changed=false;
+        for (size_t k=0;k<lastValues.size();++k)
+        {
+            const auto value=bank.controls[k]->getValue();
+            changed|=lastValues[k]!=value;
+            lastValues[k]=value;
+        }
+        if (changed || idle<=memory+6) repaint();
     }
     const Envelope& previous(int n) const {return trail[(size_t)((writePosition+memory-1-n)%memory)];}
     Axis horizontal(Param* p,Rect r,Curve c=linear) const { return {p,r.getX(),r.getRight(),c}; }
@@ -302,6 +318,7 @@ public:
         setOpaque(true);
         setRepaintsOnMouseActivity(true);
         nodes.reserve(50);
+        lastValues.resize(bank.controls.size(),-1.f);
         addAndMakeVisible(target);addAndMakeVisible(scrub);
         target.setName("Graph parameter");
         for(size_t i=0;i<bank.controls.size();++i) target.addItem(bank.controls[i]->getName(64),(int)i+1);
@@ -324,11 +341,11 @@ public:
         feed.discard();
         lastUpdate=Time::getMillisecondCounterHiRes();
         feed.watching.store(true,std::memory_order_relaxed);
-        startTimerHz(30);
+        frames.start(*this,[this] { updateFrame(); });
     }
     ~EffectVisualiser() override
     {
-        stopTimer();
+        frames.stop();
         feed.watching.store(false,std::memory_order_relaxed);
         stopDrag();
         if(scrubbing) focused->endChangeGesture();

@@ -4,6 +4,7 @@
 #include <stdexcept>
 
 juce::AudioProcessor* createStudioEffect(int flavor, const char* name);
+void checkGroove();
 
 namespace
 {
@@ -155,6 +156,7 @@ int main(int argc, char** argv)
         test(44100,argc>1 ? juce::String(argv[1]) : juce::String{});
         test(48000,{});
         test(96000,{});
+        checkGroove();
         std::cout << "PASS - dual and staggered impulses, sync, bypass, recall, legacy and automation" << std::endl;
         return 0;
     }

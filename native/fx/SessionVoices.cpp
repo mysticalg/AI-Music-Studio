@@ -3,6 +3,7 @@
 // difference between two points on that string, giving real position nulls.
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "ConsoleHardware.h"
+#include "FrameClock.h"
 #include <cmath>
 #include <array>
 
@@ -509,8 +510,9 @@ public:
 
 
 
-struct GuitarPanel final : AudioProcessorEditor, private Timer
+struct GuitarPanel final : AudioProcessorEditor
 {
+    mutagen::ui::FrameClock frames;
     Electric& guitar;
     mutagenConsole::Feel look;
     TooltipWindow tips {this,580};
@@ -569,14 +571,14 @@ struct GuitarPanel final : AudioProcessorEditor, private Timer
         setResizable(true,true);
         setResizeLimits(800,446,1180,730);
         setSize(928,490);
-        startTimerHz(24);
+        frames.start(*this,[this] { if (isShowing()) updateFrame(); });
     }
-    ~GuitarPanel() override {stopTimer();guitar.finger.store(-1);setLookAndFeel(nullptr);}
+    ~GuitarPanel() override {frames.stop();guitar.finger.store(-1);setLookAndFeel(nullptr);}
     void choose(int delta)
     {
         patch.setSelectedItemIndex((patch.getSelectedItemIndex()+delta+patchCount)%patchCount,sendNotificationSync);
     }
-    void timerCallback() override
+    void updateFrame()
     {
         const auto current=guitar.getCurrentProgram(), note=guitar.sounding.load();
         if(displayedPatch!=current || patch.getSelectedItemIndex()!=current)

@@ -56,13 +56,37 @@ class Studio(unittest.TestCase):
         self.assertEqual(voices["items"][76]["name"], "Firestarter Shout")
         for item in items:
             if item["kind"] == "effect":
-                self.assertEqual(self.cli("presets", item["id"])["total"], 6)
+                expected = 7 if item["id"] == "AI Gated Room" else 6
+                self.assertEqual(self.cli("presets", item["id"])["total"], expected)
         self.assertEqual(self.cli("presets", "AI Clean Guitar", "--offset", 2, "--limit", 1)["next_offset"], 3)
         self.assertEqual(self.cli("params", "AI Delay", "--search", "fx mix")["items"][0]["name"], "FX Mix")
         self.cli("params", "unbundled", code=5)
         self.cli("inspect", code=2)
         self.cli("validate", "missing.aims", code=3)
         self.cli("plugins", "--limit", 0, code=2)
+
+    def test_insert_groove(self):
+        """Measure an actual VST3 delay against the same short, dry guitar note."""
+        def first_peak(where, amount):
+            name = f"repeat-{where}-{amount}"
+            ops = [dict(op="track", instrument="AI Clean Guitar"),
+                   dict(op="tempo", bpm=120, swing=amount),
+                   dict(op="pattern", track=0, id="test", notes=[[480, 30, 62, 120]]),
+                   dict(op="range", start=0, end=1440)]
+            if where is not None:
+                knobs = {"Timing Mode": 100, "FX Mix": 100, "Timing Division": 1100 / 18,
+                         "Delay Right Division": 1100 / 18, "Delay Left Filter": 0, "Delay Right Filter": 0,
+                         "Delay Feedback": 0, "Delay Right Feedback": 0}
+                ops.append(dict(op="fx", track=where, chain=[dict(id="AI Delay", values=knobs)]))
+            self.cli("create", "--out", name + ".aims", "--ops", "-", ops=ops)
+            self.cli("render", name + ".aims", "--out", name + ".wav", "--rate", 48000, "--check-signal")
+            pcm = self.pcm(name + ".wav")
+            return max(range(0, len(pcm), 6), key=lambda n:
+                       abs(int.from_bytes(pcm[n:n+3], "little", signed=True))) // 6
+
+        dry = first_peak(None, 0)
+        for where, percent in [(0, 0), (0, 50), ("master", 100)]:
+            self.assertAlmostEqual(first_peak(where, percent) - dry, 12000 + 40 * percent, delta=1)
 
     def test_independent_inserts(self):
         self.create()

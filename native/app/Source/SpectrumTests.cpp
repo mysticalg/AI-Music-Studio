@@ -8,6 +8,42 @@ namespace
 using namespace juce;
 using namespace mutagen::analysis;
 void check(bool pass,const char* message) { if(!pass)throw std::runtime_error(message); }
+void checkPacer()
+{
+    for (int hz:{30,50,60,72,75,90,100,120,144,165,240})
+    {
+        mutagen::ui::FramePacer pacer;
+        int frames=0;
+        for (int i=0;i<hz*10;++i)
+            if (pacer.due(1000.*i/hz)) ++frames;
+        check(std::abs(frames-jmin(60,hz)*10)<=1,"Display pacing");
+        check(pacer.due(21000.) && !pacer.due(21001.),"Catch-up burst");
+    }
+}
+
+// Measure the actual JUCE callback rate without opening an interactive
+// window. An invisible native peer can still receive display events.
+void measureFrames()
+{
+    Component surface;
+    surface.setSize(640,360);
+    surface.addToDesktop(ComponentPeer::windowIsTemporary|ComponentPeer::windowIgnoresMouseClicks
+                         |ComponentPeer::windowIgnoresKeyPresses);
+    if (auto* peer=surface.getPeer())
+        std::cout<<"Renderer: "<<peer->getAvailableRenderingEngines()[peer->getCurrentRenderingEngine()]<<std::endl;
+    mutagen::ui::FrameClock clock;
+    int count=0;
+    auto* messages=MessageManager::getInstance();
+    const auto start=Time::getMillisecondCounterHiRes();
+    clock.start(surface,[&] { ++count; });
+    Timer::callAfterDelay(6000,[messages] { messages->stopDispatchLoop(); });
+    messages->runDispatchLoop();
+    clock.stop();
+    const auto elapsed=Time::getMillisecondCounterHiRes()-start;
+    surface.removeFromDesktop();
+    std::cout<<"Callbacks: "<<count<<", ms: "<<elapsed<<", fps: "<<count*1000./elapsed<<std::endl;
+    check(count>0,"No animation frames");
+}
 void checkInserts()
 {
     using namespace aims::insertSettings;
@@ -196,6 +232,8 @@ int main(int argc,char** argv)
     juce::ScopedJuceInitialiser_GUI gui;
     try
     {
+        checkPacer();
+        if(argc>1 && juce::String(argv[1])=="--frames") { measureFrames(); return 0; }
         const auto root=argc>1?juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[1])):juce::File{};
         if(argc>1)check(root.createDirectory().wasOk(),"Capture directory");
         checkInserts();checkSpectrum();checkRouting();checkDisplay(root,argc>2?juce::String(argv[2]).getIntValue():0);

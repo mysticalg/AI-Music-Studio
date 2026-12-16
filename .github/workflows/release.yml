@@ -167,7 +167,14 @@ jobs:
   native-release:
     needs: release-status
     if: needs.release-status.outputs.ready != 'true'
+    # A delay acquiring a Mac runner must not discard a complete Linux build.
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux, macos]
     uses: ./.github/workflows/native-installers.yml
+    with:
+      platform: ${{ matrix.platform }}
     permissions:
       contents: read
 

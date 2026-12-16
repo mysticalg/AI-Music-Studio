@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(AIMusicStudioNative VERSION 0.4.5)
+project(AIMusicStudioNative VERSION 0.4.6)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -61,6 +61,8 @@ endif()
 add_library(AIMusicStudioNativeHostLib STATIC
     ../vst3host/Source/Main.cpp
 )
+target_include_directories(AIMusicStudioNativeHostLib SYSTEM PRIVATE
+    "${JUCE_DIR}/modules/juce_audio_processors_headless/format_types/VST3_SDK")
 
 target_compile_definitions(AIMusicStudioNativeHostLib
     PRIVATE
@@ -199,6 +201,7 @@ if(MUTAGEN_BUILD_CLI)
     # Run against a staged plug-in directory. The test uses a private,
     # device-free sequencer and an isolated project.
     add_executable(MutagenHostChecks EXCLUDE_FROM_ALL
+        Source/PianoRollComponent.cpp Source/VelocityTests.cpp
         Source/HostTests.cpp Source/ProjectModel.cpp Source/NativeVstHostSession.cpp
         Source/SampleFileIO.cpp Source/AudioExport.cpp)
     target_compile_definitions(MutagenHostChecks PRIVATE ${AIMS_HOST_COMPILE_DEFINITIONS})

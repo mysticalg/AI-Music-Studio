@@ -18,6 +18,7 @@ public:
     ~SampleTimelineComponent() override = default;
 
     void refreshFromModel();
+    void repaintPlayback(double previousSeconds);
 
     void paint(juce::Graphics& g) override;
     void resized() override;

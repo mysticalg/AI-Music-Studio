@@ -1,4 +1,4 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.5
+MUTAGEN MUSIC STUDIO    /    Version 0.4.6
 
 Choose File > Demo Songs. Use Save As to keep your own copy.
 Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
@@ -6,8 +6,11 @@ Apple silicon  Launch Mutagen.app from Applications. Songs and instruments are i
 Linux x64      Use the Mutagen entry in your applications menu or run the extracted Mutagen executable. Keep Demos and vsti beside it.
 The ten Phase Lines demos play with the included instruments, Studio Kit and 14 effects.
 No global plug-in installation is needed. Press F3 and use Edit on an insert.
-Drag the points on the animated display or turn a knob. Choose from six presets
-on each effect and use Save to add a sound to My presets. Try Tape slap on Delay.
+Drag the points on the animated display or turn a knob. Choose from 85 presets
+across the rack and use Save to add a sound to My presets. Try Tape slap on Delay.
+Switch a rhythmic effect to Sync to follow the song’s tempo and swing.
+Try Swinging eighths on Gated Room. Free keeps its original hold in milliseconds.
+Settings > Graphics shows playback updates. Windows offers Direct2D and software rendering.
 Press F5 to compare a track, a folder and the master on a live spectrum. Scroll
 to zoom or choose 3D history and drag to tilt the display. Freeze holds the
 picture while playback continues. Double-click the graph to restore the view.
