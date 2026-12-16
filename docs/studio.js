@@ -374,7 +374,7 @@
     }
     $('#listen-title').textContent = covers ? 'Instrumental covers' : 'Phase Lines';
     $('.runtime').textContent = formatTime(Math.round(tracks.reduce((sum, item) => sum + item.seconds, 0)));
-    $('.session-note').textContent = covers ? 'Use 0.4.4 for projects. Discovery pairs the Linn recording with a modeled kit.'
+    $('.session-note').textContent = covers ? 'Open in v0.4.4. The first two covers and Discovery use alternate drum kits in the projects.'
       : kit ? 'Included in v0.4.4 · File → Demo Songs' : 'Guest synths on MP3 · Bundled sounds in .aims';
     $('.projects').href = kit ? 'audio/phase-lines-projects.zip?v=044' : 'projects/phase-lines.zip';
     $('.projects').download = kit ? 'Phase Lines - Studio Kit.zip' : 'Phase Lines - Portable Projects.zip';
@@ -385,7 +385,8 @@
     showAll.setAttribute('aria-expanded', 'false');
     $('#songs').classList.remove('expanded');
     $('#songs').scrollTop = 0;
-    select(tracks[0]);
+    const requestedCover = covers && new URLSearchParams(location.search).get('cover');
+    select(tracks.find(track => track.row.dataset.song === requestedCover) || tracks[0]);
     showTransport();
     tracks.forEach(resizeWave);
   }

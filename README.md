@@ -18,7 +18,13 @@ The installers are unsigned. The Mac app has an ad hoc signature and has not bee
 
 ## Mutagen 0.4.4 · Play the cover sessions
 
-[Listen to Out of Space](https://mysticalg.github.io/AI-Music-Studio/#covers) and [open the 54-track session](https://mysticalg.github.io/AI-Music-Studio/projects/out-of-space.aims). Solo the glass mallets, switch between the two breakbeats or follow the dub bass into the rave stabs. All six covers use the instruments and effects that come with Mutagen.
+[Play Dancing Galaxy](https://mysticalg.github.io/AI-Music-Studio/?cover=dancing-galaxy#covers) by Astral Projection and [open the 19-track project](https://mysticalg.github.io/AI-Music-Studio/projects/dancing-galaxy.aims). Solo the rolling bass against the kick, then bring in the gated synths and the stereo echoes.
+
+[Play Tell It to My Heart](https://mysticalg.github.io/AI-Music-Studio/?cover=tell-it-to-my-heart#covers) by Taylor Dayne and [open the 14-track project](https://mysticalg.github.io/AI-Music-Studio/projects/tell-it-to-my-heart.aims). Virus Synth takes the vocal line. The arrangement used a [MIDI sequence from BitMidi](https://bitmidi.com/taylor-dayne-tell-it-to-my-heart-mid) as a guide.
+
+These two instrumental recordings use custom drum sounds and a newer Mutagen build. The editable sessions use the factory kits and effects in 0.4.4, so the percussion and some echoes sound different.
+
+[Listen to Out of Space](https://mysticalg.github.io/AI-Music-Studio/#covers) and [open the 54-track session](https://mysticalg.github.io/AI-Music-Studio/projects/out-of-space.aims). Solo the glass mallets, switch between the two breakbeats or follow the dub bass into the rave stabs. All eight downloadable cover projects use the instruments and effects that come with Mutagen.
 
 [Listen to Axel F](https://mysticalg.github.io/AI-Music-Studio/#covers) and [open the editable project](https://mysticalg.github.io/AI-Music-Studio/projects/axel-f.aims). Explore the theme across 31 tracks, from the opening synth line to the layered percussion and bass.
 
