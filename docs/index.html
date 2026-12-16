@@ -6,14 +6,14 @@
     <meta name="theme-color" content="#10100f">
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
     <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=192c806ba760">
+    <link rel="stylesheet" href="styles.css?v=94b65f895d80">
     <title>Mutagen AI Music Studio — Instruments, sequencing &amp; mixing</title>
-    <meta name="description" content="Hear Out of Space, Axel F, Knight Rider, Thriller, Good Life and Discovery performed in Mutagen, then explore ten original mixes, 121 presets and the native studio for Windows, macOS and Linux.">
+    <meta name="description" content="Hear Axel F, Out of Space, Knight Rider and Thriller in Mutagen. Play eight covers, explore ten original mixes and try 121 sounds on Windows, macOS and Linux.">
     <link rel="canonical" href="https://mysticalg.github.io/AI-Music-Studio/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Mutagen AI Music Studio">
     <meta property="og:title" content="Mutagen AI Music Studio 0.4.4">
-    <meta property="og:description" content="Play instrumental covers of Out of Space, Axel F, Knight Rider, Thriller, Good Life and Discovery. Explore ten new mixes, try 121 sounds and open the Studio Kit projects in Mutagen.">
+    <meta property="og:description" content="Hear instrumental covers of Axel F, Out of Space, Knight Rider and Thriller. Download the editable projects and explore the synths, drums and effects in Mutagen.">
     <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/">
     <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
     <meta property="og:image:type" content="image/jpeg">
@@ -22,7 +22,7 @@
     <meta property="og:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Mutagen AI Music Studio 0.4.4">
-    <meta name="twitter:description" content="Hear Out of Space, Axel F, Knight Rider, Thriller, Good Life and Discovery, six instrumental covers recorded in Mutagen.">
+    <meta name="twitter:description" content="Play eight instrumental covers including Axel F, Out of Space, Knight Rider and Thriller. Download each song as an editable Mutagen project.">
     <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
     <meta name="twitter:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <script type="application/ld+json">
@@ -42,9 +42,9 @@
       }
     </script>
     <script src="sounds.js?v=66836250ae38" defer></script>
-    <script src="demos.js?v=2051aab72de7" defer></script>
+    <script src="demos.js?v=077c7cd1e785" defer></script>
     <script src="inserts.js?v=a10b8529ff8a" defer></script>
-    <script src="studio.js?v=e78a7bad95fb" defer></script>
+    <script src="studio.js?v=74d221bc7780" defer></script>
     <script src="gallery.js" defer></script>
   </head>
   <body>
@@ -86,7 +86,7 @@
           <div class="kicker">AI Music Studio <span>v0.4.4</span></div>
           <h1 id="title">Mutagen</h1>
           <p>19 instruments. 14 effects. Ten songs to remix.<br class="wide">
-            <a class="featured" href="#listen"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Hear Out of Space &amp; Axel F</a>
+            <a class="featured" href="#listen"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Hear Axel F &amp; Out of Space</a>
           </p>
           <div class="downloads" id="downloads" role="group" aria-label="Download an installer">
             <a class="button primary" data-platform="windows" href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-setup.exe" aria-label="Download Windows x64 · EXE installer with .aims file support">
@@ -122,9 +122,9 @@
       <section class="sessions wrap" id="listen" aria-labelledby="listen-title">
         <div class="record" aria-hidden="true">
           <div class="vinyl"></div>
-          <div class="sleeve" data-art="out-of-space">
+          <div class="sleeve" data-art="axel-f">
             <span class="edition"><img src="assets/mark.svg" width="30" height="22" alt=""><span>COV — 01</span></span>
-            <span class="cover-title">Out of Space</span>
+            <span class="cover-title">Axel F</span>
           </div>
         </div>
         <div class="playlist">
@@ -137,31 +137,16 @@
           </div>
           <div class="album-line js-only">
             <nav class="editions" aria-label="Recordings">
-              <a href="#covers" aria-current="true">Covers <span>6</span></a>
+              <a href="#covers" aria-current="true">Covers <span>8</span></a>
               <a href="#mixes">New mixes <span>10</span></a>
               <a href="#studio-kit">Studio Kit <span>10</span></a>
             </nav>
-            <span class="runtime">22:31</span>
+            <span class="runtime">35:31</span>
             <button class="play-all">Play all</button>
           </div>
-          <noscript>Six instrumental covers followed by ten new mixes. Follow a song link to listen or download the editable .aims project. Cover projects use the new drum machines in Mutagen 0.4.4.</noscript>
+          <noscript>Eight instrumental covers followed by ten new mixes. Follow a song link to listen or download the editable .aims project. Cover projects use the new drum machines in Mutagen 0.4.4.</noscript>
           <ol id="songs">
-              <li class="track current" data-song="out-of-space" data-cover>
-                <a class="start" href="audio/demos/out-of-space.mp3?v=aa2371551232" aria-label="Play Out of Space, an instrumental cover of The Prodigy">
-                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
-                  <span class="track-info"><strong>Out of Space</strong> <small title="The Prodigy">The Prodigy</small></span>
-                </a>
-                <label class="wave js-only">
-                  <canvas aria-hidden="true"></canvas>
-                  <input type="range" aria-label="Seek in Out of Space" min="0" value="0" step="0.01">
-                </label>
-                <span class="tempo">147 <small>BPM</small><small class="song-key">Breakbeat</small></span>
-                <time>5:02</time>
-                <div class="track-files">
-                  <a class="project-file" href="projects/out-of-space.aims?v=a711c373e3d4" download="Out of Space.aims" aria-label="Download Out of Space as an editable Mutagen project (.aims)" title="Download Out of Space as an editable Mutagen project (.aims)"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>.aims</a>
-                </div>
-              </li>
-              <li class="track" data-song="axel-f" data-cover>
+              <li class="track current" data-song="axel-f" data-cover>
                 <a class="start" href="audio/demos/axel-f.mp3?v=f16e29752ba7" aria-label="Play Axel F, an instrumental cover of Harold Faltermeyer">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Axel F</strong> <small title="Harold Faltermeyer">Harold Faltermeyer</small></span>
@@ -174,6 +159,21 @@
                 <time>3:00</time>
                 <div class="track-files">
                   <a class="project-file" href="projects/axel-f.aims?v=ec2b5560115c" download="Axel F.aims" aria-label="Download Axel F as an editable Mutagen project (.aims)" title="Download Axel F as an editable Mutagen project (.aims)"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>.aims</a>
+                </div>
+              </li>
+              <li class="track" data-song="out-of-space" data-cover>
+                <a class="start" href="audio/demos/out-of-space.mp3?v=aa2371551232" aria-label="Play Out of Space, an instrumental cover of The Prodigy">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Out of Space</strong> <small title="The Prodigy">The Prodigy</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Out of Space" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">147 <small>BPM</small><small class="song-key">Breakbeat</small></span>
+                <time>5:02</time>
+                <div class="track-files">
+                  <a class="project-file" href="projects/out-of-space.aims?v=a711c373e3d4" download="Out of Space.aims" aria-label="Download Out of Space as an editable Mutagen project (.aims)" title="Download Out of Space as an editable Mutagen project (.aims)"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>.aims</a>
                 </div>
               </li>
               <li class="track" data-song="knight-rider" data-cover>
@@ -204,6 +204,36 @@
                 <time>6:01</time>
                 <div class="track-files">
                   <a class="project-file" href="projects/thriller.aims?v=298b34304bb3" download="Thriller.aims" aria-label="Download Thriller as an editable Mutagen project (.aims)" title="Download Thriller as an editable Mutagen project (.aims)"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>.aims</a>
+                </div>
+              </li>
+              <li class="track" data-song="dancing-galaxy" data-cover>
+                <a class="start" href="audio/demos/dancing-galaxy.mp3?v=7f0d027e742b" aria-label="Play Dancing Galaxy, an instrumental cover of Astral Projection">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Dancing Galaxy</strong> <small title="Astral Projection">Astral Projection</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Dancing Galaxy" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">139 <small>BPM</small><small class="song-key">Goa trance</small></span>
+                <time>9:18</time>
+                <div class="track-files">
+                  <a class="project-file" href="projects/dancing-galaxy.aims?v=084e45165eab" download="Dancing Galaxy.aims" aria-label="Download Dancing Galaxy as an editable Mutagen project (.aims)" title="Download Dancing Galaxy as an editable Mutagen project (.aims)"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>.aims</a>
+                </div>
+              </li>
+              <li class="track" data-song="tell-it-to-my-heart" data-cover>
+                <a class="start" href="audio/demos/tell-it-to-my-heart.mp3?v=46832b159186" aria-label="Play Tell It to My Heart, instrumental backing track for Taylor Dayne">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Tell It to My Heart</strong> <small title="Taylor Dayne · Instrumental backing track">Taylor Dayne</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Tell It to My Heart" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">118 <small>BPM</small><small class="song-key">Backing</small></span>
+                <time>3:41</time>
+                <div class="track-files">
+                  <a class="project-file" href="projects/tell-it-to-my-heart.aims?v=1f29c9e6ee78" download="Tell It to My Heart.aims" aria-label="Download Tell It to My Heart as an editable instrumental backing track (.aims)" title="Download Tell It to My Heart as an editable instrumental backing track (.aims)"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>.aims</a>
                 </div>
               </li>
               <li class="track" data-song="good-life" data-cover>
