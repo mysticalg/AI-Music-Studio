@@ -115,10 +115,11 @@ class Insert final : public AudioProcessor
         std::vector<float> ring;
         int pos = 0;
         float low = 0;
-        SmoothedValue<float> distance;
+        SmoothedValue<float> distance, astral;
+        float early = 0, late = 0;
     };
     Echo echoes[2];
-    Choice* delayPattern = nullptr;
+    Choice *delayPattern = nullptr, *delayTaps = nullptr;
     SmoothedValue<float> repeatDistance, stagger;
     float repeatLow = 0;
     double sampleRateHz = 48000;
@@ -267,6 +268,8 @@ class Insert final : public AudioProcessor
                 echoes[c].fine = add(new Float(ParameterID(c?"DELAYFINERIGHT":"DELAYFINELEFT",1),
                     c?"Delay Right Fine":"Delay Left Fine", NormalisableRange<float>(-5.f,5.f,.01f),
                     0.f, AudioParameterFloatAttributes().withLabel("ms")));
+            // Append a separate layout. Dual and Staggered keep their numeric values.
+            delayTaps = menu("DELAYTAPS","Delay Taps",{"Classic","Astral"},0);
         }
         // Append both parameters to preserve index-based automation in existing sessions.
         if (effect == parametric)
@@ -336,6 +339,9 @@ class Insert final : public AudioProcessor
     {
         const int size = (int)e.ring.size();
         const float target = echoDistance(e,bpm);
+        const float mode = delayTaps->getIndex() ? 1.f : 0.f;
+        if (initialise) e.astral.setCurrentAndTargetValue(mode);
+        else e.astral.setTargetValue(mode);
         if (initialise) e.distance.setCurrentAndTargetValue(target);
         else e.distance.setTargetValue(target);
         const float feedback = e.feedback->get(), coef = lowPass(e.cutoff->get());
@@ -351,7 +357,8 @@ class Insert final : public AudioProcessor
         };
         for (int i=0; i<n; ++i)
         {
-            const float y = tap(e.distance.getNextValue(), e.low);
+            const float distance = e.distance.getNextValue();
+            const float y = tap(distance, e.low);
             auto loop = y;
             if (left)
             {
@@ -360,8 +367,21 @@ class Insert final : public AudioProcessor
                 const auto repeat = tap(repeatDistance.getNextValue(), repeatLow);
                 loop += stagger.getNextValue() * (repeat-y);
             }
+            float wetSample = y;
+            const auto amount = e.astral.getNextValue();
+            if (amount > 0.f)
+            {
+                // With dotted eighth / dotted quarter timing the quieter taps
+                // fall on sixteenths 1 and 4 (L), 2 and 5 (R), around 3 and 6.
+                const auto early = tap(jmax(1.f, distance / 3.f), e.early);
+                const auto late = tap(jlimit(1.f, float(size-2), distance * (left ? 4.f/3.f : 5.f/6.f)), e.late);
+                wetSample += amount * (.21f*early + .12f*late - .23f*y);
+                // Saturate only the return. Unity small-signal slope preserves
+                // the feedback decay, while loud recirculating peaks round off.
+                loop += amount * (std::tanh(2.4f*loop)/2.4f - loop);
+            }
             e.ring[e.pos] = channel[i] + loop*feedback;
-            channel[i] = y;
+            channel[i] = wetSample;
             if (++e.pos == size) e.pos = 0;
         }
     }
@@ -673,6 +693,7 @@ public:
                 // 2/1 at 20 BPM is 24 seconds. Allocate it once, never in processBlock.
                 e.ring.resize(size_t(24*sampleRateHz)+4);
                 e.distance.reset(sampleRateHz,.025);
+                e.astral.reset(sampleRateHz,.018);
             }
         }
         if (effect == chorus || effect == flanger)
@@ -697,7 +718,7 @@ public:
         if (effect == delay)
             for (auto& e : echoes)
             {
-                e.pos = 0; e.low = 0;
+                e.pos = 0; e.low = e.early = e.late = 0;
                 std::fill(e.ring.begin(),e.ring.end(),0.f);
             }
         if (effect == chorus || effect == flanger) for (auto& d : delays) d.reset();
@@ -727,7 +748,7 @@ public:
         presets->program.store(jlimit(0,getNumPrograms()-1,root->getIntAttribute("program",0)));
         // Old states lack the cut parameters. Recall them with transparent edges
         // even if this instance was previously used with an active cut.
-        bool sawLow = false, sawHigh = false, sawPattern = false, sawLeft = false, sawRight = false;
+        bool sawLow = false, sawHigh = false, sawPattern = false, sawTaps = false, sawLeft = false, sawRight = false;
         for (auto* child : root->getChildWithTagNameIterator("PARAM"))
         {
             const auto id = child->getStringAttribute("id");
@@ -741,6 +762,7 @@ public:
                     if (p == eqLowCut) sawLow = true;
                     if (p == eqHighCut) sawHigh = true;
                     if (p == delayPattern) sawPattern = true;
+                    if (p == delayTaps) sawTaps = true;
                     if (p == echoes[0].fine) sawLeft = true;
                     if (p == echoes[1].fine) sawRight = true;
                     p->setValueNotifyingHost(jlimit(0.f,1.f,p->convertTo0to1(value)));
@@ -750,6 +772,7 @@ public:
         }
         if (eqLowCut && !sawLow) eqLowCut->setValueNotifyingHost(0.f);
         if (eqHighCut && !sawHigh) eqHighCut->setValueNotifyingHost(1.f);
+        if (delayTaps && !sawTaps) delayTaps->setValueNotifyingHost(0.f);
         if (delayPattern && !sawPattern) delayPattern->setValueNotifyingHost(0.f);
         if (delayPattern && !sawLeft) echoes[0].fine->setValueNotifyingHost(.5f);
         if (delayPattern && !sawRight) echoes[1].fine->setValueNotifyingHost(.5f);

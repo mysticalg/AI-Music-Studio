@@ -38,6 +38,9 @@ public:
                     {"DELAYFILTERRIGHT",2},{"DELAYCUTOFFLEFT",540},{"DELAYCUTOFFRIGHT",860},{"FXMIX",.31f}});
                 add("Wide double",{{"DELAYTIME",.05f},{"DELAYTIMERIGHT",.06f},{"DELAYFINELEFT",-4.5f},
                     {"DELAYFINERIGHT",2.4f},{"DELAYFEEDBACK",0},{"DELAYFEEDBACKRIGHT",0},{"FXMIX",.18f}});
+                add("Astral Delay",{{"TIMEMODE",1},{"TIMEDIV",10},{"DELAYDIVRIGHT",7},{"DELAYPATTERN",1},
+                    {"DELAYTAPS",1},{"DELAYFEEDBACK",.55f},{"DELAYFEEDBACKRIGHT",.49f},
+                    {"DELAYCUTOFFLEFT",6800},{"DELAYCUTOFFRIGHT",5500},{"FXMIX",.38f}});
                 break;
             case room:
                 add("Tight booth",{{"REVERBTIME",.16f},{"REVERBDAMP",.63f},{"FXSPREAD",.32f},{"FXMIX",.14f}});

@@ -80,7 +80,8 @@ inline void EffectVisualiser::paintEQ(Graphics& g,Rect r)
 inline void EffectVisualiser::paintDelay(Graphics& g,Rect r)
 {
     title="Stereo delay";
-    caption="Drag time and feedback   /   Wheel adjusts filter";
+    const bool astral=v("DELAYTAPS")>.5f;
+    caption=astral?"Astral   /   Ghost taps + saturated feedback":"Drag time and feedback   /   Wheel adjusts filter";
     const bool sync=synced(),staggered=v("DELAYPATTERN")>.5f;
     const auto duration=[&](bool right) {
         return (sync?beatSeconds(right?"DELAYDIVRIGHT":"TIMEDIV"):v(right?"DELAYTIMERIGHT":"DELAYTIME"))
@@ -134,6 +135,16 @@ inline void EffectVisualiser::paintDelay(Graphics& g,Rect r)
             g.fillRect(x-width,y,2*width,bottom-y);
             line(g,x,y,x,bottom,c.withAlpha(alpha),1.6f);
             dot(g,{x,y},c,2.3f);
+            if (astral)
+                for (float ratio : {1.f/3.f,channel?5.f/6.f:4.f/3.f})
+                {
+                    const auto ghost=mapTime(first*ratio+step*j);
+                    if (ghost<0 || ghost>1) continue;
+                    const float gx=lane.getX()+ghost*lane.getWidth();
+                    const float gy=bottom-lane.getHeight()*h*(ratio<.5f?.27f:.16f);
+                    line(g,gx,gy,gx,bottom,c.withAlpha(.6f),1.2f);
+                    dot(g,{gx,gy},c.withAlpha(.8f),1.6f);
+                }
             height*=value(feedback);
         }
         xy(lane,time,feedback,channel?"R":"L",c,find(channel?"DELAYCUTOFFRIGHT":"DELAYCUTOFFLEFT"),sync?reverse:linear);

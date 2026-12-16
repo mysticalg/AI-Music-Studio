@@ -67,6 +67,37 @@ void test(int rate, String screen)
     play(rate*11/100,rate/4,true,0);
     play(rate*11/100,rate/4,true,1);
     play(rate*11/100,rate/4,true,0,true);
+    auto& taps = param(*fx,"Delay Taps");
+    check(taps.getValue()==0.f && taps.getParameterIndex()==param(*fx,"Delay Right Fine").getParameterIndex()+1,
+          "Classic tap mode preserves parameter ordering");
+    set("Delay Taps",1);
+    set("Delay Time",.3f);
+    set("Delay Right Time",.6f);
+    MemoryBlock astral;
+    fx->getStateInformation(astral);
+    set("Delay Taps",0);
+    fx->setStateInformation(astral.getData(),(int)astral.getSize());
+    check(taps.getValue()==1.f,"Astral recall");
+    {
+        fx->reset();
+        MidiBuffer midi;
+        AudioBuffer<float> data(2,rate*6);
+        data.clear();
+        for(int c=0;c<2;++c)data.setSample(c,0,.5f);
+        fx->processBlock(data,midi);
+        for(int c=0;c<2;++c)
+        {
+            auto sample=[&](int tenth){return data.getSample(c,rate*tenth/10);};
+            check(std::abs(sample(c?2:1)-.105f)<.006f && std::abs(sample(c?5:4)-.060f)<.006f &&
+                  std::abs(sample(c?6:3)-.385f)<.008f,"Astral ghost timing and level");
+            const float repeat=.77f*std::tanh(1.2f)/2.4f*(c?.25f:.5f);
+            check(std::abs(sample(c?12:9)-repeat)<.006f,"Astral saturated return");
+            check(data.getMagnitude(c,rate*5,rate)<.002f,"Astral tail decay");
+        }
+    }
+    set("Delay Taps",0);
+    set("Delay Time",.11f);
+    set("Delay Right Time",.25f);
     set("Delay Left Fine",2.1f);
     set("Delay Right Fine",-3.3f);
     auto measured = [&](int ch, double a, double b)
@@ -98,9 +129,12 @@ void test(int rate, String screen)
     xml->removeChildElement(xml->getChildByAttribute("id","DELAYPATTERN"),true);
     xml->removeChildElement(xml->getChildByAttribute("id","DELAYFINELEFT"),true);
     xml->removeChildElement(xml->getChildByAttribute("id","DELAYFINERIGHT"),true);
+    xml->removeChildElement(xml->getChildByAttribute("id","DELAYTAPS"),true);
+    set("Delay Taps",1);
     MemoryBlock old;
     AudioProcessor::copyXmlToBinary(*xml,old);
     fx->setStateInformation(old.getData(),(int)old.getSize());
+    check(taps.getValue()==0.f,"Legacy sessions restore Classic");
     check(pattern.getValue()==0.f,"Old states must restore Dual");
     check(param(*fx,"Delay Left Fine").getValue()==.5f && param(*fx,"Delay Right Fine").getValue()==.5f,"Old states must clear fine offsets");
     play(rate*11/100,rate/4,false,0);
@@ -120,6 +154,7 @@ void test(int rate, String screen)
     set("Delay Right Fine",-3.3f);
     if (screen.isNotEmpty())
     {
+        set("Delay Taps",1);
         std::unique_ptr<AudioProcessorEditor> editor(fx->createEditorIfNeeded());
         check(editor && editor->getWidth()>=700,"Editor");
         auto image=editor->createComponentSnapshot(editor->getLocalBounds());
@@ -135,6 +170,7 @@ void test(int rate, String screen)
         data.clear();
         data.setSample(0,0,.1f);
         set("Delay Pattern",float((i/11)%2));
+        set("Delay Taps",float((i/19)%2));
         set("Delay Left Filter",float((i/29)%3));
         set("Delay Time",.07f+.1f*std::sin(.05f*i)+.12f);
         set("Delay Right Time",.18f+.09f*std::cos(.125f*i));
@@ -155,7 +191,7 @@ int main(int argc, char** argv)
         test(44100,argc>1 ? juce::String(argv[1]) : juce::String{});
         test(48000,{});
         test(96000,{});
-        std::cout << "PASS - dual and staggered impulses, sync, bypass, recall, legacy and automation" << std::endl;
+        std::cout << "PASS - dual, staggered and Astral impulses, sync, bypass, recall, legacy and automation" << std::endl;
         return 0;
     }
     catch (const std::exception& e)

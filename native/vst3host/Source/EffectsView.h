@@ -223,6 +223,7 @@ class EffectsView final : public juce::Component, private juce::Timer
             {
                 add("Timing Mode","Clock");
                 if(find("Delay Pattern"))add("Delay Pattern","Pattern");
+                if(find("Delay Taps"))add("Delay Taps","Taps");
                 add("Timing Division","Left sync");add("Delay Time","Left time");
                 if(find("Delay Left Fine"))add("Delay Left Fine","Fine L");
                 add("Delay Feedback","Feedback L");
