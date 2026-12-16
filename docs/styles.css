@@ -706,6 +706,8 @@ footer nav { color: var(--muted); font-size: 13px; }
 .sleeve[data-art="arcade-romance"], .track[data-song="arcade-romance"] .start::before { background-image: url(assets/film/arcade-romance.webp); background-size: cover; }
 .sleeve[data-art="sunward"], .track[data-song="sunward"] .start::before { background-image: url(assets/film/sunward.webp); background-size: cover; }
 .sleeve[data-art="salt-lanterns"], .track[data-song="salt-lanterns"] .start::before { background-image: url(assets/film/salt-lanterns.webp); background-size: cover; }
+.sleeve[data-art="firestarter"], .track[data-song="firestarter"] .start::before { background-image: url(assets/film/firestarter.webp); background-size: cover; }
+.sleeve[data-art="firestarter"] .cover-title { font-size: 12.5cqw; letter-spacing: -.055em; text-transform: uppercase; transform: skewX(-8deg); }
 .sleeve[data-art="dancing-galaxy"], .track[data-song="dancing-galaxy"] .start::before { background-image: url(assets/film/dancing-galaxy.webp); background-size: cover; }
 .sleeve[data-art="dancing-galaxy"] .cover-title { font-size: 10.5cqw; letter-spacing: -.045em; text-transform: uppercase; }
 .sleeve[data-art="tell-it-to-my-heart"], .track[data-song="tell-it-to-my-heart"] .start::before { background-image: url(assets/film/tell-it-to-my-heart.webp); background-size: cover; }

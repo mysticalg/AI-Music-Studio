@@ -6,14 +6,14 @@
     <meta name="theme-color" content="#10100f">
     <link rel="icon" href="assets/mark.svg" type="image/svg+xml">
     <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=94b65f895d80">
+    <link rel="stylesheet" href="styles.css?v=aba166811355">
     <title>Mutagen AI Music Studio — Instruments, sequencing &amp; mixing</title>
-    <meta name="description" content="Hear Axel F, Out of Space, Knight Rider and Thriller in Mutagen. Play eight covers, explore ten original mixes and try 121 sounds on Windows, macOS and Linux.">
+    <meta name="description" content="Hear Firestarter, Axel F, Out of Space, Knight Rider and Thriller in Mutagen. Play nine covers, explore ten original mixes and try 121 sounds on Windows, macOS and Linux.">
     <link rel="canonical" href="https://mysticalg.github.io/AI-Music-Studio/">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Mutagen AI Music Studio">
     <meta property="og:title" content="Mutagen AI Music Studio 0.4.4">
-    <meta property="og:description" content="Hear instrumental covers of Axel F, Out of Space, Knight Rider and Thriller. Download the editable projects and explore the synths, drums and effects in Mutagen.">
+    <meta property="og:description" content="Hear Firestarter with synthesized vocals, plus Axel F, Out of Space, Knight Rider and Thriller. Download the editable projects and explore the synths, drums and effects in Mutagen.">
     <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/">
     <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
     <meta property="og:image:type" content="image/jpeg">
@@ -22,7 +22,7 @@
     <meta property="og:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Mutagen AI Music Studio 0.4.4">
-    <meta name="twitter:description" content="Play eight instrumental covers including Axel F, Out of Space, Knight Rider and Thriller. Download each song as an editable Mutagen project.">
+    <meta name="twitter:description" content="Play nine Mutagen covers including Firestarter, Axel F, Out of Space, Knight Rider and Thriller. Download each song as an editable Mutagen project.">
     <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
     <meta name="twitter:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <script type="application/ld+json">
@@ -42,9 +42,9 @@
       }
     </script>
     <script src="sounds.js?v=66836250ae38" defer></script>
-    <script src="demos.js?v=077c7cd1e785" defer></script>
+    <script src="demos.js?v=a6b1b4bcb339" defer></script>
     <script src="inserts.js?v=a10b8529ff8a" defer></script>
-    <script src="studio.js?v=74d221bc7780" defer></script>
+    <script src="studio.js?v=a75bb8a00fe5" defer></script>
     <script src="gallery.js" defer></script>
   </head>
   <body>
@@ -86,7 +86,7 @@
           <div class="kicker">AI Music Studio <span>v0.4.4</span></div>
           <h1 id="title">Mutagen</h1>
           <p>19 instruments. 14 effects. Ten songs to remix.<br class="wide">
-            <a class="featured" href="#listen"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Hear Axel F &amp; Out of Space</a>
+            <a class="featured" href="#listen"><svg class="icon" aria-hidden="true"><use href="#play"/></svg>Hear Firestarter &amp; Axel F</a>
           </p>
           <div class="downloads" id="downloads" role="group" aria-label="Download an installer">
             <a class="button primary" data-platform="windows" href="https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.4/Mutagen-v0.4.4-setup.exe" aria-label="Download Windows x64 · EXE installer with .aims file support">
@@ -122,14 +122,14 @@
       <section class="sessions wrap" id="listen" aria-labelledby="listen-title">
         <div class="record" aria-hidden="true">
           <div class="vinyl"></div>
-          <div class="sleeve" data-art="axel-f">
+          <div class="sleeve" data-art="firestarter">
             <span class="edition"><img src="assets/mark.svg" width="30" height="22" alt=""><span>COV — 01</span></span>
-            <span class="cover-title">Axel F</span>
+            <span class="cover-title">Firestarter</span>
           </div>
         </div>
         <div class="playlist">
           <div class="section-heading">
-            <h2 id="listen-title">Instrumental covers</h2>
+            <h2 id="listen-title">Mutagen covers</h2>
             <div class="volume js-only">
               <button class="mute" aria-label="Mute audio" title="Mute audio"><svg class="icon"><use href="#speaker"/></svg></button>
               <input aria-label="Volume" type="range" min="0" max="100" value="80">
@@ -137,16 +137,31 @@
           </div>
           <div class="album-line js-only">
             <nav class="editions" aria-label="Recordings">
-              <a href="#covers" aria-current="true">Covers <span>8</span></a>
+              <a href="#covers" aria-current="true">Covers <span>9</span></a>
               <a href="#mixes">New mixes <span>10</span></a>
               <a href="#studio-kit">Studio Kit <span>10</span></a>
             </nav>
-            <span class="runtime">35:31</span>
+            <span class="runtime">40:12</span>
             <button class="play-all">Play all</button>
           </div>
-          <noscript>Eight instrumental covers followed by ten new mixes. Follow a song link to listen or download the editable .aims project. Cover projects use the new drum machines in Mutagen 0.4.4.</noscript>
+          <noscript>Nine covers and ten original mixes. Open a song to listen or download its editable .aims project. Firestarter requires Mutagen 0.4.5.</noscript>
           <ol id="songs">
-              <li class="track current" data-song="axel-f" data-cover>
+              <li class="track current" data-song="firestarter" data-cover>
+                <a class="start" href="audio/demos/firestarter.mp3?v=50756f292e76" aria-label="Play Firestarter by The Prodigy, covered with synth vocals">
+                  <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
+                  <span class="track-info"><strong>Firestarter</strong> <small title="The Prodigy · Synth vocals">The Prodigy</small></span>
+                </a>
+                <label class="wave js-only">
+                  <canvas aria-hidden="true"></canvas>
+                  <input type="range" aria-label="Seek in Firestarter" min="0" value="0" step="0.01">
+                </label>
+                <span class="tempo">141.5 <small>BPM</small><small class="song-key">Synth vocals</small></span>
+                <time>4:41</time>
+                <div class="track-files">
+                  <a class="project-file" href="projects/firestarter.aims?v=0f8d28e6620c" download="Firestarter.aims" aria-label="Download Firestarter with synth vocals for Mutagen 0.4.5 (.aims)" title="23 tracks with factory drums and Virus Synth vocals · Requires Mutagen 0.4.5"><svg class="icon" aria-hidden="true"><use href="#download"/></svg>.aims</a>
+                </div>
+              </li>
+              <li class="track" data-song="axel-f" data-cover>
                 <a class="start" href="audio/demos/axel-f.mp3?v=f16e29752ba7" aria-label="Play Axel F, an instrumental cover of Harold Faltermeyer">
                   <span class="circle"><svg class="icon"><use href="#play"/></svg></span>
                   <span class="track-info"><strong>Axel F</strong> <small title="Harold Faltermeyer">Harold Faltermeyer</small></span>

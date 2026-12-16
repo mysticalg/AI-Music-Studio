@@ -284,7 +284,8 @@
       row, start, range, cover, mix: start.href, save: $('.save', row),
       canvas: $('canvas', row), time: $('time', row),
       title: $('strong', row).textContent,
-      genre: (cover ? '— instrumental cover of ' : '') + $('small', row).textContent,
+      genre: (row.dataset.song === 'firestarter' ? '— synth vocal cover of ' :
+        cover ? '— instrumental cover of ' : '') + $('small', row).textContent,
       position: 0
     };
     library.push(track);
@@ -372,9 +373,9 @@
       }
       tracks.push(track);
     }
-    $('#listen-title').textContent = covers ? 'Instrumental covers' : 'Phase Lines';
+    $('#listen-title').textContent = covers ? 'Mutagen covers' : 'Phase Lines';
     $('.runtime').textContent = formatTime(Math.round(tracks.reduce((sum, item) => sum + item.seconds, 0)));
-    $('.session-note').textContent = covers ? 'Dancing Galaxy, Tell It to My Heart and Discovery use alternate drum kits in .aims.'
+    $('.session-note').textContent = covers ? 'Firestarter uses Virus Synth vocals. Its .aims needs v0.4.5. Some projects use alternate kits.'
       : kit ? 'Included in v0.4.4 · File → Demo Songs' : 'Guest synths on MP3 · Bundled sounds in .aims';
     $('.projects').href = kit ? 'audio/phase-lines-projects.zip?v=044' : 'projects/phase-lines.zip';
     $('.projects').download = kit ? 'Phase Lines - Studio Kit.zip' : 'Phase Lines - Portable Projects.zip';
