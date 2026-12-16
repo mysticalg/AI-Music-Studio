@@ -221,9 +221,14 @@ class EffectsView final : public juce::Component, private juce::Timer
             else if(kind=="Delay")
             {
                 add("Timing Mode","Clock");
-                add("Timing Division","Left sync");add("Delay Time","Left time");add("Delay Feedback","Feedback L");
+                if(find("Delay Pattern"))add("Delay Pattern","Pattern");
+                add("Timing Division","Left sync");add("Delay Time","Left time");
+                if(find("Delay Left Fine"))add("Delay Left Fine","Fine L");
+                add("Delay Feedback","Feedback L");
                 add("Delay Left Filter","Filter L");add("Delay Left Cutoff","Cutoff L");
-                add("Delay Right Division","Right sync");add("Delay Right Time","Right time");add("Delay Right Feedback","Feedback R");
+                add("Delay Right Division","Right sync");add("Delay Right Time","Right time");
+                if(find("Delay Right Fine"))add("Delay Right Fine","Fine R");
+                add("Delay Right Feedback","Feedback R");
                 add("Delay Right Filter","Filter R");add("Delay Right Cutoff","Cutoff R");
             }
             else if(kind=="Rhythm Gate")
@@ -240,7 +245,7 @@ class EffectsView final : public juce::Component, private juce::Timer
             }
             else supported=false;
             rows=kind=="Delay" || kind=="Gated Room"?2:1;
-            columns=(controls.size()-3)/rows;
+            columns=kind=="Delay"?(find("Delay Left Fine")?6:5):(controls.size()-3)/rows;
         }
         if(!supported)return;
         timing = find("Timing Mode");

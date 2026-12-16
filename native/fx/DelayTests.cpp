@@ -1,0 +1,166 @@
+#include <juce_audio_processors/juce_audio_processors.h>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+
+juce::AudioProcessor* createStudioEffect(int flavor, const char* name);
+
+namespace
+{
+using namespace juce;
+
+void check(bool ok, const char* text)
+{
+    if (!ok) throw std::runtime_error(text);
+}
+
+RangedAudioParameter& param(AudioProcessor& fx, const String& name)
+{
+    for (auto* p : fx.getParameters())
+        if (p->getName(64)==name) return *static_cast<RangedAudioParameter*>(p);
+    throw std::runtime_error("Missing parameter " + name.toStdString());
+}
+
+void test(int rate, String screen)
+{
+    std::unique_ptr<AudioProcessor> fx(createStudioEffect(100,"AI Delay"));
+    fx->setRateAndBufferSizeDetails(rate,256);
+    fx->prepareToPlay(rate,256);
+    auto set = [&](String key, float value)
+    {
+        auto& p = param(*fx,key);
+        p.setValueNotifyingHost(p.convertTo0to1(value));
+    };
+    auto& pattern = param(*fx,"Delay Pattern");
+    check(pattern.getValue() == 0.f && pattern.getParameterIndex()==param(*fx,"Studio Bypass").getParameterIndex()+1,"Default and ordering");
+    set("FX Mix",1);
+    set("Delay Left Filter",0);
+    set("Delay Right Filter",0);
+    set("Delay Feedback",.5f);
+    set("Delay Right Feedback",.25f);
+    set("Delay Time",.11f);
+    set("Delay Right Time",.25f);
+    auto play = [&](int l, int r, bool shared, int inputChannel, bool bypass=false)
+    {
+        fx->reset();
+        MidiBuffer midi;
+        for (int start=0; start<rate; start+=333)
+        {
+            AudioBuffer<float> data(2,333);
+            data.clear();
+            if (start==0) data.setSample(inputChannel,0,.5f);
+            if (bypass) fx->processBlockBypassed(data,midi);
+            else fx->processBlock(data,midi);
+            for (int c=0; c<2; ++c)
+                for (int i=0; i<333; ++i)
+                {
+                    const int first=c?r:l, period=(c||shared)?r:l;
+                    const int t=start+i-first;
+                    const float expected = c!=inputChannel ? 0.f : bypass ? (start+i==0 ? .5f : 0.f)
+                        : t>=0 && t%period==0 ? .5f*std::pow(c?.25f:.5f,float(t/period)) : 0.f;
+                    check(std::abs(data.getSample(c,i)-expected)<.006f,"Impulse time, feedback, bypass or channel error");
+                }
+        }
+    };
+    play(rate*11/100,rate/4,false,0);
+    set("Delay Pattern",1);
+    play(rate*11/100,rate/4,true,0);
+    play(rate*11/100,rate/4,true,1);
+    play(rate*11/100,rate/4,true,0,true);
+    set("Delay Left Fine",2.1f);
+    set("Delay Right Fine",-3.3f);
+    auto measured = [&](int ch, double a, double b)
+    {
+        fx->reset();
+        MidiBuffer midi;
+        AudioBuffer<float> x(2,rate);
+        x.clear();
+        x.setSample(ch,0,.5f);
+        fx->processBlock(x,midi);
+        for (const auto at : {a,a+b})
+        {
+            double sum=0, time=0;
+            for(int i=roundToInt(at*rate)-4; i<=roundToInt(at*rate)+4; ++i)
+            {
+                const auto sample=x.getSample(ch,i);
+                sum+=sample;
+                time+=i*sample;
+            }
+            check(sum>.1 && std::abs(time/sum-at*rate)<.02,"Sub-sample timing");
+        }
+    };
+    measured(0,.1121,.2467);
+    measured(1,.2467,.2467);
+    MemoryBlock snapshot;
+    fx->getStateInformation(snapshot);
+    auto xml=AudioProcessor::getXmlFromBinary(snapshot.getData(),(int)snapshot.getSize());
+    check(xml != nullptr,"State");
+    xml->removeChildElement(xml->getChildByAttribute("id","DELAYPATTERN"),true);
+    xml->removeChildElement(xml->getChildByAttribute("id","DELAYFINELEFT"),true);
+    xml->removeChildElement(xml->getChildByAttribute("id","DELAYFINERIGHT"),true);
+    MemoryBlock old;
+    AudioProcessor::copyXmlToBinary(*xml,old);
+    fx->setStateInformation(old.getData(),(int)old.getSize());
+    check(pattern.getValue()==0.f,"Old states must restore Dual");
+    check(param(*fx,"Delay Left Fine").getValue()==.5f && param(*fx,"Delay Right Fine").getValue()==.5f,"Old states must clear fine offsets");
+    play(rate*11/100,rate/4,false,0);
+    fx->setStateInformation(snapshot.getData(),(int)snapshot.getSize());
+    check(pattern.getValue()==1.f,"Recall");
+    measured(0,.1121,.2467);
+    measured(1,.2467,.2467);
+    set("Delay Left Fine",0);
+    set("Delay Right Fine",0);
+    set("Timing Mode",1);
+    set("Timing Division",11);
+    set("Delay Right Division",8);
+    play(rate/4,rate/2,true,0);
+    play(rate/4,rate/2,true,1);
+    set("Timing Mode",0);
+    set("Delay Left Fine",2.1f);
+    set("Delay Right Fine",-3.3f);
+    if (screen.isNotEmpty())
+    {
+        std::unique_ptr<AudioProcessorEditor> editor(fx->createEditorIfNeeded());
+        check(editor && editor->getWidth()>=700,"Editor");
+        auto image=editor->createComponentSnapshot(editor->getLocalBounds());
+        FileOutputStream stream{File(screen)};
+        check(stream.openedOk() && PNGImageFormat{}.writeImageToStream(image,stream),"Save editor");
+    }
+    // Clear the right-hand test impulse before testing left-only automation.
+    fx->reset();
+    MidiBuffer midi;
+    for (int i=0; i<512; ++i)
+    {
+        AudioBuffer<float> data(2,337);
+        data.clear();
+        data.setSample(0,0,.1f);
+        set("Delay Pattern",float((i/11)%2));
+        set("Delay Left Filter",float((i/29)%3));
+        set("Delay Time",.07f+.1f*std::sin(.05f*i)+.12f);
+        set("Delay Right Time",.18f+.09f*std::cos(.125f*i));
+        fx->processBlock(data,midi);
+        for (int j=0; j<337; ++j)
+            check(std::abs(data.getSample(0,j))<.8f && data.getSample(1,j)==0.f,"Automation stability");
+    }
+    fx->releaseResources();
+    std::cout << rate << " Hz passed" << std::endl;
+}
+}
+
+int main(int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    try
+    {
+        test(44100,argc>1 ? juce::String(argv[1]) : juce::String{});
+        test(48000,{});
+        test(96000,{});
+        std::cout << "PASS - dual and staggered impulses, sync, bypass, recall, legacy and automation" << std::endl;
+        return 0;
+    }
+    catch (const std::exception& e)
+    {
+        std::cerr << e.what() << std::endl;
+        return 1;
+    }
+}

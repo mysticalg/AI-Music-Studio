@@ -72,6 +72,10 @@ All track indexes are zero based. Ticks are integers at 480 per quarter note. A 
 
 ## Render behavior
 
+On AI Delay, set `Delay Pattern` to 0 for Dual or 100 for Staggered. In Staggered, each channel plays its first echo at its own time, then both repeat at the right-hand interval. For free timing set `Timing Mode` to 0 and use `100 * (seconds - 0.05) / 1.15` for `Delay Time` and `Delay Right Time`. Sync uses the two divisions. The default Dual pattern preserves the timing of older sessions.
+
+The seconds controls use 10 ms steps. Use `Delay Left Fine` and `Delay Right Fine` for offsets from -5 to +5 ms in either clock mode. The normalized value is `50 + 10 * offset_ms`. For 332.1 ms use 0.33 s and set the corresponding fine parameter to 71. Both fine parameters default to 50 (zero offset).
+
 For long Virus Synth notes, set `Osc Full Note` to 100 and choose a nonzero `Amp Sustain`. This bypasses the timed oscillator gate and lets the amplitude envelope follow MIDI note-off. Zero restores the usual `Osc Note Length Gate` and is the default.
 
 For AI Parametric EQ, `EQ Low Cut` and `EQ High Cut` use normalized values. Low cut is off at 0. High cut is off at 100. For a frequency in Hz, use `100 * ((hz - 10) / 1990) ** 0.38` for low cut (10–2000 Hz) or `100 * ((hz - 500) / 21500) ** 0.70` for high cut (500–22000 Hz). Run `params "AI Parametric EQ"` to confirm the controls in a bundle.

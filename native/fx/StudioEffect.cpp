@@ -111,7 +111,7 @@ class Insert final : public AudioProcessor
     int activeBands = 0;
     struct Echo
     {
-        Float *time = nullptr, *feedback = nullptr, *cutoff = nullptr;
+        Float *time = nullptr, *feedback = nullptr, *cutoff = nullptr, *fine = nullptr;
         Choice *division = nullptr, *filter = nullptr;
         std::vector<float> ring;
         int pos = 0;
@@ -119,6 +119,9 @@ class Insert final : public AudioProcessor
         SmoothedValue<float> distance;
     };
     Echo echoes[2];
+    Choice* delayPattern = nullptr;
+    SmoothedValue<float> repeatDistance, stagger;
+    float repeatLow = 0;
     double sampleRateHz = 48000;
     float envelope = 0, lpf[2]{}, dc[2]{}, held[2]{};
     int holdRemaining = 0;
@@ -255,6 +258,16 @@ class Insert final : public AudioProcessor
                 break;
         }
         bypass = add(new AudioParameterBool(ParameterID("STUDIOBYPASS",1),"Studio Bypass",false));
+        if (effect == delay)
+        {
+            delayPattern = menu("DELAYPATTERN","Delay Pattern",{"Dual","Staggered"},0);
+            // Retain the original 10 ms control steps and saved values. A fine
+            // offset spans the gap between adjacent steps on each channel.
+            for (int c=0; c<2; ++c)
+                echoes[c].fine = add(new Float(ParameterID(c?"DELAYFINERIGHT":"DELAYFINELEFT",1),
+                    c?"Delay Right Fine":"Delay Left Fine", NormalisableRange<float>(-5.f,5.f,.01f),
+                    0.f, AudioParameterFloatAttributes().withLabel("ms")));
+        }
         // Append both parameters to preserve index-based automation in existing sessions.
         if (effect == parametric)
         {
@@ -313,25 +326,41 @@ class Insert final : public AudioProcessor
     {
         return 1.f - std::exp(-MathConstants<float>::twoPi * frequency / (float)sampleRateHz);
     }
-    void echo(float* channel, Echo& e, double bpm, int n)
+    float echoDistance(const Echo& e, double bpm) const
     {
-        const double duration = bpm > 0 ? seconds(e.division,bpm) : e.time->get();
+        double duration = bpm > 0 ? seconds(e.division,bpm) : e.time->get();
+        if (e.fine->get()!=0.f) duration += .001 * e.fine->get();
+        return jlimit(1.f,float(e.ring.size()-2),float(duration*sampleRateHz));
+    }
+    void echo(float* channel, Echo& e, double bpm, int n, bool left)
+    {
         const int size = (int)e.ring.size();
-        const float target = jlimit(1.f,float(size-2),float(duration*sampleRateHz));
+        const float target = echoDistance(e,bpm);
         if (initialise) e.distance.setCurrentAndTargetValue(target);
         else e.distance.setTargetValue(target);
         const float feedback = e.feedback->get(), coef = lowPass(e.cutoff->get());
         const int filter = e.filter->getIndex();
-        for (int i=0; i<n; ++i)
+        auto tap = [&](float d, float& low)
         {
-            const float d = e.distance.getNextValue();
             const int whole = int(d);
             int p = e.pos - whole;
             if (p < 0) p += size;
             const float delayed = jmap(d - whole,e.ring[p],e.ring[p == 0 ? size-1 : p-1]);
-            e.low += coef * (delayed - e.low);
-            const float y = filter == 1 ? e.low : filter == 2 ? delayed-e.low : delayed;
-            e.ring[e.pos] = channel[i] + y*feedback;
+            low += coef * (delayed - low);
+            return filter == 1 ? low : filter == 2 ? delayed-low : delayed;
+        };
+        for (int i=0; i<n; ++i)
+        {
+            const float y = tap(e.distance.getNextValue(), e.low);
+            auto loop = y;
+            if (left)
+            {
+                // Staggered keeps the first tap at L, then repeats it every R.
+                // Read the left history at R for feedback, without mixing channels.
+                const auto repeat = tap(repeatDistance.getNextValue(), repeatLow);
+                loop += stagger.getNextValue() * (repeat-y);
+            }
+            e.ring[e.pos] = channel[i] + loop*feedback;
             channel[i] = y;
             if (++e.pos == size) e.pos = 0;
         }
@@ -522,7 +551,9 @@ class Insert final : public AudioProcessor
                     if (spectrum) spectrum->push(left,right,l,r,count);
                     break;
                 case delay:
-                    echo(l,echoes[0],bpm,count); echo(r,echoes[1],bpm,count);
+                    set(repeatDistance, echoDistance(echoes[1],bpm));
+                    set(stagger, delayPattern->getIndex() == 1 ? 1.f : 0.f);
+                    echo(l,echoes[0],bpm,count,true); echo(r,echoes[1],bpm,count,false);
                     break;
                 case room:
                 {
@@ -614,12 +645,16 @@ public:
         if (effect == room) reverb.setSampleRate(sampleRateHz);
         if (shortRoom) shortRoom->prepare(sampleRateHz);
         if (effect == delay)
+        {
+            repeatDistance.reset(sampleRateHz,.025);
+            stagger.reset(sampleRateHz,.01);
             for (auto& e : echoes)
             {
                 // 2/1 at 20 BPM is 24 seconds. Allocate it once, never in processBlock.
                 e.ring.resize(size_t(24*sampleRateHz)+4);
                 e.distance.reset(sampleRateHz,.025);
             }
+        }
         if (effect == chorus || effect == flanger)
             for (auto& d : delays) d.prepare(spec);
         if (effect == phaser)
@@ -632,7 +667,7 @@ public:
     void reset() override
     {
         initialise = true;
-        phase = 0; noise = 1; envelope = 0; holdRemaining = 0;
+        phase = 0; noise = 1; envelope = 0; holdRemaining = 0; repeatLow = 0;
         for (int c=0; c<2; ++c) held[c] = lpf[c] = dc[c] = 0;
         activeBands = 0;
         if (isEq()) for (auto& band : bands) band = {};
@@ -670,7 +705,7 @@ public:
         if (!root || !root->hasTagName("PARAMETERS")) return;
         // Old states lack the cut parameters. Recall them with transparent edges
         // even if this instance was previously used with an active cut.
-        bool sawLow = false, sawHigh = false;
+        bool sawLow = false, sawHigh = false, sawPattern = false, sawLeft = false, sawRight = false;
         for (auto* child : root->getChildWithTagNameIterator("PARAM"))
         {
             const auto id = child->getStringAttribute("id");
@@ -683,6 +718,9 @@ public:
                 {
                     if (p == eqLowCut) sawLow = true;
                     if (p == eqHighCut) sawHigh = true;
+                    if (p == delayPattern) sawPattern = true;
+                    if (p == echoes[0].fine) sawLeft = true;
+                    if (p == echoes[1].fine) sawRight = true;
                     p->setValueNotifyingHost(jlimit(0.f,1.f,p->convertTo0to1(value)));
                     break;
                 }
@@ -690,6 +728,9 @@ public:
         }
         if (eqLowCut && !sawLow) eqLowCut->setValueNotifyingHost(0.f);
         if (eqHighCut && !sawHigh) eqHighCut->setValueNotifyingHost(1.f);
+        if (delayPattern && !sawPattern) delayPattern->setValueNotifyingHost(0.f);
+        if (delayPattern && !sawLeft) echoes[0].fine->setValueNotifyingHost(.5f);
+        if (delayPattern && !sawRight) echoes[1].fine->setValueNotifyingHost(.5f);
     }
 
     struct Editor final : AudioProcessorEditor

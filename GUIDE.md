@@ -198,6 +198,8 @@ Press **F3** to bring the mixer forward. Click **+** to add an insert or **Edit*
 
 - **Parametric EQ** provides 3, 5 or 7 bands. **Graphic EQ** provides 3, 6, 12, 24 or 48 bands. The lower display shows pre-EQ and post-EQ spectra.
 - **Delay** has independent left and right divisions, filters and feedback. Choose **Sync** to follow the tempo, including tempo ramps, or **Free** to set seconds. In **Sync**, D means dotted and T means triplet.
+  **Pattern** defaults to **Dual**, where each side repeats at its own time. Choose **Staggered** for alternating echoes. Left time sets the first left echo and Right time sets the first right echo and the interval between repeats on each side. For example, with 0.33 s on the left and 0.66 s on the right, the next left echo lands at 0.99 s. The two channels retain their own feedback and filter settings.
+  **Fine L** and **Fine R** offset each time by up to 5 ms in either direction, in 0.01 ms steps. These adjustments work in both clock modes. Double-click to return to zero.
 - **Chorus**, **Flanger**, **Phaser**, **Reverb** and **Rhythm Gate** also follow the song clock. Try the gate on *Tidal Glass*.
 - Use the stereo-linked **Compressor** on a single channel, or use the independent master dynamics controls for the whole song.
 - **Overdrive**, **Distortion**, **Amp Emulator** and **Bit Crusher** each have a wet/dry mix. Try a small amount on the bass in *Slipstream* or the rhythm guitar in *Arcade Romance*.
