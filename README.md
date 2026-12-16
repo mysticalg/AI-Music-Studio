@@ -18,7 +18,9 @@ The installers are unsigned. The Mac app has an ad hoc signature and has not bee
 
 ## Mutagen 0.4.4 · Play the cover sessions
 
-[Listen to Axel F](https://mysticalg.github.io/AI-Music-Studio/#covers) and [open the editable project](https://mysticalg.github.io/AI-Music-Studio/projects/axel-f.aims). Explore the theme across 31 tracks, from the opening synth line to the layered percussion and bass. All five covers use the instruments and effects that come with Mutagen.
+[Listen to Out of Space](https://mysticalg.github.io/AI-Music-Studio/#covers) and [open the 54-track session](https://mysticalg.github.io/AI-Music-Studio/projects/out-of-space.aims). Solo the glass mallets, switch between the two breakbeats or follow the dub bass into the rave stabs. All six covers use the instruments and effects that come with Mutagen.
+
+[Listen to Axel F](https://mysticalg.github.io/AI-Music-Studio/#covers) and [open the editable project](https://mysticalg.github.io/AI-Music-Studio/projects/axel-f.aims). Explore the theme across 31 tracks, from the opening synth line to the layered percussion and bass.
 
 **Start with a single sound.** [Audition 94 parts from Knight Rider, Thriller, Good Life and Discovery](https://mysticalg.github.io/AI-Music-Studio/sound-pack/). Pick a track with its complete effects chain or download just the dry VST3 preset. In the studio, choose **File → Add Track From Sound**. You can also [download the whole pack](https://mysticalg.github.io/AI-Music-Studio/projects/mutagen-cover-sounds.zip) and browse it offline.
 
