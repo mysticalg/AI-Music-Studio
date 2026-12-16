@@ -1,0 +1,180 @@
+"""End-to-end CLI contract and native audio checks. Only uses the bundled studio."""
+import argparse
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+import wave
+
+
+class Studio(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="Mutagen CLI ")
+        self.addCleanup(temp.cleanup)
+        self.cwd = Path(temp.name)
+
+    def cli(self, *args, ops=None, code=0):
+        stdin = ops if isinstance(ops, str) else json.dumps(ops)
+        p = subprocess.run([EXE, "--json", *map(str, args)], cwd=self.cwd,
+                           input=stdin.encode(), capture_output=True, timeout=120)
+        self.assertEqual(p.returncode, code, (args, p.stdout[:600], p.stderr[:600]))
+        result = json.loads(p.stdout)
+        self.assertEqual(result["schema"], 1)
+        self.assertEqual(result["ok"], code == 0)
+        if code:
+            self.assertEqual(result["error"]["code"], code)
+            self.assertTrue(result["error"]["message"])
+            return result["error"]["message"]
+        return result["data"]
+
+    def create(self, name="test.aims", preset=2):
+        return self.cli("create", "--out", name, "--ops", "-", ops=[
+            dict(op="track", name="Guitare été", instrument="AI Clean Guitar", preset=preset),
+            dict(op="pattern", track=0, id="A", notes=[[0, 1480, 55, 100]])])
+
+    def pcm(self, name):
+        with wave.open(str(self.cwd / name)) as audio:
+            self.assertEqual(audio.getnchannels(), 2)
+            self.assertEqual(audio.getsampwidth(), 3)
+            return audio.readframes(audio.getnframes())
+
+    def test_discovery(self):
+        self.assertIn("stems", self.cli("--help")["help"])
+        self.assertEqual(self.cli("--version")["project_version"], 12)
+        self.assertTrue(self.cli("doctor")["offline"])
+        items = self.cli("plugins")["items"]
+        instruments = [i["id"] for i in items if i["kind"] == "instrument"]
+        self.assertEqual((len(items), len(instruments)), (33, 19))
+        self.assertEqual(sum(max(1, self.cli("presets", name)["total"]) for name in instruments), 121)
+        self.assertEqual(self.cli("presets", "AI Clean Guitar", "--offset", 2, "--limit", 1)["next_offset"], 3)
+        self.assertEqual(self.cli("params", "AI Delay", "--search", "fx mix")["items"][0]["name"], "FX Mix")
+        self.cli("params", "unbundled", code=5)
+        self.cli("inspect", code=2)
+        self.cli("validate", "missing.aims", code=3)
+        self.cli("plugins", "--limit", 0, code=2)
+
+    def test_example(self):
+        ops = self.cli("operations")["example"]
+        (self.cwd / "input.json").write_text(json.dumps(ops), encoding="utf-8-sig")
+        dest = "Démo 01.aims"
+        data = self.cli("create", "--ops", "input.json", "--out", dest)
+        self.assertEqual((data["notes"], data["sections"]), (6, 2))
+        doc = self.cli("inspect", dest, "--raw")["project"]
+        self.assertTrue(all(e["path"].startswith("@bundled/") for e in doc["vsti_rack"]))
+        track = self.cli("inspect", dest, "--track", 0)
+        self.assertEqual(track["vst_fx_parameters"]["AI Delay"]["FX Mix"], 18)
+        self.assertEqual(track["vsti_parameters"]["Pickup"], 65)
+        self.assertEqual(len(self.cli("inspect", dest, "--pattern", "A")["notes"]), 3)
+        self.assertLess(self.cli("validate", dest)["seconds"], 4)
+        audio = self.cli("render", dest, "--out", "demo.wav", "--check-signal")["files"][0]
+        self.assertGreater(audio["peak"], 0.001)
+        self.assertEqual(audio["frames"], round(data["seconds"] * 48000))
+
+    def test_invalid_and_atomic(self):
+        self.create()
+        old = (self.cwd / "test.aims").read_bytes()
+        change = dict(op="mix", track=0, volume=0.4)
+        self.cli("edit", "test.aims", "--ops", "-", "--out", "test.aims", ops=[change], code=3)
+        preview = self.cli("edit", "test.aims", "--ops", "-", "--dry-run", ops=[change])
+        self.assertEqual(preview["tracks"][0]["volume"], 0.4)
+        for op in [dict(change, vol=1), dict(change, track=1), dict(change, mute="true"),
+                   dict(op="notes", id="A", notes=[[0, 60, 128, 100]]),
+                   dict(op="params", track=0, values={"Nonexistent": 22}),
+                   dict(op="automation", track=0, target="pan", points=[[0, 0], [0, 1]]),
+                   dict(op="fx", track=0, chain=[{"id": "AI Piano"}])]:
+            msg = self.cli("edit", "test.aims", "--ops", "-", "--out", "bad.aims", ops=[change, op], code=4)
+            self.assertIn("ops[1]", msg)
+        self.cli("create", "--ops", "-", "--out", "bad.aims", ops="[{", code=4)
+        self.assertFalse((self.cwd / "bad.aims").exists())
+        self.assertEqual((self.cwd / "test.aims").read_bytes(), old)
+        for key, value in [("bpm", 301), ("tracks", []), ("midi_sections", [{"track_index": 0, "pattern_id": "B"}])]:
+            doc = json.loads(old)
+            doc["project"][key] = value
+            (self.cwd / "malformed.aims").write_text(json.dumps(doc))
+            self.cli("validate", "malformed.aims", code=4)
+
+    def test_state_and_preroll(self):
+        self.create(preset="Velvet neck")
+        self.assertEqual(self.cli("inspect", "test.aims")["tracks"][0]["name"], "Guitare été")
+        self.cli("edit", "test.aims", "--ops", "-", "--out", "changed.aims",
+                 ops=[dict(op="preset", track=0, preset=9)])
+        self.cli("edit", "changed.aims", "--ops", "-", "--out", "recalled.aims",
+                 ops=[{"op": "recall", "track": 0, "from": "test.aims", "source_track": 0}])
+        for name in ["test", "changed", "recalled"]:
+            self.cli("render", name + ".aims", "--out", name + ".wav", "--check-signal")
+        original = self.pcm("test.wav")
+        self.assertNotEqual(original, self.pcm("changed.wav"))
+        self.assertEqual(original, self.pcm("recalled.wav"))
+        self.cli("render", "test.aims", "--start", 480, "--end", 1440, "--out", "slice.wav")
+        self.assertEqual(original[24000 * 6:72000 * 6], self.pcm("slice.wav"))
+        self.cli("render", "test.aims", "--out", "test.wav", code=3)
+        self.cli("render", "test.aims", "--start", 2000, "--out", "bad.wav", code=4)
+
+    def test_stems_sound_and_signal(self):
+        self.create("patch.aims")
+        self.cli("create", "--out", "empty.aims")
+        self.cli("render", "empty.aims", "--out", "silent.wav", "--check-signal", code=6)
+        self.assertFalse((self.cwd / "silent.wav").exists())
+        ops = [{"op": "sound", "from": "patch.aims", "track": 0},
+               dict(op="pattern", id="B", track=0, notes=[[0, 420, 60, 98]]),
+               dict(op="track", instrument="AI Piano"),
+               dict(op="place", track=1, id="B"),
+               dict(op="automation", track=1, target="vsti_parameter:Cutoff", points=[[0, 40], [480, 95]]),
+               dict(op="fx", track="master", chain=[dict(id="AI Chorus", bypass=True)])]
+        data = self.cli("edit", "empty.aims", "--ops", "-", "--out", "duo.aims", ops=ops)
+        self.assertEqual(data["tracks"][0]["instrument"], "AI Clean Guitar")
+        self.assertEqual(data["notes"], 2)
+        rendered = self.cli("stems", "duo.aims", "--out", "stems", "--rate", 44100, "--end", 480, "--check-signal")
+        self.assertEqual([f["frames"] for f in rendered["files"]], [22050, 22050])
+        self.assertNotEqual(self.pcm("stems/000.wav"), self.pcm("stems/001.wav"))
+        self.cli("render", "duo.aims", "--track", 0, "--out", "solo.wav", "--rate", 44100, "--end", 480)
+        self.assertEqual(self.pcm("solo.wav"), self.pcm("stems/000.wav"))
+        self.cli("stems", "duo.aims", "--out", "stems", code=3)
+        self.assertFalse(list(self.cwd.glob(".mutagen-*")))
+
+    def test_insert_and_overload(self):
+        self.create()
+        self.cli("edit", "test.aims", "--ops", "-", "--out", "wet.aims",
+                 ops=[dict(op="fx", track=0, chain=[dict(id="AI Delay", values={"FX Mix": 75})])])
+        self.cli("render", "test.aims", "--out", "dry.wav")
+        self.cli("render", "wet.aims", "--out", "wet.wav")
+        self.cli("render", "wet.aims", "--start", 480, "--end", 1440, "--out", "middle.wav")
+        self.assertNotEqual(self.pcm("wet.wav"), self.pcm("dry.wav"))
+        self.assertEqual(self.pcm("middle.wav"), self.pcm("wet.wav")[24000 * 6:72000 * 6])
+        self.cli("edit", "test.aims", "--ops", "-", "--out", "hot.aims",
+                 ops=[dict(op="mix", track=0, gain_db=24, volume=2), dict(op="master", volume=2)])
+        output = self.cli("render", "hot.aims", "--out", "hot.wav")["files"][0]
+        self.assertGreater(output["over_samples"], 0)
+        self.assertGreater(output["peak_dbfs"], 0)
+        self.cli("render", "hot.aims", "--out", "clip.wav", "--check-signal", code=6)
+        self.assertFalse((self.cwd / "clip.wav").exists())
+
+    def test_change_instrument(self):
+        self.create()
+        self.cli("edit", "test.aims", "--ops", "-", "--out", "piano.aims", ops=[
+            dict(op="automation", track=0, target="vsti_parameter:Pickup", points=[[0, 53]]),
+            dict(op="mix", track=0, pan=-0.3),
+            dict(op="instrument", track=0, instrument="AI Piano", preset="Felt Upright")])
+        data = self.cli("validate", "piano.aims")["tracks"][0]
+        self.assertEqual((data["instrument"], data["notes"], data["lanes"], data["pan"]),
+                         ("AI Piano", 1, 0, -0.3))
+        self.cli("render", "piano.aims", "--out", "solo.wav", "--rate", 96000, "--check-signal")
+
+    def test_demos(self):
+        projects = sorted((Path(__file__).resolve().parents[1] / "distribution/Demos").glob("*.aims"))
+        self.assertTrue(projects)
+        for project in projects:
+            with self.subTest(demo=project.name):
+                self.assertGreater(self.cli("validate", project)["notes"], 0)
+        demo = projects[0]
+        self.cli("edit", demo, "--ops", "-", "--out", "copy.aims", ops=[dict(op="mix", track=0, pan=0.1)])
+        audio = self.cli("render", "copy.aims", "--out", "mix.wav", "--end", 1920, "--check-signal")
+        self.assertGreater(audio["files"][0]["peak"], 0.001)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("exe", type=Path)
+    EXE = parser.parse_args().exe.resolve(strict=True)
+    unittest.main(argv=["test_mutagen_cli"], verbosity=2)

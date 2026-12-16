@@ -12,6 +12,9 @@ struct AudioExportSummary
 {
     int sampleRate = 44100;
     int frameCount = 0;
+    float peak = 0.0f;
+    double rms = 0.0;
+    int64_t overFullScale = 0;
     int renderedInstrumentTrackCount = 0;
     int mixedAudioTrackCount = 0;
     juce::StringArray warnings;
@@ -37,7 +40,8 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
                                            const ProjectState& project,
                                            NativeVstHostSession& nativeVstHost,
                                            AudioExportSummary& outSummary,
-                                           int sampleRate = 44100);
+                                           int sampleRate = 44100,
+                                           bool forceSequencer = false);
 juce::Result exportProjectRangeToWavFile(const juce::File& file,
                                          const ProjectState& project,
                                          NativeVstHostSession& nativeVstHost,

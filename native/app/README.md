@@ -2,6 +2,8 @@
 
 This directory contains the main native Mutagen desktop application.
 
+For offline scripting, see the [Mutagen CLI guide](CLI.md). It covers JSON batches, bundled sound discovery, project validation, mix renders and stems.
+
 Current scope:
 
 - native JUCE desktop shell

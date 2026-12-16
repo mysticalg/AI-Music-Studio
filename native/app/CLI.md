@@ -1,0 +1,123 @@
+# Mutagen CLI
+
+`mutagen-cli` works offline on trusted local Mutagen projects. It uses the desktop project model, the bundled VST3 instruments and effects, and a private instance of the native sequencer. It never requests a hardware audio device, opens an editor, starts the desktop app or needs an account. Rendering writes files without playing them.
+
+## First run
+
+Use PowerShell 7 or another UTF-8 shell. Choose fresh names on each run. In PowerShell, check `$LASTEXITCODE` after each command. A failing native command does not automatically stop a PowerShell script.
+
+```powershell
+mutagen-cli --help
+mutagen-cli --json doctor
+mutagen-cli --version
+mutagen-cli --json plugins --search guitar
+mutagen-cli --json presets "AI Clean Guitar"
+mutagen-cli --json params "AI Delay" --search "FX Mix"
+```
+
+The executable contains a complete, runnable two-bar example. This creates a linked guitar phrase with a factory sound, delay, pan automation, swing, a tempo ramp and a master ceiling.
+
+```powershell
+$ops = (mutagen-cli --json operations | ConvertFrom-Json).data.example
+$ops | ConvertTo-Json -Depth 12 | mutagen-cli --json create --ops - --out riff.aims
+mutagen-cli --json validate riff.aims
+mutagen-cli --json inspect riff.aims --track 0
+mutagen-cli --json inspect riff.aims --pattern A
+mutagen-cli --json render riff.aims --end 1920 --check-signal --out first-bar.wav
+```
+
+For a quick change, send one JSON array via stdin. For longer batches put the same array in a UTF-8 file and pass `--ops edits.json`. Relative paths, including `from`, use the process working directory.
+
+```powershell
+$edit = '[{"op":"mix","track":0,"volume":0.6},{"op":"preset","track":0,"preset":4}]'
+$edit | mutagen-cli --json edit riff.aims --ops - --dry-run
+$edit | mutagen-cli --json edit riff.aims --ops - --out glass.aims
+mutagen-cli --json render glass.aims --out glass.wav
+mutagen-cli --json stems glass.aims --out glass-stems
+```
+
+## Working efficiently with agents
+
+* Read the summary first with `inspect FILE.aims`. Use `--track N` to get mix, controls, lanes, inserts and section IDs without duplicating all notes or encoded state. Read the notes once with `--pattern ID`. For debugging, `inspect FILE.aims --raw` returns the parsed source document before migration. It can contain large blobs, paths and private UI data. Keep it local.
+* Run `validate FILE.aims` for structural checks, missing samples, rack references, VST3 state wrappers and parameter names. Validation checks the native model and plugin metadata. A render is the functional check. Older insert settings unknown to the current plugin are preserved with warnings. New edits use exact, case-sensitive names.
+* Use `plugins` for instrument and effect IDs, `presets ID` for zero-based factory programs and `params ID` for normalized defaults, display text and step counts. These lists support case-insensitive `--search TEXT`, `--offset N` and `--limit N` (default 100). Follow `data.next_offset` until null. An empty list is a successful query. The parameter list omits synthetic MIDI CC entries.
+* Make one ordered batch for a complete revision. `--dry-run` validates in memory. On success a real write stages and reloads the file before moving it into place. Existing files and stem directories are refused. A failed batch leaves the source unchanged. The desktop serializer normalizes projects and can discard unknown extension fields. Older supported inputs are updated to the current project version in the new copy.
+* Render a short section before a full mix. Check `data.warnings` and each `data.files[].warnings`. Keep a separate source revision for each take. Samples and paths referenced inside instrument state must remain available. Only use trusted projects and plugin bundles.
+
+## Batch reference
+
+`create --out NEW.aims [--bpm 120]` starts with one empty AI Piano track. With `--ops`, creation starts with zero tracks. Add at least one. `edit SOURCE.aims --ops FILE|- --out NEW.aims` starts with the loaded session. Replace `--out` with `--dry-run` to preview either command. Use `mutagen-cli operations` for examples.
+
+All track indexes are zero based. Ticks are integers at 480 per quarter note. A 4/4 bar is 1920 ticks. Automation and section starts are absolute. Notes are relative to their pattern. Give pattern IDs unique strings.
+
+| `op` | Fields and behavior |
+|---|---|
+| `track` | Append a track using `instrument` and optional `name`, `preset`. Use its index in later steps. |
+| `instrument` | Change `track` to a bundled `instrument` with optional `preset`. Keeps inserts and mix. Changing instrument clears plugin-specific lanes and bus mappings. |
+| `preset` | Set `track` and `preset` by integer index or exact name. Captures the processed factory state, replacing the old snapshot and overrides. Apply `params` afterwards. |
+| `params` | Merge a `values` object into `track` by exact parameter name. Use normalized 0–100 values, including for frequency and time controls. |
+| `recall` | Copy embedded state and overrides from `from` (.aims path) and `source_track` onto `track` using the same instrument. |
+| `sound` | Load a one-instrument `from` project onto `track` including inserts. Retains destination notes, mix and routing. |
+| `pattern` | Create `id` and place on `track` at `start` (default 0). Optional `name`, `length` (default one bar, minimum 30 ticks), and `notes` array. |
+| `place` | Reuse an existing `id` on `track` at `start`. |
+| `notes` | Set `id`, `notes`, and optional `mode` of `replace` (default) or `append`. Rows are `[offset,duration,pitch,velocity]`. Duration ≥1, pitch 0–127, velocity 1–127. Notes must fit. All placements update. |
+| `mix` | Set any of `name`, `volume` (0–2), `pan` (−1 to 1), `gain_db` (−48 to 24), `mute` and `solo` on `track`. |
+| `automation` | Replace a lane on `track`. Use `target` of `volume` (0–1.5), `pan`, `vsti_output_gain_db` or `vsti_parameter:NAME` (0–100). Supply ascending `points` pairs `[tick,value]` and optional `enabled`. Empty points remove the lane. |
+| `tempo` | Set constant `bpm` (20–300) to clear a ramp. Optional `points` replace the native linear tempo map with ascending `[tick,bpm]` pairs. Optional `swing` sets amount 0–100. Swing uses the project quantize grid. |
+| `fx` | Replace the chain for `track` or `"master"`. Supply `chain` of objects with unique `id`, optional `bypass` and optional parameter `values` (track inserts only). The operation also accepts chain-wide `bypass`. Empty chain clears inserts. |
+| `master` | Set `volume` (0–2) or `ceiling_db` (−12 to 0, zero disables limiting). |
+| `range` | Set locators `start` and exclusive `end`. Extend these when arranging beyond the initial bar. |
+
+## Render behavior
+
+```powershell
+mutagen-cli --json render riff.aims --track 0 --start 480 --end 1440 --rate 44100 --out solo.wav
+mutagen-cli --json stems riff.aims --start 0 --end 1920 --out stems
+```
+
+Outputs are stereo 24-bit WAV at 44100, 48000 (default) or 96000 Hz. Both commands default to the project locators. The sequencer runs from tick zero and discards pre-roll so a range includes held notes and tails. Extend the end to include later releases. Processing time includes pre-roll. The native exporter buffers the selected range in memory, limited here to 96 million frames and an end time of two hours.
+
+The full mix honors mute and solo. `--track N` and `stems` explicitly isolate each requested track, including muted tracks. The sequencer keeps routing, inserts and master processing. Stems are rendered sequentially to numbered files with track names in JSON. Shared effects, sidechains and nonlinear master processing can make their sum differ from the mix.
+
+Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audio before PCM conversion. Digital zero gives null dBFS. Peaks below 0.000001 or above 1 produce warnings. `--check-signal` fails the whole output on those warnings. Non-finite samples always fail. A silent stem can be intentional in a short range.
+
+## Automation contract
+
+`--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
+
+```json
+{"schema":1,"ok":true,"data":{"version":"0.4.4","project_version":12}}
+```
+
+```json
+{"schema":1,"ok":false,"error":{"code":4,"message":"ops[1]: pan must be a number in [-1, 1]"}}
+```
+
+| Exit | Meaning |
+|---|---|
+| 0 | Success, possibly with warnings |
+| 1 | Unexpected internal error |
+| 2 | Command usage or option error |
+| 3 | File access, destination collision or output verification failure |
+| 4 | Invalid project or operation, including an out-of-range value |
+| 5 | Missing, unsupported or unloadable plugin |
+| 6 | Native export failure or failed signal check |
+
+## Local build and tests on Windows
+
+Use the repository's pinned AdvancedVSTi submodule, JUCE 8.0.15, Visual Studio 2022 C++ and CMake. The CLI target is opt-in. From the repository root, set `JUCE_DIR` and `MUTAGEN_STUDIO` to your JUCE checkout and trusted matching Studio distribution. Use a fresh build directory.
+
+```powershell
+git submodule update --init plugins/AdvancedVSTi
+cmake -S native/app -B build/cli -G "Visual Studio 17 2022" -A x64 "-DJUCE_DIR=$env:JUCE_DIR" -DMUTAGEN_BUILD_CLI=ON
+cmake --build build/cli --config Release --target MutagenCLI -j 2
+$bin = (Resolve-Path build/cli/MutagenCLI_artefacts/Release).Path
+Copy-Item -LiteralPath "$env:MUTAGEN_STUDIO\vsti" -Destination $bin -Recurse
+$env:Path = "$bin;$env:Path"
+mutagen-cli --json doctor
+python scripts/test_mutagen_cli.py "$bin\mutagen-cli.exe"
+```
+
+Keep the executable next to its matching `vsti` directory. Add that directory's parent to PATH for persistent command access. The tests use Python's standard library, temporary files and the repository demos. The optional [Codex skill](skills/mutagen-cli/SKILL.md) can be copied into a Codex skills directory.
+
+Discovery follows the release roster in the pinned CMake sources. The CLI resolves named Studio bundles locally, including matching desktop paths under a `vsti` folder. It writes portable `@bundled/` rack references. External plugins, external-only plugin state, playback and live editing are outside this interface.
