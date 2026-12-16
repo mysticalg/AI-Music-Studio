@@ -49,7 +49,9 @@ def main() -> None:
         print(output, flush=True)
         process.check_returncode()
         if ("Instruments=19 effects=14 demos=10" not in output or "Factory programs=121" not in output
-                or "Embedded kits=10 sounding=230/230" not in output
+                or "Embedded kits=11 sounding=253/253" not in output
+                or "Session voices=9 sounding=9/9" not in output
+                or output.count(" pitch=ok notes=8") != 5
                 or "AI VEC1 Drum Pads programs=1 sounding=23/23" not in output
                 or output.count("FX signal=ok recall=ok bypass=ok") != 14 or output.count(".aims bpm=") != 10):
             raise RuntimeError("Missing plug-in, pad or demo verification results")

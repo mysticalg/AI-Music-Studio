@@ -60,6 +60,8 @@ esac
 grep -Fx "Instruments=19 effects=14 demos=10" "$out/render.txt"
 test "$(grep -c ' FX signal=ok recall=ok bypass=ok' "$out/render.txt")" -eq 14
 grep -Fx "Factory programs=121" "$out/render.txt"
-grep -Fx "Embedded kits=10 sounding=230/230" "$out/render.txt"
+grep -Fx "Embedded kits=11 sounding=253/253" "$out/render.txt"
+grep -Fx "Session voices=9 sounding=9/9" "$out/render.txt"
+test "$(grep -c ' pitch=ok notes=8' "$out/render.txt")" -eq 5
 grep -F "AI VEC1 Drum Pads programs=1 sounding=23/23" "$out/render.txt"
 test "$(grep -c '.aims bpm=' "$out/render.txt")" -eq 10

@@ -7,6 +7,7 @@
 
 #include <cmath>
 #include <iostream>
+#include <vector>
 
 namespace aims
 {
@@ -43,20 +44,22 @@ bool probeNote(juce::AudioPluginInstance& instrument, int note, int blocks = 220
 
 bool checkMachines(juce::AudioPluginInstance& pads)
 {
-    juce::AudioProcessorParameter *kit = nullptr, *mix = nullptr;
+    juce::AudioProcessorParameter *kit = nullptr, *mix = nullptr, *live = nullptr;
     for (auto* p : pads.getParameters())
     {
         if (p->getName(64) == "Drum Kit") kit = p;
         if (p->getName(64) == "Linn Mix") mix = p;
+        if (p->getName(64) == "Live Room") live = p;
     }
-    if (kit == nullptr || mix == nullptr) return false;
+    if (kit == nullptr || mix == nullptr || live == nullptr) return false;
     int count = 0;
-    for (int bank = 1; bank <= 10; ++bank)
+    for (int bank = 1; bank <= 11; ++bank)
     {
         // The console sound is a second voicing of LinnDrum / Studio.
         // Index 10 of the original kit parameter is always user content.
-        kit->setValueNotifyingHost(bank == 10 ? .8f : bank * .1f);
+        kit->setValueNotifyingHost(bank >= 10 ? .8f : bank * .1f);
         mix->setValueNotifyingHost(bank == 10 ? 1.f : 0.f);
+        live->setValueNotifyingHost(bank == 11 ? 1.f : 0.f);
         for (int note = 36; note <= 58; ++note)
         {
             // The soundstage includes a slow rise before the first impact.
@@ -68,8 +71,74 @@ bool checkMachines(juce::AudioPluginInstance& pads)
             ++count;
         }
     }
-    std::cout << "Embedded kits=10 sounding=" << count << "/230" << std::endl;
-    return count == 230;
+    std::cout << "Embedded kits=11 sounding=" << count << "/253" << std::endl;
+    return count == 253;
+}
+
+bool checkSession(juce::AudioPluginInstance& sampler)
+{
+    for (auto* parameter : sampler.getParameters())
+    {
+        if (parameter->getName(64) != "Session Voice") continue;
+        const int notes[] = {36, 36, 36, 36, 57, 64, 69, 72, 60};
+        for (int i = 0; i < 9; ++i)
+        {
+            parameter->setValueNotifyingHost(float(i + 1) / 9.f);
+            if (!probeNote(sampler, notes[i], 280))
+            {
+                std::cerr << "Silent Session voice " << i + 1 << std::endl;
+                return false;
+            }
+        }
+        std::cout << "Session voices=9 sounding=9/9" << std::endl;
+        return true;
+    }
+    return false;
+}
+
+// Offline package check. A nonzero waveform can still be in the wrong key.
+// Measure the energy at concert pitch after the attack. A small search band
+// accommodates the vibrato of the bowed and wind instruments.
+bool checkPitch(juce::AudioPluginInstance& instrument, int note)
+{
+    juce::AudioBuffer<float> block(2, blockSize);
+    juce::MidiBuffer midi;
+    instrument.reset();
+    midi.addEvent(juce::MidiMessage::noteOn(1, note, 0.81f), 0);
+    std::vector<float> samples;
+    double energy = 0;
+    for (int i = 0; i < 234; ++i)
+    {
+        block.clear();
+        instrument.processBlock(block, midi);
+        midi.clear();
+        if (i < 64) continue;
+        for (int j = 0; j < blockSize; ++j)
+        {
+            const auto value = 0.5f * (block.getSample(0,j) + block.getSample(1,j));
+            samples.push_back(value);
+            energy += value * value;
+        }
+    }
+    if (!std::isfinite(energy) || energy < 1.e-6) return false;
+    const auto hz = juce::MidiMessage::getMidiNoteInHertz(note);
+    for (int cents = -20; cents <= 20; cents += 5)
+    {
+        const auto step = juce::MathConstants<double>::twoPi * hz * std::exp2(double(cents) / 1200.) / sampleRate;
+        // Goertzel power at one frequency. Require a substantial component
+        // at the fundamental, even on patches with a strong second harmonic.
+        const auto coeff = 2.0 * std::cos(step);
+        double u = 0, v = 0;
+        for (auto x : samples)
+        {
+            const double next = x + coeff * u - v;
+            v = u;
+            u = next;
+        }
+        if (2.0 * (u*u + v*v - coeff*u*v) > .12 * energy * double(samples.size()))
+            return true;
+    }
+    return false;
 }
 
 bool checkEffect(juce::AudioPluginInstance& fx, const juce::String& name)
@@ -182,6 +251,25 @@ bool checkPlugin(juce::AudioPluginFormatManager& formats, const juce::File& file
 
     const auto presets = juce::jmax(1, plugin->getNumPrograms());
     bool checked = !pads || checkMachines(*plugin);
+    if (name == "AI Sampler")
+        checked = checkSession(*plugin) && checked;
+    if (name == "AI Saxophone" || name == "AI Strings" || name == "AI Violin"
+        || name == "AI Flute" || name == "AI Bass Guitar")
+    {
+        const int root = name == "AI Bass Guitar" ? 41 : 62;
+        for (int i = 0; i < presets; ++i)
+        {
+            plugin->setCurrentProgram(i);
+            for (const int key : {root, root + 7})
+                if (!checkPitch(*plugin, key))
+                {
+                    std::cerr << name << " pitch failed at program " << i << " note " << key << std::endl;
+                    checked = false;
+                }
+        }
+        if (checked)
+            std::cout << name << " pitch=ok notes=" << presets * 2 << std::endl;
+    }
     if (name == "AI Clean Guitar")
     {
         checked = presets == 10;
