@@ -59,7 +59,7 @@ For a stereo example, open *Salt Lanterns* and compare the left and right divisi
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Ten editable songs, 19 instruments, 14 effects, 121 factory programs, 10 modeled kits and the Studio Kit with 59 original samples
+- Ten editable songs, 19 instruments with 178 programs, 14 effects with 84 presets, 10 modeled kits and the Studio Kit with 59 original samples
 
 ## Build from source on Windows
 
@@ -136,7 +136,18 @@ Projects in format 13 store the folder assignments and their switches. Older pro
 - The `Vol` strip beside the track name shows level and opens the mixer on click.
 - Mixer meters and transport meters come from the native shared engine.
 - An **A** beside a fader level means volume automation is active. The fader scales the whole curve. Pull it down to silence the channel, or double-click to restore the programmed level. Hover over the fader to read the trim in dB. The pan knob offsets a pan curve in the same way. Both changes can be undone, saved and exported.
-- F2 brings up transport, F3 brings up the mixer and F4 fits the song. Make the mixer taller to show more effect slots.
+- F2 brings up transport, F3 brings up the mixer, F4 fits the song and F5 toggles Spectrum. Make the mixer taller to show more effect slots.
+
+## Compare a track, folder and master
+
+1. Choose **File → Demo Songs → Sunward**. Group the first four percussion tracks in a folder named **Drums**. Start playback around bar 33 and select **Foundation / bass**.
+2. Press **F5** or choose **Windows → Spectrum**. Select **Drums** in the folder menu. The track is blue, the folder purple and the master green. Toggle any of the three labels to hide a curve. Use the spectrum buttons on the mixer strips for individual tracks or the master. You can also right-click a track or folder and choose **Show track spectrum** or **Show folder spectrum**.
+3. Hover over the bass peak to read its frequency and note. Scroll to zoom, drag to pan and double-click to return to the full frequency range. Use **Peak hold** for short hits or **Freeze** to compare a single moment while the music continues. **Reset** clears the held peaks, restores the view and resumes the live display.
+4. Switch to **3D history**. Choose the track, folder or master as the source and drag to rotate and tilt the view. Follow the peaks to see how long each bass note overlaps the next kick.
+
+The track tap follows inserts, fader, pan and mute/solo. A folder shows the sum of its audible members before shared returns. The master includes the returns and final output processing. Stereo measures power in both channels. Choose Left or Right to isolate one side, Mid for the centre or Side for the difference. The 60, 84 and 108 dB ranges change the display only.
+
+[Watch the two views with audio](https://mysticalg.github.io/AI-Music-Studio/#spectrum)
 
 ## VST workflow
 
@@ -192,13 +203,16 @@ For Mac and Linux, run the [Native desktop installers workflow](.github/workflow
 
 ## Studio effects
 
+Press **F3**, then use **+** to insert an effect and **Edit** to see it. Start playback so the graph receives audio. Turn on **Bypass** to compare with the original.
+
+- Drag a labelled point. Its horizontal and vertical controls are shown beside the graph. The matching knobs move with it. Hold **Shift** for fine adjustments, or scroll over a point to change the wheel control shown there. Double-click a point to reset its axes.
+- For any other control, choose the parameter below the graph and drag the slider. Try moving both delay taps, dragging the compressor threshold and ratio, or shortening the hold on Gated Room.
+- Choose a preset at the top or step with the arrows. Each of the 14 effects has **Studio** and five more starting points. Try **Tape slap** and **Dub throw** in Delay, or **Drum punch** and **Bus glue** in Compressor. Preset changes keep the existing bypass state.
+- Choose **Save…**, enter a name and recall it under **My presets**. Use **Refresh presets** in another open instance or **Show preset folder** to find the files. A project stores the actual settings, so it opens on another machine without your personal preset files. Repeated instances of one effect keep independent settings.
+
+### Shape the sound
+
 The parametric EQ has independent **Low cut** and **High cut** filters. Both start off. The low cut reduces rumble below its frequency with a fourth-order filter. The high cut rolls off the top end with an eighth-order filter. Both are Butterworth filters, about 3 dB down at the cutoff. Double-click either knob to return to Off.
-
-On the AI VEC1 Drum Pads instrument, **Browse** loads an individual one-shot from a personal pad library. **Use kit sound** restores just that pad. Keep the personal index and audio together when moving a project. To try the four original Orbit kicks, follow the [import instructions](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/docs/PersonalPads.md) with the included `examples` folder. Restart the studio and choose **Orbit** in the browser on a kick pad.
-
-For long pads or drones in **Virus Synth**, open **Envelopes** and enable **Full note** in the Contour row. The timed Note gate and its modulation are bypassed. Set Amp Sustain above zero for a sustained sound. Note-off still starts the release. Turn Full note off to use the timed gate again. Older patches open with it off.
-
-Press **F3** to bring the mixer forward. Click **+** to add an insert or **Edit** to open a slot. Turn on **Bypass** for a dry comparison. Double-click a knob to restore its default.
 
 - **Parametric EQ** provides 3, 5 or 7 bands. **Graphic EQ** provides 3, 6, 12, 24 or 48 bands. The lower display shows pre-EQ and post-EQ spectra.
 - **Delay** has independent left and right divisions, filters and feedback. Choose **Sync** to follow the tempo, including tempo ramps, or **Free** to set seconds. In **Sync**, D means dotted and T means triplet.
@@ -209,3 +223,11 @@ Press **F3** to bring the mixer forward. Click **+** to add an insert or **Edit*
 - **Overdrive**, **Distortion**, **Amp Emulator** and **Bit Crusher** each have a wet/dry mix. Try a small amount on the bass in *Slipstream* or the rhythm guitar in *Arcade Romance*.
 
 The songs use instrument output gain lanes for section changes. The track faders remain available for your mix. Use **Save As** to keep edits outside the installation folder.
+
+## VEC pads and Virus Synth
+
+On the AI VEC1 Drum Pads instrument, **Browse** loads an individual one-shot from a personal pad library. **Use kit sound** restores just that pad. Keep the personal index and audio together when moving a project. To try the four original Orbit kicks, follow the [import instructions](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/docs/PersonalPads.md) with the included `examples` folder. Restart the studio and choose **Orbit** in the browser on a kick pad.
+
+For long pads or drones in **Virus Synth**, open **Envelopes** and enable **Full note** in the Contour row. The timed Note gate and its modulation are bypassed. Set Amp Sustain above zero for a sustained sound. Note-off still starts the release. Turn Full note off to use the timed gate again. Older patches open with it off.
+
+The [Virus Synth guide](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html) covers all nine pages. Drag the amplitude and filter envelopes to edit them. On **Effects**, choose **EQ** to adjust the three bands over the live spectrum, or **FX** to shape the insert, delay and reverb. On **Vocal**, start with **Firestarter Voice**. Hold a note and drag F1–F4 to change the vowel. Move vertically for level and scroll for focus. Try **Firestarter Shout** for a more forceful attack.

@@ -5,9 +5,17 @@ Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
 Apple silicon  Launch Mutagen.app from Applications. Songs and instruments are inside the app.
 Linux x64      Use the Mutagen entry in your applications menu or run the extracted Mutagen executable. Keep Demos and vsti beside it.
 The ten Phase Lines demos play with the included instruments, Studio Kit and 14 effects.
-No global plug-in installation is needed. Press F3 and use Edit on an insert to try it.
-Use the EQ display to compare the input and output. Select Sync on the delay to follow
-the song tempo. Try the Stereo Bus compressor and kick sidechain in the master FX menu.
+No global plug-in installation is needed. Press F3 and use Edit on an insert.
+Drag the points on the animated display or turn a knob. Choose from six presets
+on each effect and use Save to add a sound to My presets. Try Tape slap on Delay.
+Press F5 to compare a track, a folder and the master on a live spectrum. Scroll
+to zoom or choose 3D history and drag to tilt the display. Freeze holds the
+picture while playback continues. Double-click the graph to restore the view.
+
+Virus Synth has 77 factory sounds. Load Firestarter Voice and drag the four
+formants on the Vocal page. For pads, try Full note under Envelopes and
+drag the points on the amplitude curve to shape the attack and release.
+Try the Stereo Bus compressor and kick sidechain in the master FX menu.
 In Master FX, switch Stereo width to Mono to hear how the layers fit together.
 Try 100% for the original image or 200% for a wider sound with less expansion in
 the bass. These mixes use Remove DC and a post-fader -1.5 dBFS sample peak ceiling.
@@ -25,6 +33,7 @@ in examples/Orbit/Kicks. On Mac, look in Mutagen.app/Contents/Resources.
 F2    Bring Transport forward
 F3    Bring Mixer forward
 F4    Fit song and restore the saved workspace
+F5    Show or hide Spectrum
 Open the left inspector for the selected instrument, drag the triangular markers to set loop points and playhead, and use Bypass or filter mode Off to hear the unfiltered source.
 The piano roll ruler stays at the top while you scroll. Click or drag to seek. Shift sets the left locator, Alt sets the right. Each instrument has Bypass automation for manual edits. Drag the mixer taller for more insert slots.
 Select clips and right-click to quantize their notes to the sequencer grid. Undo works across all selected clips.

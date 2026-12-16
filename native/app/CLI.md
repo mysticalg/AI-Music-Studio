@@ -32,6 +32,8 @@ mutagen-cli --json doctor
 mutagen-cli --version
 mutagen-cli --json plugins --search guitar
 mutagen-cli --json presets "AI Clean Guitar"
+mutagen-cli --json presets "Virus Synth" --limit 100
+mutagen-cli --json presets "AI Delay"
 mutagen-cli --json params "AI Delay" --search "FX Mix"
 ```
 
@@ -86,9 +88,33 @@ All track indexes are zero based. Ticks are integers at 480 per quarter note. A 
 | `mix` | Assign a `folder` by ID or pass `""` to ungroup. Set any of `name`, `volume` (0–2), `pan` (−1 to 1), `gain_db` (−48 to 24), `mute` and `solo` on `track`. |
 | `automation` | Replace a lane on `track`. Use `target` of `volume` (0–1.5), `pan`, `vsti_output_gain_db` or `vsti_parameter:NAME` (0–100). Supply ascending `points` pairs `[tick,value]` and optional `enabled`. Empty points remove the lane. |
 | `tempo` | Set constant `bpm` (20–300) to clear a ramp. Optional `points` replace the native linear tempo map with ascending `[tick,bpm]` pairs. Optional `swing` sets amount 0–100. Swing uses the project quantize grid. |
-| `fx` | Replace the chain for `track` or `"master"`. Supply `chain` of objects with unique `id`, optional `bypass` and optional parameter `values` (track inserts only). The operation also accepts chain-wide `bypass`. Empty chain clears inserts. |
+| `fx` | Replace the chain for a numbered `track` or `"master"`. Each slot takes an effect `id` and optional `preset`, `values` and `bypass`. You can repeat IDs. An empty `chain` clears the inserts. Set `bypass` on the operation to bypass the whole chain. |
 | `master` | Set `volume` (0–2) or `ceiling_db` (−12 to 0, zero disables limiting). |
 | `range` | Set locators `start` and exclusive `end`. Extend these when arranging beyond the initial bar. |
+
+## Effect presets
+
+Use `presets ID` to list the six factory programs for a bundled effect. Select one by name or zero-based index. A slot applies the preset first and then any overrides in `values`, using the same normalized 0–100 scale as instrument parameters. Each occurrence has independent settings. The project saves the settings directly.
+
+Save this array as `inserts.json`. It adds a short echo to the guitar, leaves a second delay ready to switch on and compresses the master.
+
+```json
+[
+  {"op":"fx","track":0,"chain":[
+    {"id":"AI Delay","preset":"Tape slap","values":{"FX Mix":18}},
+    {"id":"AI Delay","preset":"Dub throw","bypass":true}
+  ]},
+  {"op":"fx","track":"master","chain":[{"id":"AI Compressor","preset":"Bus glue"}]}
+]
+```
+
+```powershell
+mutagen-cli --json edit riff.aims --ops inserts.json --out riff-fx.aims
+mutagen-cli --json validate riff-fx.aims
+mutagen-cli --json render riff-fx.aims --check-signal --out riff-fx.wav
+```
+
+Virus Synth includes 77 factory programs. Use names such as `Astral Bass`, `Firestarter Voice` and `Firestarter Shout` to select the new sounds without depending on their list positions. A saved instrument state can also include its own edits and automation.
 
 ## Render behavior
 

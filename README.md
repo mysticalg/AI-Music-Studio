@@ -16,12 +16,15 @@ Download an **.aims** file beside any song on the [demo player](https://mystical
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.5 · Mix with folders
+## Mutagen 0.4.5 · See and shape the mix
+
+Press **F5** during playback to compare the spectrum of a track, a folder and the master output. Try **3D history** to see where one note is still ringing as the next begins. [Watch it on Sunward](https://mysticalg.github.io/AI-Music-Studio/#spectrum).
 
 Group your drums, bass and synths with **New folder**. Mute or solo a whole folder, fold its lanes away, or press **Unsolo all** above the tracks to hear the full mix again. Turn on **Follow** to keep the locator in view during playback.
 
 - **VEC Drum Pads** lets you browse your own WAV one-shots on each pad. Try the four Orbit kicks with the [pad importer](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.5/docs/PersonalPads.md).
-- **Virus Synth** can hold a sound until note-off with **Full note**. Use the steeper EQ cuts and **Staggered** delay to shape the mix and fine-tune each echo.
+- **Studio effects** have animated controls and 84 factory presets across 14 inserts. Drag a point, fine-tune it with the knobs and use **Save…** to add your own preset. Try **Staggered** delay and independent EQ cuts.
+- **Virus Synth** has [77 factory sounds](https://mysticalg.github.io/AI-Music-Studio/?instrument=virus-synth&preset=20#instruments). Shape a held note with **Full note**, draw an envelope, or drag four resonances across the [Vocal display](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html#vocal).
 - **[Mutagen CLI](https://github.com/mysticalg/AI-Music-Studio/blob/v0.4.5/native/app/CLI.md)** ships with every download. Create and inspect projects, edit groups, or render a mix and stems offline.
 
 Mutagen opens older projects. Use **Save As** if you still need the original in a previous version. New saves use project format 13.
@@ -61,7 +64,7 @@ Want to hear the new effects first? [Flip between dry keys and stereo echoes](ht
 ![Mutagen arrangement view with Afterimage](docs/assets/screenshots/studio7/arrangement.png)
 
 - **Open the rack.** All 14 Studio effects now ship with Mutagen. Follow the left and right echoes in *Salt Lanterns*, try the acid drive on *Magnetic North*, or bypass the rhythm gate on *Sunward*. Press F3 and choose **Edit** on an insert.
-- **See what you hear.** Graphic and parametric EQs show the signal before and after the filters. The editor draws the spectrum on its own timer, leaving the audio thread free to mix.
+- **See what you hear.** Both EQs show the spectrum before and after filtering. Drag a parametric band to change its frequency and gain. Scroll over it to change its width.
 - **Follow the dynamics.** The sessions include 277 editable inserts. Open the output gain lanes on *Relay Theory* to see how the mix drops away before the beat returns.
 - **Draw the groove.** Use Swing beside the tempo control, then open Timing to draw ramps, curves and triangles for either lane.
 - **Give the kick room.** Pick a sidechain source, set the duck amount and release, and bring the stereo compressor in from the master FX menu.
@@ -149,7 +152,7 @@ Installer:
 powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.5
 ```
 
-The tested Windows build ships with 19 instruments, 14 effects, ten editable songs, 121 factory programs and ten embedded kits alongside the 59 Studio Kit samples. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
+The Windows build ships with 19 instruments and 178 instrument programs, 14 effects and 84 effect presets, ten editable songs, ten modeled kits and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
 
 ## GitHub release automation
 
