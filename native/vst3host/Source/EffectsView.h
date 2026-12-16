@@ -112,6 +112,7 @@ class EffectsView final : public juce::Component, private juce::Timer
     int lastClock = -1;
     int columns=0,rows=0,bandCount=-1;
     bool supported=true, graphic=false, parametric=false;
+    int cellHeight = 156;
     Param* find(const String& key)
     {
         for(auto* p:processor.getParameters())
@@ -250,8 +251,10 @@ class EffectsView final : public juce::Component, private juce::Timer
         if(!supported)return;
         timing = find("Timing Mode");
         updateClock();
+        cellHeight=embedded ? (graphic?66:parametric?94:rows==2?118:144)
+                            : (graphic?95:parametric?122:156);
         setSize(graphic?896:parametric?800:kind=="Delay" || kind=="Gated Room" || columns>=6?758:660,
-                178+rows*(graphic?95:parametric?122:156));
+                178+rows*cellHeight);
         startTimerHz(20);
     }
 public:
@@ -282,7 +285,7 @@ public:
         const int top=controls.size()-rows*columns;
         const int count=bandCount>0?juce::jmin(graphic?48:columns,bandCount):columns;
         const int bandsPerRow=graphic?juce::jmin(count,24):columns;
-        const int height=graphic?(getHeight()-178)/((count+bandsPerRow-1)/bandsPerRow):parametric?122:156;
+        const int height=graphic?(getHeight()-178)/((count+bandsPerRow-1)/bandsPerRow):cellHeight;
         for(int i=0;i<controls.size();++i)
         {
             auto* c=controls[i];

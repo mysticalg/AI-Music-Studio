@@ -47,13 +47,48 @@ class Studio(unittest.TestCase):
         items = self.cli("plugins")["items"]
         instruments = [i["id"] for i in items if i["kind"] == "instrument"]
         self.assertEqual((len(items), len(instruments)), (33, 19))
-        self.assertEqual(sum(max(1, self.cli("presets", name)["total"]) for name in instruments), 121)
+        self.assertEqual(sum(max(1, self.cli("presets", name)["total"]) for name in instruments), 178)
+        voices = self.cli("presets", "Virus Synth")
+        self.assertEqual(voices["total"], 77)
+        self.assertEqual(voices["items"][20]["name"], "Prodigy Sub Kick")
+        self.assertEqual(voices["items"][35]["name"], "Astral Bass")
+        self.assertEqual(voices["items"][75]["name"], "Firestarter Voice")
+        self.assertEqual(voices["items"][76]["name"], "Firestarter Shout")
+        for item in items:
+            if item["kind"] == "effect":
+                self.assertEqual(self.cli("presets", item["id"])["total"], 6)
         self.assertEqual(self.cli("presets", "AI Clean Guitar", "--offset", 2, "--limit", 1)["next_offset"], 3)
         self.assertEqual(self.cli("params", "AI Delay", "--search", "fx mix")["items"][0]["name"], "FX Mix")
         self.cli("params", "unbundled", code=5)
         self.cli("inspect", code=2)
         self.cli("validate", "missing.aims", code=3)
         self.cli("plugins", "--limit", 0, code=2)
+
+    def test_independent_inserts(self):
+        self.create()
+        chain = [dict(id="AI Delay", preset="Tape slap"), dict(id="AI Delay", preset="Dub throw"),
+                 dict(id="AI Delay")]
+        self.cli("edit", "test.aims", "--ops", "-", "--out", "doubles.aims", ops=[
+            dict(op="fx", track=0, chain=chain), dict(op="fx", track="master", chain=chain)])
+        raw = self.cli("inspect", "doubles.aims", "--raw")["project"]
+        for p in [raw["tracks"][0]["vst_fx_parameters"], raw["master_fx_parameters"]]:
+            self.assertNotEqual(p["AI Delay"]["Delay Feedback"], p["AI Delay #2"]["Delay Feedback"])
+            self.assertEqual(p["AI Delay #3"], {})
+        self.cli("render", "doubles.aims", "--out", "doubles.wav", "--check-signal")
+
+    def test_effect_presets(self):
+        self.create()
+        self.cli("edit", "test.aims", "--ops", "-", "--out", "bus.aims", ops=[
+            dict(op="fx", track=0, chain=[dict(id="AI Delay", preset="Tape slap", values={"FX Mix": 18})]),
+            dict(op="fx", track="master", chain=[dict(id="AI Compressor", preset="Bus glue")])])
+        raw = self.cli("inspect", "bus.aims", "--raw")["project"]
+        delay = raw["tracks"][0]["vst_fx_parameters"]["AI Delay"]
+        self.assertAlmostEqual(delay["FX Mix"], 18)
+        self.assertAlmostEqual(delay["Delay Time"], 100 * (.09-.05) / 1.15, places=3)
+        self.assertAlmostEqual(raw["master_fx_parameters"]["AI Compressor"]["Ratio"], 100 / 19, places=3)
+        self.cli("render", "bus.aims", "--out", "bus.wav", "--check-signal")
+        self.cli("edit", "bus.aims", "--ops", "-", "--dry-run", code=4, ops=[
+            dict(op="fx", track="master", chain=[dict(id="AI Delay", preset="Missing sound")])])
 
     def test_virus_full_note(self):
         # A nine-second note is longer than the maximum timed oscillator gate.

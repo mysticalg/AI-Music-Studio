@@ -109,7 +109,7 @@ class Library
         }
     }
 
-    String preset(String id, const var& selector)
+    std::unique_ptr<AudioPluginInstance> withProgram(String id, const var& selector)
     {
         auto instance = open(id);
         int n = instance->getNumPrograms();
@@ -134,6 +134,29 @@ class Library
         MidiBuffer midi;
         instance->processBlock(block, midi);
         require(instance->getCurrentProgram() == index, "Plugin did not select program " + String(index), 5);
+        return instance;
+    }
+
+    var effectPreset(String id, const var& selector)
+    {
+        auto instance = withProgram(id, selector);
+        auto settings = obj();
+        int i = 0;
+        for (auto* param : instance->getParameters())
+        {
+            const auto key = paramName(*param, i++);
+            if (param == instance->getBypassParameter() || key.startsWith("MIDI CC ")
+                || key == "Program" || key == "Factory Presets" || key == "Bypass")
+                continue;
+            put(settings, Identifier(key), 100. * param->getValue());
+        }
+        instance->releaseResources();
+        return settings;
+    }
+
+    String preset(String id, const var& selector)
+    {
+        auto instance = withProgram(id, selector);
         MemoryBlock state;
         instance->getStateInformation(state);
         instance->releaseResources();

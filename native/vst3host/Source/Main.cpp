@@ -1,5 +1,7 @@
 #include <bitset>
 #include "EffectsView.h"
+#include "InsertSnapshot.h"
+#include "../../analysis/Monitor.h"
 #include "StudioDynamics.h"
 #include "MixAutomation.h"
 #include "../../PerformanceMap.h"
@@ -528,6 +530,9 @@ class HostComponent final : public juce::Component,
                             private juce::AudioProcessorListener
 {
 public:
+    // The mix display borrows this queue only while the in-process host lives.
+    mutagen::analysis::MixFeed analyser;
+
     HostComponent(juce::PropertiesFile& settings,
                   const juce::String& startupPluginPath,
                   const juce::String& startupStatePath,
@@ -1078,6 +1083,54 @@ public:
         auto state = juce::AudioProcessor::getXmlFromBinary(bytes, size);
         return state && state->hasTagName("VST3PluginState")
             && (state->getChildByName("IComponent") || state->getChildByName("IEditController"));
+    }
+
+    bool collectInsertEdits(juce::Array<juce::var>& changes, bool detach)
+    {
+        if (!juce::MessageManager::getInstance()->isThisTheMessageThread()) return false;
+        bool watching = false;
+        const auto read = [&](auto& slot, int track, int index, const juce::String& bus)
+        {
+            if (slot.edits.controls.empty() || !slot.plugin) return false;
+            auto next = slot.edits.changes(*slot.plugin);
+            if (detach || findAudioEngineEffectEditorWindow(track == -1, track >= 0 ? track : -1, index, bus) == nullptr)
+                slot.edits.controls.clear();
+            else
+                watching = true;
+            if (!next.isObject()) return false;
+            slot.parameterSignature = parameterPayloadSignature(next);
+            auto* item = new juce::DynamicObject();
+            item->setProperty("track", track);
+            item->setProperty("index", index);
+            item->setProperty("bus", bus);
+            item->setProperty("path", slot.pluginPath);
+            item->setProperty("settings", next);
+            changes.add(juce::var(item));
+            return true;
+        };
+        const auto chain = [&](auto& slots, int track, juce::String& signature)
+        {
+            bool dirty = false;
+            for (int i=0; i<(int)slots.size(); ++i)
+                dirty |= read(slots[(size_t)i], track, i, {});
+            if (!dirty) return;
+            // Match graphEffectChainPayloadSignature. The live plug-in has
+            // these values already. Keep its window and tails on the next edit.
+            juce::StringArray entries;
+            for (const auto& slot : slots)
+                entries.add(slot.pluginPath + "|" + slot.statePath + "|" + slot.parameterSignature);
+            signature = entries.joinIntoString(">");
+        };
+        for (int i=0; i<(int)audioEngine.tracks.size(); ++i)
+        {
+            auto& track = audioEngine.tracks[(size_t)i];
+            chain(track.fxChain, i, track.fxChainSignature);
+        }
+        chain(audioEngine.masterFxChain, -1, audioEngine.masterFxChainSignature);
+        for (auto& bus : audioEngine.sharedFxBuses)
+            read(bus, -2, 0, bus.id);
+        if (detach) detachEffectEditors([](const auto&) { return true; });
+        return watching;
     }
 
     bool captureInstrumentState(int index, juce::MemoryBlock& result)
@@ -2022,6 +2075,7 @@ private:
     {
         struct EffectSlot
         {
+            mutagen::InsertSnapshot edits;
             juce::String name;
             juce::String pluginPath;
             juce::String statePath;
@@ -2081,6 +2135,7 @@ private:
 
     struct AudioEngineSharedFxBus
     {
+        mutagen::InsertSnapshot edits;
         juce::String id;
         juce::String name;
         juce::String pluginPath;
@@ -8624,8 +8679,11 @@ private:
                     && audioEngine.tracks[(size_t)dynamics.key].busIndex == -1
                 ? &audioEngine.tracks[(size_t)dynamics.key] : nullptr;
 
+            const bool analysing = analyser.begin(chunkSamples,juce::roundToInt(sampleRate));
+            int monitorIndex = -1;
             for (auto& track : audioEngine.tracks)
             {
+                ++monitorIndex;
                 track.stereoBuffer.setSize(2, chunkSamples, false, false, true);
                 track.stereoBuffer.clear();
                 if (track.kind == AudioEngineTrackKind::instrument)
@@ -8740,6 +8798,7 @@ private:
                     track.audibleGain = target;
                 }
                 track.peakLevel = peakLevelForBuffer(track.stereoBuffer);
+                if (analysing) analyser.addTrack(monitorIndex,track.stereoBuffer);
                 if (track.kind == AudioEngineTrackKind::instrument && track.livePreviewTailActive)
                 {
                     if (track.livePreviewActiveNotes <= 0)
@@ -8836,6 +8895,7 @@ private:
                 if (!audioEngine.masterFxBypassed)
                     dynamics.limitOutput(masterSlice);
             }
+            if (analysing) analyser.end(buffer,sampleOffset);
 
             if (transportRunning)
             {
@@ -9215,6 +9275,7 @@ private:
         auto& effectSlot = track.fxChain[static_cast<size_t>(effectIndex)];
         if (effectSlot.plugin == nullptr)
             return juce::Result::fail("Track FX slot has no live plugin instance");
+        effectSlot.edits.start(*effectSlot.plugin);
 
         if (auto* existingWindow = findAudioEngineEffectEditorWindow(false, trackIndex, effectIndex))
         {
@@ -9273,6 +9334,7 @@ private:
         auto& effectSlot = audioEngine.masterFxChain[static_cast<size_t>(effectIndex)];
         if (effectSlot.plugin == nullptr)
             return juce::Result::fail("Master FX slot has no live plugin instance");
+        effectSlot.edits.start(*effectSlot.plugin);
 
         if (auto* existingWindow = findAudioEngineEffectEditorWindow(true, -1, effectIndex))
         {
@@ -9336,6 +9398,7 @@ private:
         auto& bus = audioEngine.sharedFxBuses[static_cast<size_t>(busIndex)];
         if (bus.plugin == nullptr)
             return juce::Result::fail("Shared FX bus has no live plugin instance");
+        bus.edits.start(*bus.plugin);
 
         if (auto* existingWindow = findAudioEngineEffectEditorWindow(false, -1, 0, trimmedBusId))
         {
@@ -10199,6 +10262,16 @@ namespace
             return component && component->renderBridgeBlock(left, right, frames);
         }
 
+        mutagen::analysis::MixFeed* mixAnalyser() noexcept
+        {
+            return component ? &component->analyser : nullptr;
+        }
+
+        bool collectInsertEdits(juce::Array<juce::var>& edits, bool detach)
+        {
+            return component && component->collectInsertEdits(edits, detach);
+        }
+
         bool captureInstrumentState(int index, juce::MemoryBlock& result)
         {
             return component && component->captureInstrumentState(index, result);
@@ -10764,6 +10837,17 @@ AIMS_VST_HOST_API int aims_vst_host_save_plugin_state(void* handle,
     }
 
     return 0;
+}
+
+AIMS_VST_HOST_API mutagen::analysis::MixFeed* aims_vst_host_mix_analyser(void* handle)
+{
+    return handle ? static_cast<LibraryHostInstance*>(handle)->mixAnalyser() : nullptr;
+}
+
+AIMS_VST_HOST_API int aims_vst_host_collect_insert_edits(void* handle, void* changes, int detach)
+{
+    return handle && changes && static_cast<LibraryHostInstance*>(handle)->collectInsertEdits(
+        *static_cast<juce::Array<juce::var>*>(changes), detach != 0) ? 1 : 0;
 }
 
 AIMS_VST_HOST_API int aims_vst_host_set_project_mix(void* handle, const float* rows, int count)

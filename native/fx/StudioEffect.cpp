@@ -4,19 +4,16 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <juce_dsp/juce_dsp.h>
 #include "../vst3host/Source/EffectsView.h"
-#include "Spectrum.h"
+#include "../analysis/Spectrum.h"
 #include "ConsoleHardware.h"
 #include "GatedRoom.h"
 #include "ButterworthCut.h"
+#include <optional>
 
 namespace
 {
 using namespace juce;
-enum Effect
-{
-    delay = 100, room, chorus, flanger, phaser, overdrive, distortion, compressor,
-    amplifier, crusher, gate, graphic, parametric, gatedRoom
-};
+#include "InsertPresets.h"
 
 constexpr double beats[] {8., 6., 4., 8./3., 3., 2., 4./3., 1.5, 1., 2./3., .75,
                            .5, 1./3., .375, .25, 1./6., .1875, .125, 1./12.};
@@ -25,6 +22,8 @@ static StringArray divisions()
     return {"2/1","1/1D","1/1","1/1T","1/2D","1/2","1/2T","1/4D","1/4","1/4T",
             "1/8D","1/8","1/8T","1/16D","1/16","1/16T","1/32D","1/32","1/32T"};
 }
+
+#include "EffectVisualiser.h"
 
 // Stereo transposed direct form II. A mode change only alters the active
 // bands. Coefficient calculation uses a stack array, including under automation.
@@ -135,7 +134,8 @@ class Insert final : public AudioProcessor
     AudioBuffer<float> wet;
     SmoothedValue<float> trim, level, blend, enabled;
     bool initialise = true;
-    std::unique_ptr<StudioSpectrumFeed> spectrum;
+    mutagen::analysis::InsertFeed monitor;
+    std::unique_ptr<InsertPresets> presets;
 
     template<typename T> T* add(T* p) { addParameter(p); return p; }
     Float* knob(const String& id, const String& caption, float lo, float hi, float value)
@@ -423,6 +423,9 @@ class Insert final : public AudioProcessor
             l[i] *= multiplier;
             r[i] *= multiplier;
         }
+        if (monitor.watching.load(std::memory_order_relaxed))
+            monitor.reduction.store(envelope>thresholdGain ? -power*Decibels::gainToDecibels(envelope/thresholdGain) : 0.f,
+                                    std::memory_order_relaxed);
     }
     void colourSignal(float* l, float* r, int n)
     {
@@ -538,6 +541,12 @@ class Insert final : public AudioProcessor
             auto* l = wet.getWritePointer(0);
             auto* r = wet.getWritePointer(1);
             auto* trimCurve = wet.getWritePointer(2);
+            const bool watching = monitor.watching.load(std::memory_order_relaxed);
+            if (watching)
+            {
+                wet.copyFrom(3,0,left,count);
+                wet.copyFrom(4,0,right,count);
+            }
             for (int i=0; i<count; ++i)
             {
                 const float scale = trimCurve[i] = trim.getNextValue();
@@ -548,7 +557,6 @@ class Insert final : public AudioProcessor
             {
                 case graphic: case parametric:
                     equalise(l,r,count);
-                    if (spectrum) spectrum->push(left,right,l,r,count);
                     break;
                 case delay:
                     set(repeatDistance, echoDistance(echoes[1],bpm));
@@ -602,6 +610,12 @@ class Insert final : public AudioProcessor
                 left[i] = left[i]*dryGain + l[i]*wetGain;
                 right[i] = right[i]*dryGain + r[i]*wetGain;
             }
+            if (watching)
+            {
+                if (bpm>0.) monitor.tempo.store((float)bpm,std::memory_order_relaxed);
+                monitor.phase.store((float)phase,std::memory_order_relaxed);
+                monitor.send(wet.getReadPointer(3),wet.getReadPointer(4),left,right,count);
+            }
             initialise = false;
         }
     }
@@ -612,7 +626,7 @@ public:
           effect(type), name(product)
     {
         makeControls();
-        if (isEq()) spectrum = std::make_unique<StudioSpectrumFeed>();
+        presets = std::make_unique<InsertPresets>(*this,effect);
     }
 
     const String getName() const override { return name; }
@@ -625,10 +639,16 @@ public:
         if (effect == gatedRoom) return 1.25;
         return (effect >= chorus && effect <= phaser) ? 1. : .1;
     }
-    int getNumPrograms() override { return 1; }
-    int getCurrentProgram() override { return 0; }
-    void setCurrentProgram(int) override {}
-    const String getProgramName(int) override { return "Studio"; }
+    int getNumPrograms() override { return (int)presets->factory.size(); }
+    int getCurrentProgram() override { return presets->program.load(); }
+    void setCurrentProgram(int n) override
+    {
+        if (isPositiveAndBelow(n,getNumPrograms())) presets->apply(presets->factory[(size_t)n],n,false);
+    }
+    const String getProgramName(int n) override
+    {
+        return isPositiveAndBelow(n,getNumPrograms()) ? presets->factory[(size_t)n].title : String();
+    }
     void changeProgramName(int,const String&) override {}
     AudioProcessorParameter* getBypassParameter() const override { return bypass; }
     bool isBusesLayoutSupported(const BusesLayout& layout) const override
@@ -640,7 +660,7 @@ public:
     {
         sampleRateHz = jmax(1.,sampleRate);
         const int frames = jmax(64,blockSize);
-        wet.setSize(3,frames);
+        wet.setSize(5,frames);
         const dsp::ProcessSpec spec { sampleRateHz, (uint32_t)frames, 1 };
         if (effect == room) reverb.setSampleRate(sampleRateHz);
         if (shortRoom) shortRoom->prepare(sampleRateHz);
@@ -659,7 +679,7 @@ public:
             for (auto& d : delays) d.prepare(spec);
         if (effect == phaser)
             for (auto& p : phases) p.prepare(spec);
-        if (spectrum) spectrum->sampleRate.store((int)sampleRateHz,std::memory_order_relaxed);
+        monitor.sampleRate.store((int)sampleRateHz,std::memory_order_relaxed);
         for (auto* control : {&trim,&level,&blend,&enabled}) control->reset(sampleRateHz,.003);
         reset();
     }
@@ -690,6 +710,7 @@ public:
     void getStateInformation(MemoryBlock& dest) override
     {
         XmlElement xml("PARAMETERS");
+        xml.setAttribute("program",getCurrentProgram());
         for (auto* item : getParameters())
         {
             auto* p = static_cast<RangedAudioParameter*>(item);
@@ -703,6 +724,7 @@ public:
     {
         auto root = getXmlFromBinary(bytes,size);
         if (!root || !root->hasTagName("PARAMETERS")) return;
+        presets->program.store(jlimit(0,getNumPrograms()-1,root->getIntAttribute("program",0)));
         // Old states lack the cut parameters. Recall them with transparent edges
         // even if this instance was previously used with an active cut.
         bool sawLow = false, sawHigh = false, sawPattern = false, sawLeft = false, sawRight = false;
@@ -737,25 +759,25 @@ public:
     {
         mutagenConsole::Feel surface;
         std::unique_ptr<EffectsView> controls;
-        std::unique_ptr<StudioSpectrumView> graph;
-        explicit Editor(Insert& fx) : AudioProcessorEditor(fx), controls(EffectsView::forInsert(fx))
+        PresetSelector selector;
+        EffectVisualiser graph;
+        explicit Editor(Insert& fx) : AudioProcessorEditor(fx), controls(EffectsView::forInsert(fx)),
+                                      selector(*fx.presets),graph(fx,*fx.presets,fx.effect,fx.monitor)
         {
             jassert(controls);
             setLookAndFeel(&surface);
             addAndMakeVisible(*controls);
-            if (fx.spectrum)
-            {
-                graph = std::make_unique<StudioSpectrumView>(*fx.spectrum);
-                addAndMakeVisible(*graph);
-            }
-            setSize(controls->getWidth(),controls->getHeight()+(graph ? 136 : 0));
+            addAndMakeVisible(graph);
+            addAndMakeVisible(selector);
+            setSize(controls->getWidth(),controls->getHeight()+(fx.isEq()?244:224));
         }
         ~Editor() override { setLookAndFeel(nullptr); }
         void resized() override
         {
             auto area = getLocalBounds();
-            if (graph) graph->setBounds(area.removeFromBottom(136));
+            graph.setBounds(area.removeFromBottom(graph.preferredHeight()));
             controls->setBounds(area);
+            selector.setBounds(getWidth()-454,12,338,30);
         }
     };
     bool hasEditor() const override { return true; }

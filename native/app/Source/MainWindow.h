@@ -31,6 +31,7 @@ enum class AIComposeTargetMode
 };
 
 class FloatingPanelWindow;
+class SpectrumPanel;
 class TransportPanelComponent;
 class AudioSettingsPanelComponent;
 class AudioWorkspaceWindowComponent;
@@ -260,6 +261,9 @@ private:
     bool isTransportWindowVisible() const noexcept;
     void setMixerWindowVisible(bool shouldBeVisible);
     bool isMixerWindowVisible() const noexcept;
+    void showSpectrum(int track, const juce::String& folder = {}, bool masterOnly = false);
+    void toggleSpectrum();
+    bool isSpectrumWindowVisible() const noexcept;
     void setAudioWindowVisible(bool shouldBeVisible);
     bool isAudioWindowVisible() const noexcept;
     void setPanelsWindowVisible(bool shouldBeVisible);
@@ -375,6 +379,7 @@ private:
                                                       const TrackState& track,
                                                       RackEditorSession*& outSession);
     void syncOpenRackEditorSessions(bool duringPlayback);
+    void syncInsertEditors(bool detach = false);
     void closeRackEditorSession(int trackIndex);
     void closeAllRackEditorSessions();
     juce::Result ensureNativeAudioEnginePrepared(bool preserveTransport = false);
@@ -630,6 +635,8 @@ private:
     std::unique_ptr<juce::LookAndFeel_V4> compactHeaderLookAndFeel;
     juce::uint32 lastSharedRackParameterSyncMs = 0;
     juce::uint32 lastRackEditorSessionSyncMs = 0;
+    juce::uint32 lastInsertPollMs = 0;
+    bool watchingInserts = false;
     juce::uint32 lastDeferredParameterFlushMs = 0;
     int pollingTimerHz = 0;
     int playbackUiTickCounter = 0;
@@ -675,6 +682,8 @@ private:
     std::unique_ptr<FloatingPanelWindow> transportWindow;
     TransportPanelComponent* transportPanel = nullptr;
     std::unique_ptr<FloatingPanelWindow> mixerWindow;
+    std::unique_ptr<FloatingPanelWindow> spectrumWindow;
+    SpectrumPanel* spectrumPanel = nullptr;
     MixerComponent* floatingMixerComponent = nullptr;
     std::unique_ptr<FloatingPanelWindow> audioWindow;
     AudioWorkspaceWindowComponent* floatingAudioWorkspace = nullptr;
@@ -765,6 +774,7 @@ private:
         menuWindowsVirtualPiano,
         menuWindowsActivityLog,
         menuWindowsFullscreen,
+        menuWindowsSpectrum,
         menuHelpSite = 3000,
         menuHelpOllama,
         menuHelpAbout,

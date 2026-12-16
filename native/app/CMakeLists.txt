@@ -121,6 +121,8 @@ target_sources(AIMusicStudioNative
         Source/MidiFileIO.h
         Source/MixerComponent.cpp
         Source/MixerComponent.h
+        Source/SpectrumPanel.cpp
+        Source/SpectrumPanel.h
         Source/NativeVstHostSession.cpp
         Source/NativeVstHostSession.h
         Source/PianoRollComponent.cpp
@@ -145,6 +147,7 @@ target_link_libraries(AIMusicStudioNative
     PRIVATE
         AIMusicStudioNativeHostLib
         MutagenAssets
+        juce::juce_dsp
         juce::juce_audio_basics
         juce::juce_audio_formats
         juce::juce_data_structures
@@ -155,6 +158,14 @@ target_link_libraries(AIMusicStudioNative
 )
 
 option(MUTAGEN_BUILD_CLI "Build the offline command-line application" OFF)
+
+# Deterministic signal tests and optional screenshots. No audio device needed.
+add_executable(MutagenSpectrumChecks EXCLUDE_FROM_ALL
+    Source/SpectrumTests.cpp Source/SpectrumPanel.cpp)
+target_compile_definitions(MutagenSpectrumChecks PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries(MutagenSpectrumChecks PRIVATE
+    juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
+
 if(MUTAGEN_BUILD_CLI)
     juce_add_console_app(MutagenCLI PRODUCT_NAME "mutagen-cli")
     set_target_properties(MutagenCLI PROPERTIES OUTPUT_NAME "mutagen-cli")
@@ -185,4 +196,12 @@ if(MUTAGEN_BUILD_CLI)
         juce::juce_audio_formats
         juce::juce_audio_processors
         juce::juce_recommended_config_flags)
+    # Run against a staged plug-in directory. The test uses a private,
+    # device-free sequencer and an isolated project.
+    add_executable(MutagenHostChecks EXCLUDE_FROM_ALL
+        Source/HostTests.cpp Source/ProjectModel.cpp Source/NativeVstHostSession.cpp
+        Source/SampleFileIO.cpp Source/AudioExport.cpp)
+    target_compile_definitions(MutagenHostChecks PRIVATE ${AIMS_HOST_COMPILE_DEFINITIONS})
+    target_link_libraries(MutagenHostChecks PRIVATE AIMusicStudioNativeHostLib
+        juce::juce_audio_formats juce::juce_audio_processors juce::juce_recommended_config_flags)
 endif()

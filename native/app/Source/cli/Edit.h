@@ -25,7 +25,8 @@ Clear all track and folder switches: {"op":"all_switches","mute":false,"solo":fa
 Remove a folder keeping its tracks: {"op":"folder","id":"drums","remove":true}.
 Mix fields are optional, including name. Automation replaces a lane, [] removes it.
 Targets: volume, pan, vsti_output_gain_db or vsti_parameter:NAME. FX replaces the chain, [] clears.
-Use "track":"master" for FX without values. Program/parameter and state examples:
+Use "track":"master" for master FX. Optional slot values override a factory preset.
+{"op":"fx","track":"master","chain":[{"id":"AI Compressor","preset":"Bus glue"}]}
 {"op":"instrument","track":0,"instrument":"AI Piano","preset":"Felt Upright"}
 {"op":"preset","track":0,"preset":2}
 {"op":"recall","track":0,"from":"source.aims","source_track":1}
@@ -84,22 +85,24 @@ inline void fx(ProjectState& p, Library& lib, const var& op, TrackState* t)
     (t ? t->vstFxBypassed : p.masterFxBypassed) = flag(op.getProperty("bypass", false), "bypass");
     chain.clear();
     bypass.clear();
-    if (t)
-        t->vstFxParameters = obj();
+    auto& settings = t ? t->vstFxParameters : p.masterFxParameters;
+    settings = obj();
     for (auto& slot : list(op["chain"], "chain"))
     {
-        keys(slot, "id values bypass");
+        keys(slot, "id values bypass preset");
         auto id = str(slot["id"], "id");
         addRack(p, lib, id, false);
-        require(!chain.contains(id), "Duplicate FX share settings. Use each effect once.");
         chain.add(id);
         bypass.push_back(flag(slot.getProperty("bypass", false), "bypass"));
+        auto params = slot.hasProperty("preset") ? lib.effectPreset(id,slot["preset"]) : obj();
         if (slot.hasProperty("values"))
         {
-            require(t, "Master inserts support defaults and bypass only");
             lib.parameters(id, fields(slot["values"], "values"));
-            put(t->vstFxParameters, Identifier(id), slot["values"]);
+            for (const auto& entry : fields(slot["values"], "values"))
+                put(params, entry.name, entry.value);
         }
+        if (slot.hasProperty("values") || slot.hasProperty("preset") || chain.indexOf(id)!=chain.size()-1)
+            put(settings, insertSettings::key(chain,chain.size()-1), params);
     }
 }
 

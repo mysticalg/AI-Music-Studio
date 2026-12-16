@@ -36,7 +36,7 @@ jobs:
         id: source
         run: |
           if [ "${{ matrix.group }}" -ge 4 ]; then
-            echo "rev=effects-${{ hashFiles('native/fx/**', 'native/vst3host/Source/EffectsView.h', 'plugins/AdvancedVSTi/Source/Hardware.png', 'plugins/AdvancedVSTi/Source/ConsoleHardware.h', 'plugins/AdvancedVSTi/Source/StudioIcons.h') }}" >> "$GITHUB_OUTPUT"
+            echo "rev=effects-${{ hashFiles('native/fx/**', 'native/analysis/**', 'native/vst3host/Source/EffectsView.h', 'plugins/AdvancedVSTi/Source/Hardware.png', 'plugins/AdvancedVSTi/Source/ConsoleHardware.h', 'plugins/AdvancedVSTi/Source/StudioIcons.h') }}" >> "$GITHUB_OUTPUT"
           else
             echo "rev=$(git -C plugins/AdvancedVSTi rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           fi

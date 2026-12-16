@@ -5,6 +5,7 @@
 #include <utility>
 #include "../../PerformanceMap.h"
 #include "../../vst3host/Source/StudioMasterSettings.h"
+#include "InsertSettings.h"
 #include <vector>
 
 namespace aims
@@ -222,6 +223,7 @@ struct ProjectState
     double stereoWidth = 1.0;
     bool removeDc = false;
     juce::StringArray masterFxChain;
+    juce::var masterFxParameters;
     bool masterFxBypassed = false;
     std::vector<bool> masterFxSlotBypassed;
     std::vector<SharedEffectBusState> sharedFxBuses;

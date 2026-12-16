@@ -181,8 +181,13 @@ inline void validate(const ProjectState& p, Library& lib)
         require(!lib.info(id).description.isInstrument, id + " is not an effect", 5);
         return id;
     };
-    for (auto ref : p.masterFxChain)
-        effect(ref);
+    for (int i=0; i<p.masterFxChain.size(); ++i)
+    {
+        const auto id = effect(p.masterFxChain[i]);
+        const auto settings = insertSettings::read(p.masterFxParameters,p.masterFxChain,i);
+        if (!settings.isVoid())
+            lib.parameters(id, fields(settings, "master FX parameters"), "Master");
+    }
     for (auto& bus : p.sharedFxBuses)
     {
         lib.parameters(effect(bus.effect), bus.parameters);
@@ -211,10 +216,10 @@ inline void validate(const ProjectState& p, Library& lib)
             }
             else
                 require(resolveRackPluginPath(p, t).isEmpty(), "Sample track resolves to an instrument", 5);
-            for (auto ref : t.vstFxChain)
+            for (int i=0; i<t.vstFxChain.size(); ++i)
             {
-                auto id = effect(ref);
-                auto& settings = t.vstFxParameters[Identifier(ref)];
+                auto id = effect(t.vstFxChain[i]);
+                auto settings = insertSettings::read(t.vstFxParameters,t.vstFxChain,i);
                 if (!settings.isVoid())
                     lib.parameters(id, fields(settings, "FX parameters"), "Track " + String(index));
             }
@@ -265,6 +270,7 @@ inline var summary(const ProjectState& p, StringArray warnings = {})
                 {"timing", p.timing.save()},
                 {"master", p.masterVolume},
                 {"master_fx", p.masterFxChain},
+                {"master_fx_parameters", p.masterFxParameters},
                 {"folders", folders},
                 {"tracks", tracks},
                 {"patterns", (int)p.midiPatterns.size()},

@@ -1,4 +1,5 @@
 #include "MainWindow.h"
+#include "SpectrumPanel.h"
 #include "BundledContent.h"
 #include "StudioHardware.h"
 #include "AudioExport.h"
@@ -9770,6 +9771,7 @@ TrackEngineDiff analyseTrackEngineDiff(const ProjectState& previousProject,
         || previousTrack.solo != currentTrack.solo
         || trackIsAudibleAtIndex(previousProject, trackIndex) != trackIsAudibleAtIndex(currentProject, trackIndex);
     diff.fxStateChanged = previousTrack.vstFxBypassed != currentTrack.vstFxBypassed
+        || previousTrack.vstFxParameters != currentTrack.vstFxParameters
         || !sameStringArray(previousTrack.vstFxChain, currentTrack.vstFxChain)
         || !sameBoolVector(previousTrack.vstFxSlotBypassed, currentTrack.vstFxSlotBypassed);
     diff.automationContentChanged = automationLaneSignature(previousTrack.automationLanes)
@@ -9829,7 +9831,7 @@ void normaliseTrack(TrackState& track)
     {
         const auto trimmed = entry.trim();
         if (trimmed.isNotEmpty())
-            cleanedFxChain.addIfNotAlreadyThere(trimmed);
+            cleanedFxChain.add(trimmed);
     }
     track.vstFxChain = cleanedFxChain;
 
@@ -9858,7 +9860,7 @@ void normaliseProject(ProjectState& project)
     {
         const auto trimmed = entry.trim();
         if (trimmed.isNotEmpty())
-            cleanedMasterFxChain.addIfNotAlreadyThere(trimmed);
+            cleanedMasterFxChain.add(trimmed);
     }
     project.masterFxChain = cleanedMasterFxChain;
 
@@ -10741,6 +10743,7 @@ StudioShellComponent::StudioShellComponent()
         {
             return { transportMasterPeakLeft, transportMasterPeakRight };
         });
+    mixerComponent->onShowSpectrum = [this](int i) { showSpectrum(i, {}, i < 0); };
     mixerViewport.setViewedComponent(mixerComponent.get(), false);
     mixerViewport.setScrollBarsShown(true, true);
     addAndMakeVisible(mixerViewport);
@@ -11265,6 +11268,9 @@ StudioShellComponent::StudioShellComponent()
 
 StudioShellComponent::~StudioShellComponent()
 {
+    syncInsertEditors(true);
+    spectrumWindow.reset();
+    spectrumPanel = nullptr;
     arrangementViewport.onScroll = nullptr;
     trackTable.setModel(nullptr);
     for (const auto& session : rackEditorSessions)
@@ -12028,6 +12034,7 @@ bool StudioShellComponent::keyPressed(const juce::KeyPress& key)
         if (key.getKeyCode() == juce::KeyPress::F2Key) { setTransportWindowVisible(true); return true; }
         if (key.getKeyCode() == juce::KeyPress::F3Key) { setMixerWindowVisible(true); return true; }
         if (key.getKeyCode() == juce::KeyPress::F4Key) { toggleFitSong(); return true; }
+        if (key.getKeyCode() == juce::KeyPress::F5Key) { toggleSpectrum(); return true; }
     }
 
     if (key.getKeyCode() == juce::KeyPress::spaceKey && !key.getModifiers().isAnyModifierKeyDown())
@@ -12255,6 +12262,12 @@ void StudioShellComponent::timerCallback()
 {
     const ScopedAppProfileSample profileSample(AppProfileSection::timerCallback);
     const auto nowMs = juce::Time::getMillisecondCounter();
+    if (watchingInserts && nowMs - lastInsertPollMs >= 66)
+    {
+        lastInsertPollMs = nowMs;
+        syncInsertEditors();
+        if (!watchingInserts) refreshPollingTimerState();
+    }
     dispatchPendingMidiInputMessages();
     pollAceStepServerOutput();
     pollAiComposeFuture();
@@ -12451,6 +12464,7 @@ void StudioShellComponent::timerCallback()
 
 juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
 {
+    syncInsertEditors(true);
     if ((rackPreviewRunning || projectPreviewRunning) && nativeVstHost.isReady())
         nativeVstHost.stopAudioEngine();
     closeAllRackEditorSessions();
@@ -13302,6 +13316,15 @@ juce::Result StudioShellComponent::ensureRackEditorSessionReadyForTrack(int trac
     return juce::Result::ok();
 }
 
+void StudioShellComponent::syncInsertEditors(bool detach)
+{
+    if (!watchingInserts && !detach) return;
+    if (!nativeVstHost.collectInsertEdits(documentState.project, watchingInserts, detach)) return;
+    markDirty();
+    if (mixerComponent) mixerComponent->refreshInsertSettings();
+    if (floatingMixerComponent) floatingMixerComponent->refreshInsertSettings();
+}
+
 void StudioShellComponent::syncOpenRackEditorSessions(bool duringPlayback)
 {
     const auto nowMs = juce::Time::getMillisecondCounter();
@@ -13498,6 +13521,7 @@ void StudioShellComponent::showTrackContextMenu(int rowNumber, juce::Point<int> 
         folderMenu.addItem(53100+i, documentState.project.trackFolders[(size_t)i].name, true,
                            track.folderId == documentState.project.trackFolders[(size_t)i].id);
     menu.addSubMenu("Move to Folder", folderMenu);
+    menu.addItem(53002, "Show track spectrum");
     menu.addSubMenu("Automation Lanes", automationLaneMenu, true);
     menu.addItem(menuAutoAssignRack, "Auto Assign Rack", canAssignRack);
     menu.addItem(menuClearRack, "Clear Rack Assignment", canAssignRack && hasAssignedRack);
@@ -13524,6 +13548,7 @@ void StudioShellComponent::showTrackContextMenu(int rowNumber, juce::Point<int> 
                                return;
 
                            safeThis->setSelectedTrackIndex(rowNumber);
+                           if (result == 53002) { safeThis->showSpectrum(rowNumber); return; }
                            if (result == 53000) { safeThis->promptTrackFolderName(-1,rowNumber); return; }
                            if (result == 53001 || (result >= 53100 && result < 53100+(int)safeThis->documentState.project.trackFolders.size()))
                            {
@@ -13787,6 +13812,7 @@ void StudioShellComponent::setupFloatingWindows()
                                                 {
                                                     openMasterEffectEditorFromMixer(effectIndex);
                                                 });
+    newFloatingMixer->onShowSpectrum = [this](int i) { showSpectrum(i, {}, i < 0); };
     floatingMixerComponent = newFloatingMixer;
     auto* mixerScroll = new MixerViewport();
     mixerScroll->setScrollBarsShown(true, true);
@@ -15524,6 +15550,41 @@ bool StudioShellComponent::isMixerWindowVisible() const noexcept
     return mixerWindowVisible && mixerWindow != nullptr && mixerWindow->isVisible();
 }
 
+bool StudioShellComponent::isSpectrumWindowVisible() const noexcept
+{
+    return spectrumWindow != nullptr && spectrumWindow->isVisible() && !spectrumWindow->isMinimised();
+}
+
+void StudioShellComponent::toggleSpectrum()
+{
+    if (isSpectrumWindowVisible())
+    {
+        spectrumPanel->stop();
+        spectrumWindow->setVisible(false);
+        return;
+    }
+    showSpectrum(getSelectedTrackIndex());
+}
+
+void StudioShellComponent::showSpectrum(int track, const juce::String& folder, bool masterOnly)
+{
+    if (spectrumWindow == nullptr)
+    {
+        spectrumWindow = std::make_unique<FloatingPanelWindow>("Spectrum", true);
+        spectrumWindow->onKeyPressed = [this](const juce::KeyPress& key) { return keyPressed(key); };
+        spectrumPanel = new SpectrumPanel([this]() -> const ProjectState& { return documentState.project; },
+                                          [this] { return nativeVstHost.mixAnalyser(); });
+        spectrumWindow->setContentOwned(spectrumPanel, true);
+        spectrumWindow->setResizeLimits(850, 480, 3200, 2000);
+        spectrumWindow->centreWithSize(1000, 560);
+        spectrumWindow->onClosePressed = [this] { spectrumPanel->stop(); };
+    }
+    spectrumPanel->inspect(track, folder, masterOnly);
+    spectrumWindow->setVisible(true);
+    spectrumWindow->setMinimised(false);
+    spectrumWindow->toFront(true);
+}
+
 void StudioShellComponent::setAudioWindowVisible(bool shouldBeVisible)
 {
     audioWindowVisible = shouldBeVisible;
@@ -15771,6 +15832,7 @@ bool StudioShellComponent::isActivityLogWindowVisible() const noexcept
 
 void StudioShellComponent::createNewProject()
 {
+    syncInsertEditors(true);
     if ((rackPreviewRunning || projectPreviewRunning) && nativeVstHost.isReady())
         nativeVstHost.stopAudioEngine();
     closeAllRackEditorSessions();
@@ -15836,6 +15898,7 @@ void StudioShellComponent::promptOpenProject()
 
 void StudioShellComponent::saveProject()
 {
+    syncInsertEditors();
     if (currentProjectFile == juce::File())
     {
         saveProjectAs();
@@ -16096,10 +16159,11 @@ void StudioShellComponent::addTrackEffectFromReference(int trackIndex, const juc
 
     auto updatedTrack = documentState.project.tracks[static_cast<size_t>(trackIndex)];
     const auto resolvedReference = entry->path.isNotEmpty() ? entry->path : rackEntryDisplayName(*entry);
-    if (resolvedReference.trim().isEmpty() || updatedTrack.vstFxChain.contains(resolvedReference, true))
+    if (resolvedReference.trim().isEmpty())
         return;
 
     updatedTrack.vstFxChain.add(resolvedReference);
+    insertSettings::initialise(updatedTrack.vstFxParameters, updatedTrack.vstFxChain, updatedTrack.vstFxChain.size()-1);
     ensureTrackFxBypassStateSize(updatedTrack.vstFxSlotBypassed, updatedTrack.vstFxChain.size());
     applyTrackStateEdit(trackIndex, updatedTrack, "Add Track FX");
     statusLabel.setText("Added track FX to " + updatedTrack.name + ".", juce::dontSendNotification);
@@ -16125,6 +16189,8 @@ void StudioShellComponent::replaceTrackEffectReference(int trackIndex, int effec
         return;
     }
 
+    updatedTrack.vstFxParameters = insertSettings::replace(updatedTrack.vstFxParameters,
+        updatedTrack.vstFxChain, effectIndex, resolvedReference);
     updatedTrack.vstFxChain.set(effectIndex, resolvedReference);
     ensureTrackFxBypassStateSize(updatedTrack.vstFxSlotBypassed, updatedTrack.vstFxChain.size());
     applyTrackStateEdit(trackIndex, updatedTrack, "Replace Track FX");
@@ -16140,6 +16206,8 @@ void StudioShellComponent::removeTrackEffectFromTrack(int trackIndex, int effect
     if (!juce::isPositiveAndBelow(effectIndex, updatedTrack.vstFxChain.size()))
         return;
 
+    updatedTrack.vstFxParameters = insertSettings::reorder(updatedTrack.vstFxParameters,
+        updatedTrack.vstFxChain, effectIndex, -1);
     updatedTrack.vstFxChain.remove(effectIndex);
     if (juce::isPositiveAndBelow(effectIndex, static_cast<int>(updatedTrack.vstFxSlotBypassed.size())))
         updatedTrack.vstFxSlotBypassed.erase(updatedTrack.vstFxSlotBypassed.begin() + effectIndex);
@@ -16807,6 +16875,7 @@ void StudioShellComponent::promptImportMidi()
 
 void StudioShellComponent::promptExportJson()
 {
+    syncInsertEditors();
     auto defaultTarget = juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
         .getChildFile("ai-music-studio-native.json");
     if (currentProjectFile != juce::File())
@@ -16883,6 +16952,7 @@ void StudioShellComponent::promptExportMidi()
 
 void StudioShellComponent::promptExportMp3()
 {
+    syncInsertEditors();
     if (documentState.project.rightLocatorSec <= documentState.project.leftLocatorSec)
     {
         juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
@@ -16956,6 +17026,7 @@ void StudioShellComponent::promptExportMp3()
 
 void StudioShellComponent::promptExportWav()
 {
+    syncInsertEditors();
     if (documentState.project.rightLocatorSec <= documentState.project.leftLocatorSec)
     {
         juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
@@ -17029,6 +17100,7 @@ void StudioShellComponent::promptExportWav()
 
 void StudioShellComponent::promptExportSelectedTrackMp3()
 {
+    syncInsertEditors();
     const auto selected = getSelectedTrackIndex();
     if (!juce::isPositiveAndBelow(selected, static_cast<int>(documentState.project.tracks.size())))
     {
@@ -17116,6 +17188,7 @@ void StudioShellComponent::promptExportSelectedTrackMp3()
 
 void StudioShellComponent::promptExportSelectedTrackWav()
 {
+    syncInsertEditors();
     const auto selected = getSelectedTrackIndex();
     if (!juce::isPositiveAndBelow(selected, static_cast<int>(documentState.project.tracks.size())))
     {
@@ -17207,6 +17280,7 @@ void StudioShellComponent::promptExportSelectedTrackWav()
 
 void StudioShellComponent::promptExportProjectStems()
 {
+    syncInsertEditors();
     if (documentState.project.rightLocatorSec <= documentState.project.leftLocatorSec)
     {
         juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
@@ -18862,7 +18936,7 @@ void StudioShellComponent::refreshPollingTimerState()
     {
         targetHz = 6;
     }
-    else if (loadedRackEditorOpen || hasOpenRackEditors)
+    else if (loadedRackEditorOpen || hasOpenRackEditors || watchingInserts)
     {
         targetHz = mixerWindow && mixerWindow->isVisible() ? 24 : kIdleRefreshRateWithOpenEditorHz;
     }
@@ -19860,6 +19934,7 @@ void StudioShellComponent::openTrackEffectEditorFromMixer(int trackIndex, int ef
     }
 
     result = nativeVstHost.openAudioEngineTrackEffectEditor(trackIndex, effectIndex);
+    if (result.wasOk()) watchingInserts = true;
     if (result.failed())
     {
         juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
@@ -19911,6 +19986,7 @@ void StudioShellComponent::openMasterEffectEditorFromMixer(int effectIndex)
     }
 
     result = nativeVstHost.openAudioEngineMasterEffectEditor(effectIndex);
+    if (result.wasOk()) watchingInserts = true;
     if (result.failed())
     {
         juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
@@ -19952,6 +20028,7 @@ void StudioShellComponent::openSharedEffectBusEditor(const juce::String& busId)
     }
 
     result = nativeVstHost.openAudioEngineSharedEffectBusEditor(trimmedBusId);
+    if (result.wasOk()) watchingInserts = true;
     if (result.failed())
     {
         juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
@@ -20522,6 +20599,7 @@ void StudioShellComponent::showFolderContextMenu(int folderIndex, juce::Point<in
     menu.addItem(2,"Rename folder...");
     menu.addItem(3,"Mute folder",true,folder.mute);
     menu.addItem(4,"Solo folder",true,folder.solo);
+    menu.addItem(6,"Show folder spectrum");
     menu.addSeparator();
     menu.addItem(5,"Remove folder (keep tracks)");
     menu.showMenuAsync(juce::PopupMenu::Options().withTargetScreenArea({position.x,position.y,1,1}),
@@ -20532,6 +20610,7 @@ void StudioShellComponent::showFolderContextMenu(int folderIndex, juce::Point<in
             const int folder = trackFolderIndex(updated,id);
             if (folder < 0) return;
             if (result == 2) { safe->promptTrackFolderName(folder); return; }
+            if (result == 6) { safe->showSpectrum(-1,id); return; }
             if (result == 3 || result == 4) { safe->editGroupSwitches(folder,result == 4); return; }
             if (result == 1) updated.trackFolders[(size_t)folder].collapsed = !updated.trackFolders[(size_t)folder].collapsed;
             if (result == 5)
@@ -20802,6 +20881,8 @@ void StudioShellComponent::setTrackStateInternal(int trackIndex,
         return std::abs(lhs - rhs) > 1.0e-6;
     };
     const bool fxStateChanged = previousTrack.vstFxBypassed != currentTrack.vstFxBypassed
+        || previousTrack.vstFxParameters != currentTrack.vstFxParameters
+        || previousTrack.vstFxSlotBypassed != currentTrack.vstFxSlotBypassed
         || previousTrack.vstFxChain != currentTrack.vstFxChain;
     const bool routingChanged = !previousTrack.routingTarget.equalsIgnoreCase(currentTrack.routingTarget);
     const bool mixStateChanged = mixValueChanged(previousTrack.volume, currentTrack.volume)
@@ -20979,6 +21060,7 @@ void StudioShellComponent::setProjectStateInternal(const ProjectState& updatedPr
         || previousProject.removeDc != documentState.project.removeDc
         || std::abs(previousProject.masterVolume - documentState.project.masterVolume) > 1.0e-6
         || previousProject.masterFxBypassed != documentState.project.masterFxBypassed
+        || previousProject.masterFxParameters != documentState.project.masterFxParameters
         || !sameStringArray(previousProject.masterFxChain, documentState.project.masterFxChain)
         || !sameBoolVector(previousProject.masterFxSlotBypassed, documentState.project.masterFxSlotBypassed);
     const bool projectClipStateChanged = !sameSampleClips(previousProject.sampleClips, documentState.project.sampleClips);
@@ -21444,6 +21526,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
             menu.addItem(menuWindowsPanels, "Show Panels Window", true, shell->isPanelsWindowVisible());
             menu.addItem(menuWindowsTransport, "Transport    F2", true, shell->isTransportWindowVisible());
             menu.addItem(menuWindowsMixer, "Mixer    F3", true, shell->isMixerWindowVisible());
+            menu.addItem(menuWindowsSpectrum, "Spectrum    F5", true, shell->isSpectrumWindowVisible());
             menu.addItem(menuWindowsAudio, "Show Audio Window", true, shell->isAudioWindowVisible());
             menu.addItem(menuWindowsTracks, "Show Tracks Window", true, shell->isTracksWindowVisible());
             menu.addItem(menuWindowsModulationMatrix, "Show Modulation Matrix", true, shell->isModulationMatrixWindowVisible());
@@ -21532,6 +21615,7 @@ void MainWindow::menuItemSelected(int menuItemID, int topLevelMenuIndex)
         case menuWindowsPanels: shell->setPanelsWindowVisible(!shell->isPanelsWindowVisible()); break;
         case menuWindowsTransport: shell->setTransportWindowVisible(!shell->isTransportWindowVisible()); break;
         case menuWindowsMixer: shell->setMixerWindowVisible(!shell->isMixerWindowVisible()); break;
+        case menuWindowsSpectrum: shell->toggleSpectrum(); break;
         case menuWindowsAudio:
             if (shell->isAudioWindowVisible())
                 shell->setAudioWindowVisible(false);

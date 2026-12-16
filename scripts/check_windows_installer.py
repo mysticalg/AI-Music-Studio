@@ -53,7 +53,7 @@ def main() -> None:
         output = process.stdout.decode("utf-8", errors="replace")
         print(output, flush=True)
         process.check_returncode()
-        if ("Instruments=19 effects=14 demos=10" not in output or "Factory programs=121" not in output
+        if ("Instruments=19 effects=14 demos=10" not in output or "Factory programs=178" not in output
                 or "Embedded kits=11 sounding=253/253" not in output
                 or "Session voices=9 sounding=9/9" not in output
                 or output.count(" pitch=ok notes=8") != 5

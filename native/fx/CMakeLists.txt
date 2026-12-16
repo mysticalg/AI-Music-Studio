@@ -27,6 +27,8 @@ add_executable(MutagenEQChecks EXCLUDE_FROM_ALL ParametricEQTests.cpp)
 target_link_libraries(MutagenEQChecks PRIVATE StudioEffectCore)
 add_executable(MutagenDelayChecks EXCLUDE_FROM_ALL DelayTests.cpp)
 target_link_libraries(MutagenDelayChecks PRIVATE StudioEffectCore)
+add_executable(MutagenVisualChecks EXCLUDE_FROM_ALL VisualiserTests.cpp)
+target_link_libraries(MutagenVisualChecks PRIVATE StudioEffectCore)
 function(add_ai_music_fx_vst3 target_name product_name plugin_code flavor_code bundle_id)
     juce_add_plugin(${target_name}
         COMPANY_NAME "AI Music Studio" BUNDLE_ID "${bundle_id}"

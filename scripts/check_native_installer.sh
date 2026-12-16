@@ -63,7 +63,7 @@ case "$(uname -s)" in
 esac
 grep -Fx "Instruments=19 effects=14 demos=10" "$out/render.txt"
 test "$(grep -c ' FX signal=ok recall=ok bypass=ok' "$out/render.txt")" -eq 14
-grep -Fx "Factory programs=121" "$out/render.txt"
+grep -Fx "Factory programs=178" "$out/render.txt"
 grep -Fx "Embedded kits=11 sounding=253/253" "$out/render.txt"
 grep -Fx "Session voices=9 sounding=9/9" "$out/render.txt"
 test "$(grep -c ' pitch=ok notes=8' "$out/render.txt")" -eq 5

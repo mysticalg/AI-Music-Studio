@@ -574,6 +574,8 @@ juce::var serialiseProjectState(const ProjectState& project)
     setObjectProperty(value, "stereo_width", project.stereoWidth);
     setObjectProperty(value, "remove_dc", project.removeDc);
     setObjectProperty(value, "master_fx_chain", makeStringArrayVar(project.masterFxChain));
+    if (project.masterFxParameters.isObject())
+        setObjectProperty(value, "master_fx_parameters", project.masterFxParameters);
     setObjectProperty(value, "master_fx_bypassed", project.masterFxBypassed);
     setObjectProperty(value, "master_fx_slot_bypassed",
                       makeBoolArrayVar(project.masterFxSlotBypassed, project.masterFxChain.size()));
@@ -2387,6 +2389,7 @@ juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, Pr
     loaded.project.stereoWidth = getDoubleProperty(projectRoot, "stereo_width", 1, 0, 2);
     loaded.project.removeDc = getBoolProperty(projectRoot, "remove_dc", false);
     loaded.project.masterFxChain = readStringArray(getObjectProperty(projectRoot, "master_fx_chain"));
+    loaded.project.masterFxParameters = getObjectProperty(projectRoot, "master_fx_parameters");
     loaded.project.masterFxBypassed = getBoolProperty(projectRoot, "master_fx_bypassed", false);
     loaded.project.masterFxSlotBypassed = normaliseBoolVector(readBoolVector(getObjectProperty(projectRoot, "master_fx_slot_bypassed")),
                                                               loaded.project.masterFxChain.size());
@@ -2634,6 +2637,8 @@ juce::Result saveProjectFile(const juce::File& file, const ProjectFileData& proj
     setObjectProperty(projectVar, "stereo_width", normalisedProject.stereoWidth);
     setObjectProperty(projectVar, "remove_dc", normalisedProject.removeDc);
     setObjectProperty(projectVar, "master_fx_chain", makeStringArrayVar(normalisedProject.masterFxChain));
+    if (normalisedProject.masterFxParameters.isObject())
+        setObjectProperty(projectVar, "master_fx_parameters", normalisedProject.masterFxParameters);
     setObjectProperty(projectVar, "master_fx_bypassed", normalisedProject.masterFxBypassed);
     setObjectProperty(projectVar, "master_fx_slot_bypassed",
                       makeBoolArrayVar(normalisedProject.masterFxSlotBypassed, normalisedProject.masterFxChain.size()));
