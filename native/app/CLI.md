@@ -71,7 +71,11 @@ mutagen-cli validate "Rebuilt.aims"
 
 Choose mono or stereo MP3, WAV or AIFF, from 0.5 seconds to 30 minutes at 8–192 kHz. The command estimates one tempo across the recording. Set `--bpm` from 40 to 240 to override it. The result includes `estimated_bpm` and `beat_confidence`, a 0–1 indication of rhythmic periodicity. Check for half or double tempo before editing.
 
-Mutagen looks for drum hits, a bass line, a main melody and sustained harmony. Only detected parts get tracks. Drum hits trigger VEC pads. Virus Synth plays the pitched parts with editable envelopes and cutoff automation. The mixer uses built-in EQ and compression plus delay and reverb where appropriate. The project contains MIDI and settings and needs no source recording. Use `--no-drums` or `--no-harmony` to skip parts.
+The importer analyses overlapping pitches every 20 ms. It compares their harmonics, attacks, sustain and stereo position to group related notes into up to three low parts and five upper parts. The VEC drum kit has a separate track. Use `--no-drums` to omit percussion. Use `--no-harmony` to keep one low part and one upper part.
+
+Each pitched track gets its own editable Virus Synth settings. Its name identifies the closest starting sound from 71 measured profiles. The importer fits oscillator balance, tuning, filter settings, envelopes and gain to the recording. Curves for cutoff, volume and isolated pitch slides stay editable. EQ, compression, delay and reverb use built-in inserts. The project contains MIDI and settings and needs no source recording.
+
+Solo the tracks to check for notes assigned to the wrong instrument. A single sound can appear on multiple tracks if its timbre changes. A track may also contain chords or notes from several similar instruments. For reuse, copy the track's `vsti_parameters` object from `inspect --raw` into the `values` field of a `params` operation on a Virus Synth track. Copy its automation separately for moving sounds.
 
 Review the notes, accents and patches by ear. A dense mix can cause missed notes, octave errors and false drum hits. Speech may register as melody. The importer cannot recover lyrics, original plug-in settings, separate stems or a changing tempo map.
 

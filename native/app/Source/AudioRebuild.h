@@ -1,4 +1,5 @@
 #pragma once
+#include "VirusProfiles.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <array>
 #include <map>
@@ -104,15 +105,44 @@ struct Spectrum
 struct Slice
 {
     double bass = 0, mid = 0, air = 0, energy = 0, side = 0, edge = 0, pulse = 0, snap = 0, tick = 0;
-    std::array<float, 105> mag{};
-    double brightness = 0, flux = 0;
+    double flux = 0;
 };
 inline double frequency(int k)
 {
     return 440 * std::exp2((k - 69) / 12.);
 }
+struct Note
+{
+    int start, duration, key, velocity;
+};
+struct Part
+{
+    std::vector<Note> notes;
+    void add(int start, int end, int key, double strength, bool reattack = false)
+    {
+        if (end <= start)
+            return;
+        int velocity = (int)std::round(38 + 79 * std::sqrt(limit(strength)));
+        if (!notes.empty() && !reattack)
+        {
+            auto &last = notes.back();
+            if (last.key == key && start - last.start - last.duration <= 45)
+            {
+                last.duration = end - last.start;
+                last.velocity = std::max(last.velocity, velocity);
+                return;
+            }
+        }
+        notes.push_back({start, end - start, key, velocity});
+    }
+};
+
+} // namespace aims::rebuild
+#include "VoiceAnalysis.h"
+namespace aims::rebuild
+{
 inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, const Progress &fn,
-                               std::vector<float> &pulseAudio)
+                               std::vector<float> &pulseAudio, Audio &pcm)
 {
     int count = (int)std::ceil(seconds * 100);
     std::vector<Slice> frames((size_t)count);
@@ -140,10 +170,21 @@ inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, 
         {
             int lo = margin + (int)std::floor((j - 797) * rate / fs),
                 hi = margin + (int)std::floor((j - 796) * rate / fs);
-            float sum = 0;
+            float sum = 0, side = 0;
             for (int h = lo; h < std::max(lo + 1, hi); ++h)
+            {
                 sum += l[h] + r[h];
+                side += l[h] - r[h];
+            }
             y[(size_t)j] = .5f * sum / std::max(1, hi - lo);
+            int local = j - 797;
+            int at = nfft / 2 + (int)std::round(start * fs / 100) + local;
+            if (local >= 0 && local < (int)std::round(len * fs / 100) && at < (int)pcm.mono.size())
+            {
+                pcm.mono[at] = y[(size_t)j];
+                if (!pcm.side.empty())
+                    pcm.side[at] = .5f * side / std::max(1, hi - lo);
+            }
         }
         for (int j = 0; j < len * 10; ++j)
         {
@@ -175,7 +216,7 @@ inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, 
             if (idx % 2 == 0)
             {
                 spec.analyse(y.data() + (int)std::round(j * fs / 100.) + 136);
-                double total = 1e-12, bright = 0;
+
                 for (int k = 5; k < 960; ++k)
                 {
                     float a = std::abs(spec.a[k]);
@@ -184,29 +225,16 @@ inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, 
                         u.bass += a * a;
                     if (hz > 135 && hz < 1400)
                         u.mid += a * a;
-                    if (hz > 150)
-                    {
-                        bright += hz * a;
-                        total += a;
-                    }
+
                     u.flux += std::max(0.f, a - before[k]);
                     before[k] = a;
                 }
                 u.bass = std::sqrt(u.bass);
                 u.mid = std::sqrt(u.mid);
-                u.brightness = bright / total;
-                for (int k = 26; k <= 103; ++k)
-                {
-                    double b = frequency(k) * nfft / fs;
-                    int h = (int)b;
-                    u.mag[k] = (float)(before[h] + (before[h + 1] - before[h]) * (b - h));
-                }
             }
             else
             {
                 auto &a = frames[(size_t)idx - 1];
-                u.mag = a.mag;
-                u.brightness = a.brightness;
                 u.bass = a.bass;
                 u.mid = a.mid;
             }
@@ -314,39 +342,6 @@ inline Grid grid(std::vector<Slice> &frames, double overrideBpm)
     return {overrideBpm > 0 ? overrideBpm : std::round(tempo * 100) / 100, limit(best / 2.)};
 }
 
-struct Note
-{
-    int start, duration, key, velocity;
-};
-struct Part
-{
-    std::vector<Note> notes;
-    std::vector<double> overtones, width;
-    void add(int start, int end, int key, double strength, bool reattack = false)
-    {
-        if (end <= start)
-            return;
-        int velocity = (int)std::round(38 + 79 * std::sqrt(limit(strength)));
-        if (!notes.empty() && !reattack)
-        {
-            auto &last = notes.back();
-            if (last.key == key && start - last.start - last.duration <= 45)
-            {
-                last.duration = end - last.start;
-                last.velocity = std::max(last.velocity, velocity);
-                return;
-            }
-        }
-        notes.push_back({start, end - start, key, velocity});
-    }
-};
-inline bool overtone(int k, int base)
-{
-    if (base == 0 || k <= base)
-        return false;
-    double ratio = frequency(k) / frequency(base);
-    return ratio >= 1.91 && ratio < 10.2 && std::abs(ratio - std::round(ratio)) < ratio * .036;
-}
 // A descending electronic kick can reach the low band long after its attack.
 // Find a clean falling transient and look for repeated waveforms at 1 ms steps.
 // Keep only hit positions. Never store or reuse the analysis waveform as a sound.
@@ -507,7 +502,9 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     expect(result.seconds >= .5 && result.seconds <= 1800,
            "Choose a recording from half a second to 30 minutes long.");
     std::vector<float> pulseAudio;
-    auto frames = scan(*reader, result.seconds, fn, pulseAudio);
+    Audio pcm;
+    pcm.init(result.seconds, reader->numChannels == 2);
+    auto frames = scan(*reader, result.seconds, fn, pulseAudio, pcm);
     reader.reset();
     int n = (int)frames.size();
     std::vector<double> energy, bottom, air, mid;
@@ -528,25 +525,25 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     auto tempo = grid(frames, settings.bpm);
     result.bpm = tempo.bpm;
     result.confidence = tempo.confidence;
-    double tps = result.bpm * 8, step = 12000 / tps;
+    double tps = result.bpm * 8;
     int length = (int)std::round(result.seconds * tps);
     auto tick = [&](double pos) { return (int)limit(std::round(pos * tps / 100), 0, length); };
-    Part drums, bass, lead, pad;
+    Part drums;
     auto peak = [&](int i, int range, double Slice::*member) {
         for (int j = std::max(0, i - range); j < std::min(n, i + range + 1); ++j)
             if (frames[j].*member > frames[i].*member || (j < i && frames[j].*member == frames[i].*member))
                 return false;
         return true;
     };
-    // Keep the measured attack times. Only pitched voices use the inferred grid.
-    std::complex<double> phase{};
-    std::vector<int> kicks;
+    // Keep the measured attack times independent of the tempo grid.
+
+    int kickCount = 0;
     int kick = -100, snare = -100, hat = -100;
     for (int i = 0; i < n; ++i)
     {
         auto &u = frames[i];
         auto &next = frames[std::min(n - 1, i + 4)];
-        phase += std::polar(std::pow(u.edge, 2.), 2 * pi * i / step);
+
         if (!settings.drums)
             continue;
         int at = tick(i), end = std::min(length, at + 85);
@@ -557,7 +554,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         {
             drums.add(at, end, 36, .4 + .47 * u.pulse, true);
             kick = i;
-            kicks.push_back(i);
+            ++kickCount;
         }
         if (!transient || hi < .012 * rms)
             continue;
@@ -574,10 +571,29 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             hat = i;
         }
     }
-    auto repeated = recurringKicks(pulseAudio, (int)kicks.size(), fn);
+    auto repeated = recurringKicks(pulseAudio, kickCount, fn);
     if (!repeated.empty())
     {
-        kicks.clear();
+        // Alternating accents can push autocorrelation to half speed.
+        // Override only with a consistent series of measured half-beat kicks.
+        if (settings.bpm == 0 && result.bpm <= 96 && repeated.size() >= 24)
+        {
+            int straight = 0;
+            for (size_t j = 1; j < repeated.size(); ++j)
+                if (std::abs((repeated[j] - repeated[j - 1]) * result.bpm / 30000. - 1) < .065)
+                    ++straight;
+            if (straight > .72 * (repeated.size() - 1))
+            {
+                result.bpm *= 2;
+                tps = result.bpm * 8;
+                length = (int)std::round(result.seconds * tps);
+                for (auto &hit : drums.notes)
+                {
+                    hit.start = std::min(length - 1, hit.start * 2);
+                    hit.duration = std::min(85, length - hit.start);
+                }
+            }
+        }
         std::erase_if(drums.notes, [&](const Note &note) {
             if (note.key == 36)
                 return true;
@@ -587,7 +603,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         });
         for (int sample : repeated)
         {
-            kicks.push_back(sample / 10);
+
             int start = tick(sample * .1);
             double accent = frames[sample / 10 + 8].energy / rms;
             drums.add(start, std::min(length, start + 85), 36, .45 + .54 * accent, true);
@@ -595,95 +611,35 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         std::stable_sort(drums.notes.begin(), drums.notes.end(),
                          [](auto &a, auto &b) { return a.start < b.start; });
     }
-    double offset = std::arg(phase) * step / (2 * pi);
-    for (double pos = offset - step; pos < n; pos += step)
-    {
-        if (pos + step < 1)
-            continue;
-        int a = std::max(0, (int)std::round(pos)), b = std::min(n, (int)std::round(pos + step));
-        if (b - a < 3)
-            continue;
-        if ((a % 400) < step)
-            progress(fn, .72 + .14 * a / n, "Tracing pitch, dynamics and tone");
-        std::array<double, 105> mag{};
-        double level = 0, side = 0, onset = 0;
-        for (int j = a; j < b; ++j)
-        {
-            auto &u = frames[j];
-            level += u.energy;
-            side += u.side;
-            if (j < a + 3)
-                onset = std::max(onset, u.edge);
-            for (int k = 26; k <= 103; ++k)
-                mag[k] += u.mag[k] / (b - a);
-        }
-        if (level < .024 * rms * (b - a))
-            continue;
-        auto it = std::lower_bound(kicks.begin(), kicks.end(), a - 5);
-        bool thump = it != kicks.end() && *it < a + 5;
-        int root = 0, melody = 0;
-        for (int part = 0; part < (settings.harmony ? 3 : 2); ++part)
-        {
-            int key = 0;
-            double best = 0, cut = std::max(.018 * rms, part == 0 ? lo * (thump ? .26 : .072)
-                                                                  : body * (part == 1 ? .061 : .092));
-            for (int k = part ? 51 : 28; k <= (part ? 92 : 50); ++k)
-            {
-                if (mag[k] < cut || mag[k] < mag[k - 1] || mag[k] <= mag[k + 1])
-                    continue;
-                if (overtone(k, root) || overtone(k, melody) || (melody && std::abs(k - melody) < 3))
-                    continue;
-                double score = mag[k] + .46 * std::min(mag[k], mag[k + 12]);
-                if (k <= 84)
-                    score += .22 * std::min(mag[k], mag[k + 19]);
-                if (part == 0)
-                {
-                    if (thump && mag[k + 12] < .2 * mag[k])
-                        continue;
-                    if (k > 39 && mag[k - 12] > .33 * mag[k])
-                        score *= .58;
-                }
-                if (score > best)
-                {
-                    key = k;
-                    best = score;
-                }
-            }
-            if (!key)
-                continue;
-            auto &line = part == 0 ? bass : part == 1 ? lead : pad;
-            if (part == 0)
-                root = key;
-            if (part == 1)
-                melody = key;
-            if (part == 0 && key < 41 && !thump)
-            {
-                // Refine the low register by parabolic interpolation in log magnitude.
-                double l = db(mag[key - 1]), m = db(mag[key]), r = db(mag[key + 1]);
-                double delta = limit(.5 * (r - l) / (2 * m - r - l + 1.e-8), -.5, .5);
-                if (!line.notes.empty() && std::abs(line.notes.back().key - key - delta) < .85)
-                    key = line.notes.back().key;
-            }
-            double power = mag[key] / std::max(.01 * rms, part ? body * .41 : lo * .54);
-            line.overtones.push_back(mag[key + 12] / mag[key]);
-            line.width.push_back(side / level);
-            line.add(tick(a), tick(b) - int(part == 0 ? 21 : 8), key, power,
-                     (part == 0 ? onset > 1.95 : part == 1 && onset > 4.3));
-        }
-    }
-    std::erase_if(pad.notes, [](const Note &x) { return x.duration < 200; });
-    if (pad.notes.size() < 2 && result.seconds > 6)
-        pad.notes.clear();
+    auto voices = transcribe(pcm, repeated, rms, settings.harmony, tps, length, fn);
     auto &ops = result.operations;
     ops.add(object({{"op", "tempo"},
                     {"bpm", (int)std::round(result.bpm)},
                     {"points", array({array({0, result.bpm}), array({length, result.bpm})})}}));
-    bool music = false;
-    for (auto *line : {&drums, &bass, &lead, &pad})
+    // Match section dynamics over two beats. Keep short-time dynamics in
+    // note velocities so that transients do not make the faders pump.
+    std::vector<std::pair<int, double>> contour;
+    std::vector<double> levels;
+    int beat = std::max(1, (int)std::round(6000 / result.bpm));
+    for (int i = 0; i < n; i += beat)
     {
+        int start = std::max(0, i - beat), end = std::min(n, i + beat);
+        double total = std::inner_product(energy.begin() + start, energy.begin() + end, energy.begin() + start, 0.);
+        double value = std::sqrt(total / (end - start));
+        contour.emplace_back(tick(i), value);
+        levels.push_back(value);
+    }
+    double anchor = std::max(percentile(levels, .87), .08 * rms);
+    bool music = false;
+    for (int v = -1; v < (int)voices.size(); ++v)
+    {
+        bool kit = v < 0;
+        Voice *voice = kit ? nullptr : &voices[v];
+        Part *line = kit ? &drums : static_cast<Part *>(voice);
         if (line->notes.empty())
             continue;
-        bool kit = line == &drums, low = line == &bass, wide = line == &pad;
+        bool low = !kit && voice->label.contains("Bass /");
+        bool wide = !kit && voice->held > .84;
         int idx = result.tracks++;
         String folder = kit ? "beats" : "music";
         if (kit || !music)
@@ -691,62 +647,35 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         if (!kit)
             music = true;
         ops.add(object({{"op", "track"},
-                        {"name", kit    ? "Drum kit"
-                                 : low  ? "Bass"
-                                 : wide ? "Harmony"
-                                        : "Melody"},
+                        {"name", kit ? String("Drum kit") : voice->label},
                         {"instrument", kit ? "AI VEC1 Drum Pads" : "Virus Synth"}}));
-        double overt = limit(percentile(line->overtones, .58)), stereo = limit(percentile(line->width, .6));
-        double bright = limit(hi / rms * 1.9);
-        std::vector<double> lengths;
-        for (auto &note : line->notes)
-            lengths.push_back(note.duration / tps);
-        double held = limit(percentile(lengths, .6) * 2.3);
-        double tone = low ? 1.8 + overt * 11 : 7 + overt * 28 + bright * 16;
+        double stereo = kit ? 0. : voice->stereo, held = kit ? 0. : voice->held;
+        double bright = kit ? limit(hi / rms * 1.9) : limit(voice->brightness);
         var params = kit ? object({{"Drum Kit", bright > .42 ? 20 : 10},
                                    {"Drum Master Level", 61},
                                    {"Snare D Level", 29},
-                                   {"Closed HH Level", 52},
-                                   {"Open HH Level", 44},
-                                   {"Bassdrum C Level", 78}})
-                         : object({{"Osc Type", overt < .105 ? 0. : 100. / 9},
-                                   {"Osc 2 Type", overt > .38 ? 200. / 9 : 100. / 9},
-                                   {"Osc 2 Mix", overt < .055 ? 1. : 11 + overt * 19},
-                                   {"Osc 2 Detune", 50 + (low ? .2 : 4 * stereo)},
-                                   {"Voice Stack", wide ? 25 : 12.5},
-                                   {"Unison", wide ? 100 : 0},
-                                   {"Detune", wide ? 14 + 23 * stereo : 0.},
-                                   {"Amp Attack", wide  ? .55
-                                                  : low ? .01
-                                                        : .016 + held * .067},
-                                   {"Amp Decay", .71 + held * 2.2},
-                                   {"Amp Sustain", 46 + held * 45},
-                                   {"Amp Release", low    ? .08
-                                                   : wide ? 2.7
-                                                          : .22 + .7 * held},
-                                   {"Osc Brightness", 44 + bright * 49},
-                                   {"Osc Full Note", 100},
-                                   {"Filter 1 Enabled", 100},
-                                   {"Cutoff", tone},
-                                   {"Resonance", 5.9},
-                                   {"Filter Env Amount", overt * 9},
-                                   {"Filter Decay", 1.15},
-                                   {"LFO1 Enabled", 0},
-                                   {"LFO2 Enabled", 0},
-                                   {"LFO3 Enabled", 0},
-                                   {"Reverb Mix", 0},
-                                   {"Delay Send", 0},
-                                   {"FX Mix", 0},
-                                   {"Master Level", 58}});
+                                   {"Closed HH Level", 36},
+                                   {"Open HH Level", 29},
+                                   {"Bassdrum C Level", 88}})
+                         : voice->patch;
         ops.add(object({{"op", "params"}, {"track", idx}, {"values", params}}));
         ops.add(object({{"op", "mix"},
                         {"track", idx},
-                        {"volume", kit    ? .78
-                                   : low  ? .66
-                                   : wide ? .31
-                                          : .51},
-                        {"pan", wide ? -.16 : 0.},
+                        {"volume", kit ? .73 : voice->gain},
+                        {"pan", kit ? 0. : voice->pan},
                         {"folder", folder}}));
+        if (contour.size() > 8)
+        {
+            Array<var> points;
+            double fader = kit ? .83 : voice->gain;
+            double scale = kit ? 1.16 : low ? 1.18 : 1.;
+            for (auto [at, level] : contour)
+            {
+                double compensation = std::pow(limit(level / anchor, .17, 1.26), .76);
+                points.add(array({at, limit(fader * scale * compensation, 0., 1.5)}));
+            }
+            ops.add(object({{"op", "automation"}, {"track", idx}, {"target", "volume"}, {"points", var(points)}}));
+        }
         int section = 0;
         for (size_t i = 0; i < line->notes.size();)
         {
@@ -768,22 +697,16 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         }
         if (!kit)
         {
-            Array<var> points;
-            for (double pos = 0; pos < n; pos += step * 4)
-            {
-                double weighted = 0, total = 1.e-8;
-                for (int j = (int)pos; j < std::min(n, (int)(pos + step * 4)); ++j)
-                {
-                    weighted += frames[j].energy * frames[j].brightness;
-                    total += frames[j].energy;
-                }
-                points.add(array({tick(pos), tone * limit(.45 + weighted / total / 2180, .56, 1.58)}));
-            }
-            if (points.size() > 1)
+            if (voice->bends.size() > 1)
+                ops.add(object({{"op", "automation"},
+                                {"track", idx},
+                                {"target", "vsti_parameter:Pitch Offset"},
+                                {"points", var(voice->bends)}}));
+            if (voice->filter.size() > 1)
                 ops.add(object({{"op", "automation"},
                                 {"track", idx},
                                 {"target", "vsti_parameter:Cutoff"},
-                                {"points", var(points)}}));
+                                {"points", var(voice->filter)}}));
         }
         Array<var> chain;
         auto fx = [&](String name, var values) { chain.add(object({{"id", name}, {"values", values}})); };
@@ -819,9 +742,9 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         ops.add(object({{"op", "fx"}, {"track", idx}, {"chain", var(chain)}}));
     }
     expect(result.notes > 0, "No clear notes or drum hits detected.");
-    ops.add(object({{"op", "master"}, {"volume", .94}, {"ceiling_db", -1.25}}));
+    ops.add(object({{"op", "master"}, {"volume", 1.29}, {"ceiling_db", -1.25}}));
     ops.add(object({{"op", "range"}, {"start", 0}, {"end", length}}));
-    progress(fn, .9, "Building editable tracks");
+    progress(fn, .90, "Building editable tracks");
     return result;
 }
 
@@ -851,6 +774,6 @@ inline String summary(const Estimate &e)
 {
     return String(e.tracks) + " tracks, " + String(e.notes) + " notes, " + String(e.bpm, 2) + " BPM\n" +
            (e.confidence < .23 ? "Weak beat detected. Check the tempo and timing.\n" : "") +
-           "Review the estimated notes and sounds before mixing.";
+           "Each synth track has an editable patch. Review the notes and sounds before mixing.";
 }
 } // namespace aims::rebuild

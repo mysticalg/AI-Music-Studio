@@ -84,6 +84,39 @@ class Studio(unittest.TestCase):
         self.cli("rebuild", source, "--out", "silent.aims", code=3)
         self.assertFalse((self.cwd / "silent.aims").exists())
 
+    def test_separate_synth_lines(self):
+        import math
+        import struct
+
+        song = self.cwd / "Two voices.wav"
+        upper = [69, 72, 74, 76, 74, 72, 71, 69]
+        bass = [36, 40, 38, 41, 40, 43, 41, 36]
+        with wave.open(str(song), "wb") as output:
+            output.setparams((2, 2, 44100, 0, "NONE", ""))
+            for left, right in zip(upper, bass):
+                high = 2 * math.pi * 440 * 2 ** ((left - 69) / 12) / 44100
+                low = 2 * math.pi * 440 * 2 ** ((right - 69) / 12) / 44100
+                data = bytearray()
+                for i in range(22050):
+                    env = 10000 * max(0, min(1, i / 280, (17400 - i) / 600))
+                    a = env * (math.sin(high * i) + 0.42 * math.sin(2 * high * i))
+                    b = env * math.sin(low * i)
+                    data.extend(struct.pack("<hh", int(a + 0.48 * b), int(0.48 * a + b)))
+                output.writeframes(data)
+        dest = self.cwd / "Voices.aims"
+        self.cli("rebuild", song, "--no-drums", "--bpm", 120, "--out", dest)
+        self.cli("validate", dest)
+        project = self.cli("inspect", dest, "--raw")["project"]
+        tracks = project["tracks"]
+        self.assertEqual(len(tracks), 2)
+        self.assertEqual([n["pitch"] for n in tracks[0]["notes"]], bass)
+        self.assertEqual([n["pitch"] for n in tracks[1]["notes"]], upper)
+        self.assertGreater(tracks[0]["pan"], 0.1)
+        self.assertLess(tracks[1]["pan"], -0.1)
+        self.assertNotEqual(tracks[0]["vsti_parameters"], tracks[1]["vsti_parameters"])
+        self.assertTrue(all(t["instrument"] == "Virus Synth" and not t["rendered_audio_path"] for t in tracks))
+        self.cli("render", dest, "--out", "Voices.wav", "--check-signal")
+
     def test_discovery(self):
         self.assertIn("stems", self.cli("--help")["help"])
         self.assertEqual(self.cli("--version")["project_version"], 13)
