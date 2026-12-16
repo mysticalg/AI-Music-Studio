@@ -108,7 +108,7 @@
     const id = extra && index >= extra.index ? extra.first + (index - extra.index) : bank.first + index;
     const number = String(id).padStart(3, '0');
     const name = instrument.selectedOptions[0].text + ' — ' + preset.value;
-    patch = {url: 'audio/patches/' + number + '.mp3?v=045'};
+    patch = {url: 'audio/patches/' + number + '.mp3?v=045r3'};
     $('.patch-count').textContent = (index + 1) + ' / ' + bank.presets.length;
     shot.href = 'assets/editors/' + number + '.webp?v=045';
     shot.setAttribute('aria-label', 'Enlarge ' + name);
