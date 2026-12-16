@@ -101,7 +101,7 @@ nav .icon, .notes .icon, .text-link .icon { width: 15px; height: 15px; }
 .hero-film { object-fit: cover; object-position: 67% 42%; }
 .hero::after {
   content: "";
-  background: linear-gradient(90deg, #08070690, #0907064a 36%, transparent 65%),
+  background: linear-gradient(90deg, #080706ec, #090706c7 40%, #09070626 71%, transparent 88%),
               linear-gradient(0deg, #100d095e, transparent 24%);
 }
 .hero .wrap { padding-block: clamp(32px, 2.65vw, 50px) clamp(20px, 1.65vw, 30px); }
@@ -123,13 +123,33 @@ nav .icon, .notes .icon, .text-link .icon { width: 15px; height: 15px; }
   line-height: 1;
 }
 .hero h1 {
-  font-size: clamp(80px, 7.6vw, 112px);
+  font-size: clamp(56px, 5.15vw, 76px);
   font-weight: 790;
   letter-spacing: -.038em;
   line-height: 1;
-  margin: 6px 0 15px -.048em;
+  margin: 11px 0 20px -.048em;
 }
 .hero p { color: #dfdbd4; font-size: clamp(17px, 1.32vw, 19px); line-height: 1.43; letter-spacing: -.012em; }
+.hero h1 span { color: #ff7748; display: block; }
+.hero .rebuild, .hero .hear-it { max-width: min(535px, 58vw); }
+.rebuild h2 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  letter-spacing: -.024em;
+  margin-bottom: 6px;
+}
+.rebuild h2 span {
+  font: 560 11px/1.3 var(--mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #ff9e79;
+}
+.hero .rebuild p, .hero .hear-it p { font-size: clamp(16px, 1.17vw, 18px); line-height: 1.48; }
+.hero .hear-it { margin-top: 15px; }
+.hero .hear-it p { color: var(--ink); font-weight: 555; }
+.hero .featured { font-size: 16px; margin-top: 9px; }
 .featured { display: flex; align-items: center; gap: 8px; width: fit-content; margin-top: 5px; color: #ff9166; font-weight: 640; }
 .featured .icon { width: 17px; height: 17px; }
 .featured:hover { color: var(--ink); }
@@ -475,7 +495,7 @@ footer nav { color: var(--muted); font-size: 13px; }
   .track { grid-template-columns: 183px minmax(0, 1fr) 61px 40px max-content; gap: 12px; }
   .start { gap: 11px; }
   .feature { grid-template-columns: 38% minmax(0, 1fr); gap: 4%; }
-  .hero::after { background: linear-gradient(90deg,#0a0806b3 15%,#0b08064d 54%,transparent 75%); }
+  .hero::after { background: linear-gradient(90deg,#0a0806f2 15%,#0b0806b8 51%,transparent 85%); }
   .hero .wrap { padding-block: 32px 20px; }
   .hero-film { object-position: 60% 48%; }
 }
@@ -483,7 +503,7 @@ footer nav { color: var(--muted); font-size: 13px; }
   .mast .wrap { height: 54px; }
   .source { padding-left: 20px; }
   .source span { display: none; }
-  .hero h1 { font-size: 76px; }
+  .hero h1 { font-size: 54px; }
   .hero-film { object-position: 55% 50%; }
   .hero p { font-size: 16px; }
   .sessions { grid-template-columns: 27% minmax(0, 1fr); }
@@ -504,9 +524,12 @@ footer nav { color: var(--muted); font-size: 13px; }
   .nav-guide, .source { display: none; }
   #effects .shot { height: min(72vw, 385px); }
   .hero .wrap { padding-block: 32px 18px; }
+  .hero .rebuild, .hero .hear-it { max-width: 480px; }
+  .hero .rebuild p, .hero .hear-it p { max-width: none; font-size: 15.5px; }
+  .hero .wide { display: none; }
   .hero-film { object-position: 62% 50%; }
-  .hero::after { background: linear-gradient(90deg,#090706dc, #0a070599 47%,transparent 99%), linear-gradient(0deg,#060504ad,transparent 41%); }
-  .hero h1 { font-size: clamp(60px, 12vw, 76px); }
+  .hero::after { background: linear-gradient(90deg,#090706ee,#090706bc 53%,#09070670), linear-gradient(0deg,#060504ad,transparent 44%); }
+  .hero h1 { font-size: clamp(42px, 8.2vw, 54px); }
   .hero p { font-size: 16px; }
   .downloads { margin-top: 21px; }
   .downloads .button { column-gap: 9px; }
@@ -552,9 +575,13 @@ footer nav { color: var(--muted); font-size: 13px; }
   .mast nav { gap: 5vw; }
   .source { display: flex; border: none; padding: 0; }
   .hero-film { object-position: 58% 50%; }
-  .hero::after { background: linear-gradient(90deg,#090706c4, #09060408 90%), linear-gradient(0deg,#070504da 0%,#09070599 48%,#09070500 89%); }
-  .hero .wrap { padding-block: 29px 12px; }
-  .hero h1 { font-size: clamp(55px, 15.6vw, 72px); margin-top: 9px; margin-bottom: 15px; }
+  .hero::after { background: linear-gradient(90deg,#090706ed, #09060472 100%), linear-gradient(0deg,#070504e6 0%,#090705a6 48%,#09070512 89%); }
+  .hero .wrap { padding-block: 25px 12px; }
+  .hero .featured { font-size: clamp(13px, 3.8vw, 15px); gap: 5px; }
+  .rebuild h2 { font-size: 16px; }
+  .rebuild h2 span { font-size: 10px; }
+  .hero .rebuild p, .hero .hear-it p { font-size: 15px; line-height: 1.43; }
+  .hero h1 { font-size: clamp(31px, 10vw, 48px); margin-top: 9px; margin-bottom: 15px; }
   .hero p { max-width: 320px; font-size: 15.5px; line-height: 1.45; }
   .hero .wide { display: none; }
   .kicker { font-size: 11px; }
