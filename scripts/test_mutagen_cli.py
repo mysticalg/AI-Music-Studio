@@ -54,6 +54,37 @@ class Studio(unittest.TestCase):
         self.cli("validate", "missing.aims", code=3)
         self.cli("plugins", "--limit", 0, code=2)
 
+    def test_virus_full_note(self):
+        # A nine-second note is longer than the maximum timed oscillator gate.
+        # The new switch must preserve both the note-off and the release tail.
+        setup = {"Osc Note Length Gate": 100, "Amp Attack": 0, "Amp Sustain": 100,
+                 "Amp Release": 3, "FX Mix": 0, "Reverb Mix": 0, "Delay Send": 0,
+                 "LFO1 Enabled": 0, "LFO2 Enabled": 0, "LFO3 Enabled": 0}
+        self.cli("create", "--bpm", 120, "--ops", "-", "--out", "timed.aims", ops=[
+            dict(op="track", name="Sustained", instrument="Virus Synth", preset=0),
+            dict(op="params", track=0, values=setup),
+            dict(op="pattern", track=0, id="A", length=9600, notes=[[0, 8640, 48, 100]]),
+            dict(op="range", start=0, end=9600)])
+        self.cli("edit", "timed.aims", "--ops", "-", "--out", "full.aims", ops=[
+            dict(op="params", track=0, values={"Osc Full Note": 100})])
+        for name in ("timed", "full"):
+            self.cli("render", name + ".aims", "--rate", 44100, "--check-signal",
+                     "--out", name + ".wav")
+            pcm = self.pcm(name + ".wav")
+
+            def peak(t):
+                start = round(t * 44100) * 6
+                return max(abs(int.from_bytes(pcm[i:i+3], "little", signed=True))
+                           for i in range(start, start + 6 * 1100, 6))
+
+            self.assertGreater(peak(1), 10000)
+            if name == "full":
+                self.assertGreater(peak(8.75), 10000)
+                self.assertGreater(peak(9.01), 1000)
+            else:
+                self.assertLess(peak(8.75), 100)
+            self.assertLess(peak(9.85), 100)
+
     def test_example(self):
         ops = self.cli("operations")["example"]
         (self.cwd / "input.json").write_text(json.dumps(ops), encoding="utf-8-sig")

@@ -72,6 +72,8 @@ All track indexes are zero based. Ticks are integers at 480 per quarter note. A 
 
 ## Render behavior
 
+For long Virus Synth notes, set `Osc Full Note` to 100 and choose a nonzero `Amp Sustain`. This bypasses the timed oscillator gate and lets the amplitude envelope follow MIDI note-off. Zero restores the usual `Osc Note Length Gate` and is the default.
+
 For AI Parametric EQ, `EQ Low Cut` and `EQ High Cut` use normalized values. Low cut is off at 0. High cut is off at 100. For a frequency in Hz, use `100 * ((hz - 10) / 1990) ** 0.38` for low cut (10–2000 Hz) or `100 * ((hz - 500) / 21500) ** 0.70` for high cut (500–22000 Hz). Run `params "AI Parametric EQ"` to confirm the controls in a bundle.
 
 On AI VEC1 Drum Pads, each pad has an additional `Library` parameter. Slot zero uses the kit. A private sample in slot N is selected with `100 * N / 4095`. The library is local to the user. Copy both `index.tsv` and `Audio` to keep slot assignments intact on another machine. The optional `MUTAGEN_PAD_LIBRARY` environment variable points the host to an alternative directory. Validation checks parameter names. An unavailable private slot can fall back to the kit, so verify the library on the rendering machine.

@@ -192,6 +192,8 @@ The parametric EQ has independent **Low cut** and **High cut** filters. Both sta
 
 On the AI VEC1 Drum Pads instrument, **Browse** loads an individual one-shot from a personal pad library. **Use kit sound** restores just that pad. Keep the personal index and audio together when moving a project. See the [import instructions](plugins/AdvancedVSTi/docs/PersonalPads.md).
 
+For long pads or drones in **Virus Synth**, open **Envelopes** and enable **Full note** in the Contour row. The timed Note gate and its modulation are bypassed. Set Amp Sustain above zero for a sustained sound. Note-off still starts the release. Turn Full note off to use the timed gate again. Older patches open with it off.
+
 Press **F3** to bring the mixer forward. Click **+** to add an insert or **Edit** to open a slot. Turn on **Bypass** for a dry comparison. Double-click a knob to restore its default.
 
 - **Parametric EQ** provides 3, 5 or 7 bands. **Graphic EQ** provides 3, 6, 12, 24 or 48 bands. The lower display shows pre-EQ and post-EQ spectra.
