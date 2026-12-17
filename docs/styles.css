@@ -734,6 +734,8 @@ footer nav { color: var(--muted); font-size: 13px; }
 .sleeve[data-art="salt-lanterns"], .track[data-song="salt-lanterns"] .start::before { background-image: url(assets/film/salt-lanterns.webp); background-size: cover; }
 .sleeve[data-art="firestarter"], .track[data-song="firestarter"] .start::before { background-image: url(assets/film/firestarter.webp); background-size: cover; }
 .sleeve[data-art="firestarter"] .cover-title { font-size: 12.5cqw; letter-spacing: -.055em; text-transform: uppercase; transform: skewX(-8deg); }
+.sleeve[data-art="still-of-the-night"], .track[data-song="still-of-the-night"] .start::before { background-image: url(assets/film/still-of-the-night.webp); background-size: cover; }
+.sleeve[data-art="still-of-the-night"] .cover-title { font: italic 12.6cqw/.96 Georgia, serif; max-width: 75%; text-wrap: balance; letter-spacing: -.04em; }
 .sleeve[data-art="dancing-galaxy"], .track[data-song="dancing-galaxy"] .start::before { background-image: url(assets/film/dancing-galaxy.webp); background-size: cover; }
 .sleeve[data-art="dancing-galaxy"] .cover-title { font-size: 10.5cqw; letter-spacing: -.045em; text-transform: uppercase; }
 .sleeve[data-art="tell-it-to-my-heart"], .track[data-song="tell-it-to-my-heart"] .start::before { background-image: url(assets/film/tell-it-to-my-heart.webp); background-size: cover; }
