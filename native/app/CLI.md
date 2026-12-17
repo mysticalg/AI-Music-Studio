@@ -62,6 +62,8 @@ mutagen-cli --json stems glass.aims --out glass-stems
 
 Choose **File → Reverse Engineer Audio...** and select a local recording. Pick the parts, leave the tempo blank for automatic detection or enter a BPM, and choose the effect settings. **Choose destination** saves a separate editable project. Existing files are protected. If the current session has unsaved edits, save those edits before opening the new project.
 
+The analysis reads the file continuously to preserve timing across sections. For tagged MP3s, Mutagen checks the reported frame count and removes recognised encoder delay and end padding. An MP3 without valid gapless metadata keeps its original leading silence. Use PCM or FLAC when the exact start matters.
+
 The same analysis is available offline from the command line.
 
 ```sh
