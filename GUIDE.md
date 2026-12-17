@@ -133,7 +133,11 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 
 ## Sequencer
 
-Turn on **Follow** to keep the playback locator visible in the arrangement. The view moves horizontally when the locator approaches the edge or loops back. You can turn Follow off while playing to work elsewhere. Mutagen remembers this preference between sessions.
+Choose how the view moves using the buttons above the arrangement. Mutagen remembers your choice between sessions.
+
+- **Chase** keeps the playback locator in the centre as the arrangement moves past it. The timeline leaves room at the start and end, even on a loop. Open a clip to see the piano roll and velocity lane scroll together. Before playback reaches that clip, the piano roll waits at its first beat.
+- **Follow** moves the arrangement in steps when the locator reaches an edge or loops back.
+- Click the active button again to scroll freely. You can switch modes during playback. Dragging a clip, note or velocity pauses scrolling in that editor until you release it.
 
 - New pattern size defaults to `1 bar`.
 - Sequencer snap is independent from piano-roll quantize.

@@ -1,4 +1,4 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.7
+MUTAGEN MUSIC STUDIO    /    Version 0.4.8
 
 Choose File > Demo Songs. Use Save As to keep your own copy.
 Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
@@ -24,7 +24,9 @@ Try 100% for the original image or 200% for a wider sound with less expansion in
 the bass. These mixes use Remove DC and a post-fader -1.5 dBFS sample peak ceiling.
 WAV export follows the same controls. Older sessions keep their saved sound.
 
-Turn on Follow to keep the playhead in view. Use New folder above the tracks
+Turn on Chase to keep the locator centred during playback in the arrangement
+and piano roll. Choose Follow to move the arrangement a page at a time.
+Click the active button again to scroll freely. Use New folder above the tracks
 to group parts, then press M or S on the folder to mute or solo all its members.
 Press Unsolo all to clear track and folder solos. Use Save As to keep a copy
 for older versions. New projects use format 13.

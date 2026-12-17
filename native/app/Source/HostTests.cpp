@@ -5,6 +5,7 @@
 #include <iostream>
 #include <stdexcept>
 void checkEditing(const juce::File&);
+void checkPlaybackScroll(const juce::File&, const juce::File&);
 
 namespace
 {
@@ -301,12 +302,20 @@ int main(int argc,char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     try
     {
+        if (argc >= 2 && juce::String(argv[1]) == "--chase")
+        {
+            const auto cwd = juce::File::getCurrentWorkingDirectory();
+            checkPlaybackScroll(argc >= 3 ? cwd.getChildFile(juce::String::fromUTF8(argv[2])) : juce::File{},
+                                argc >= 4 ? cwd.getChildFile(juce::String::fromUTF8(argv[3])) : juce::File{});
+            return 0;
+        }
         if (argc>=2 && juce::String(argv[1])=="--edits")
         {
             checkEditing(argc==3 ? juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[2])) : juce::File{});
             return 0;
         }
         check(argc==2,"Pass the directory containing the 14 VST3 effects and AI Clean Guitar");
+        checkPlaybackScroll({}, {});
         verify(juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[1])),
                juce::File::getSpecialLocation(juce::File::tempDirectory));
         std::cout<<"Hosted effects, save, recall, playback and three signal taps passed\n";

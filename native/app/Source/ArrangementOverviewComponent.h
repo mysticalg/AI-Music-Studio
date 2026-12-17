@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ProjectModel.h"
+#include "PlaybackScroll.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
@@ -39,7 +40,7 @@ public:
 
     void refreshFromModel();
     void repaintPlayhead(int previousTick);
-    void followPlayhead();
+    void followPlayhead(LocatorMode mode);
     int lastPaintedTick = -1;
     void setHorizontalZoom(float pixelsPerBarIn);
     float getHorizontalZoom() const noexcept;
@@ -61,6 +62,7 @@ public:
 
     void paint(juce::Graphics& g) override;
     void resized() override;
+    void moved() override { setRulerY(juce::jmax(0, -getY())); }
     void mouseMove(const juce::MouseEvent& event) override;
     void mouseDown(const juce::MouseEvent& event) override;
     void mouseDrag(const juce::MouseEvent& event) override;
@@ -75,6 +77,9 @@ public:
     void filesDropped(const juce::StringArray& files, int x, int y) override;
 
 private:
+    friend struct PlaybackScrollChecks;
+    PlaybackScroll playbackScroll;
+    int headerWidthWithoutPadding() const { return hasTrackList ? 12 : 132; }
     enum class DragMode
     {
         none,

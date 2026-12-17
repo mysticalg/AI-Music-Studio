@@ -318,6 +318,7 @@ PianoRollComponent::PianoRollComponent(ProjectGetter projectGetterIn,
       selectedSectionIndexGetter(std::move(selectedSectionIndexGetterIn)),
       projectWriter(std::move(projectWriterIn))
 {
+    setOpaque(true);
     setWantsKeyboardFocus(true);
     controllerTargetLabel.setText("Lane", juce::dontSendNotification);
     controllerTargetLabel.setColour(juce::Label::textColourId, juce::Colour::fromRGB(210, 218, 228));
@@ -663,14 +664,14 @@ void PianoRollComponent::paint(juce::Graphics& g)
             g.fillRect(pianoWidth, y, contentBounds.getWidth() - pianoWidth, cellHeight);
 
             g.setColour(isBlackPitch(pitch) ? juce::Colour::fromRGB(28, 32, 38) : juce::Colour::fromRGB(42, 48, 58));
-            g.fillRect(0.0f, y, pianoWidth, cellHeight);
+            g.fillRect((float)playbackScroll.before, y, (float)keyboardWidth, cellHeight);
 
             g.setColour(juce::Colour::fromRGB(170, 180, 196));
             g.setFont(ui::font());
             g.drawText(pitchLabel(pitch),
-                       4,
+                       playbackScroll.before + 4,
                        juce::roundToInt(y),
-                       juce::roundToInt(pianoWidth) - 8,
+                       keyboardWidth - 8,
                        juce::roundToInt(cellHeight),
                        juce::Justification::centredLeft);
 
@@ -788,15 +789,15 @@ void PianoRollComponent::paint(juce::Graphics& g)
         g.setColour(juce::Colour::fromRGB(170, 180, 196));
         g.setFont(ui::font());
         g.drawText(juce::String(controllerBounds.second, controllerTargetEditsVelocity() || controllerTargetEditsPatternLane() ? 0 : 2),
-                   4,
+                   playbackScroll.before + 4,
                    juce::roundToInt(controllerLane.getY() + 2.0f),
-                   juce::roundToInt(pitchLaneWidth()) - 8,
+                   keyboardWidth - 8,
                    18,
                    juce::Justification::centredLeft);
         g.drawText(juce::String(controllerBounds.first, controllerTargetEditsVelocity() || controllerTargetEditsPatternLane() ? 0 : 2),
-                   4,
+                   playbackScroll.before + 4,
                    juce::roundToInt(controllerLane.getBottom() - 20.0f),
-                   juce::roundToInt(pitchLaneWidth()) - 8,
+                   keyboardWidth - 8,
                    18,
                    juce::Justification::centredLeft);
 
@@ -910,6 +911,15 @@ void PianoRollComponent::paint(juce::Graphics& g)
         }
     }
     if (showsNoteEditor()) drawRuler(g);
+    else if (const auto* section = currentSection())
+    {
+        const int tick = project().playheadTick - section->startTick;
+        if (tick >= 0)
+        {
+            g.setColour(kPlayheadColour);
+            g.drawVerticalLine(juce::roundToInt(tickToX(tick)), controllerLaneBounds().getY(), (float)getHeight());
+        }
+    }
 }
 
 void PianoRollComponent::moved()
@@ -921,16 +931,34 @@ void PianoRollComponent::moved()
     repaint(0,rulerY,getWidth(),26);
 }
 
+bool PianoRollComponent::isEditingTimeline() const
+{
+    if (interaction != Interaction::none || previewActive || pitchLanePreviewActive) return true;
+    if (auto* view = findParentComponentOfClass<juce::Viewport>())
+        return view->isMouseButtonDown(true);
+    return false;
+}
+
+void PianoRollComponent::chasePlayhead(bool chase, int sharedCentre)
+{
+    if (isEditingTimeline()) return;
+    const auto* section = chase ? currentSection() : nullptr;
+    playbackScroll.update(*this, section ? LocatorMode::chase : LocatorMode::off, keyboardWidth,
+                          [this] { updateContentSize(); },
+                          [this, section] { return tickToX(project().playheadTick - section->startTick); },
+                          sharedCentre);
+}
+
 void PianoRollComponent::repaintPlayback(int previousTick)
 {
-    if (!showsNoteEditor()) return;
     repaintMarker(previousTick);
     repaintMarker(project().playheadTick);
+    if (!showsNoteEditor()) return;
     // Include the ruler's left/right arrows when the cursor leaves the viewport.
     if (auto* viewport=findParentComponentOfClass<juce::Viewport>())
     {
         const auto area=viewport->getViewArea();
-        repaint(area.getX(),rulerY,juce::roundToInt(pitchLaneWidth())+20,26);
+        repaint(area.getX(),rulerY,20,26);
         repaint(area.getRight()-20,rulerY,20,26);
     }
 }
@@ -954,7 +982,7 @@ void PianoRollComponent::drawRuler(juce::Graphics& g)
     g.fillRect(0,rulerY,getWidth(),(int)rulerHeight());
     g.setFont(ui::font());
     g.setColour(juce::Colour(0xffb4c3d1));
-    g.drawText("BAR",5,rulerY,45,24,juce::Justification::centredLeft);
+    g.drawText("BAR",playbackScroll.before+5,rulerY,45,24,juce::Justification::centredLeft);
     int skip=1;
     while (durationToWidth(bar*skip)<43.f && skip<64) skip*=2;
     const auto from=juce::jmax(0,(int)((clip.getX()-pitchLaneWidth()-45)*kTicksPerBeat/cellWidth));
@@ -1022,6 +1050,7 @@ void PianoRollComponent::mouseMove(const juce::MouseEvent& event)
 
 void PianoRollComponent::mouseDown(const juce::MouseEvent& event)
 {
+    if (event.position.x < playbackScroll.before) return;
     if (!currentPattern()) return;
     if (showsNoteEditor() && event.position.y>=rulerY && event.position.y<rulerY+rulerHeight())
     {
@@ -1971,7 +2000,7 @@ void PianoRollComponent::updateContentSize()
     const auto minimumHeight = surfaceMode == SurfaceMode::controllerOnly
         ? juce::roundToInt(controllerHeaderHeight() + controllerLaneHeight())
         : 240;
-    setSize(juce::jmax(width, 800), juce::jmax(juce::roundToInt(height), minimumHeight));
+    setSize(juce::jmax(width + playbackScroll.after, 800), juce::jmax(juce::roundToInt(height), minimumHeight));
 }
 
 bool PianoRollComponent::showsNoteEditor() const noexcept
@@ -2009,7 +2038,7 @@ int PianoRollComponent::contentTickLength() const
 
 float PianoRollComponent::pitchLaneWidth() const
 {
-    return 56.0f;
+    return static_cast<float>(keyboardWidth + playbackScroll.before);
 }
 
 float PianoRollComponent::rulerHeight() const
