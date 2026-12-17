@@ -4,21 +4,19 @@ Make a beat, draw a bass line and open the mixer while the song keeps playing. M
 
 [![Mutagen covers featuring Firestarter](docs/assets/film/firestarter.jpg)](https://mysticalg.github.io/AI-Music-Studio/?cover=firestarter#covers)
 
-[Play the nine covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Watch Spectrum](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/features.html#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/features.html#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.6)
+[Play the nine covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Watch Spectrum](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/features.html#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/features.html#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.9)
 
-| Mutagen 0.4.6 | Installer | Portable |
+| Mutagen 0.4.9 | Installer | Portable |
 |---|---|---|
-| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-windows-x64.zip) |
-| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-macos-arm64.zip) |
-| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.6/Mutagen-v0.4.6-linux-x64.tar.gz) |
+| Windows x64 | [Windows EXE](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.9/Mutagen-v0.4.9-setup.exe) | [Windows ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.9/Mutagen-v0.4.9-windows-x64.zip) |
+| macOS on Apple silicon | [macOS PKG](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.9/Mutagen-v0.4.9-macos-arm64.pkg) | [Mac app ZIP](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.9/Mutagen-v0.4.9-macos-arm64.zip) |
+| Linux x64 on Ubuntu 24.04 | [Linux DEB](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.9/Mutagen-v0.4.9-linux-amd64.deb) | [Linux TAR.GZ](https://github.com/mysticalg/AI-Music-Studio/releases/download/v0.4.9/Mutagen-v0.4.9-linux-x64.tar.gz) |
 
 Download an **.aims** file beside any song on the [demo player](https://mysticalg.github.io/AI-Music-Studio/#covers) to explore its notes and mix. The updated Windows installer registers Mutagen for these projects. Double-click to open one, or use **File → Open Project** on any platform. Choose **Save As** to keep your version.
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
 ## Mutagen 0.4.9 · Audio To VST/Midi
-
-[0.4.9 source](https://github.com/mysticalg/AI-Music-Studio/tree/studio-v0.4.9) includes the importer. The downloads above stay on 0.4.6 while the new installers are tested.
 
 Have a recording but lost the sequence? Choose **File → Audio To VST/Midi...**, pick a WAV, FLAC, MP3 or AIFF file, then choose **Open in sequencer**. Solo a part, correct the notes and change its instrument. Choose **Save** to keep the result. You can also run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) offline.
 
