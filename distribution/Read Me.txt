@@ -1,4 +1,4 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.6
+MUTAGEN MUSIC STUDIO    /    Version 0.4.7
 
 Choose File > Demo Songs. Use Save As to keep your own copy.
 Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.
@@ -61,7 +61,10 @@ and master compressor controls, or right-click a selection to remove double note
 Try Linn Mix on the VEC kit menu for a layered kick, snare and gated room.
 Select LinnDrum / Studio to use separate dry hits. Step through articulations
 with the pad arrows. Eleven factory kits offer 541 articulations across MIDI 36–58.
-Try the Clean Guitar fretboard or add the Gated Room insert to a dry snare.
+Try Bridge lead in AI Clean Guitar. Select Arena stack and drag along a string
+to hear it slide. Change Technique to play a harmonic or a dead note. Dial in
+palm pressure with Tight rhythm or soften the attack with Nylon strings.
+Older guitar sessions use Original until you choose a new tone profile.
 The main Studio Kit contains another 59 original synthesized one-shots.
 The kit adds six sets of kicks, snares, claps, hats and percussion. No commercial
 sample libraries or external plug-ins are required. Instruments with optional

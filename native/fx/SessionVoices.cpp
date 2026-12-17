@@ -4,6 +4,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "ConsoleHardware.h"
 #include "FrameClock.h"
+#include "GuitarPerformance.h"
 #include <cmath>
 #include <array>
 
@@ -11,6 +12,8 @@ namespace
 {
 using namespace juce;
 using State = AudioProcessorValueTreeState;
+namespace gt = mutagen::guitar;
+
 using Rect = Rectangle<int>;
 constexpr float tau = MathConstants<float>::twoPi;
 enum Control
@@ -43,6 +46,15 @@ constexpr ControlSpec controls[] = {
     { "WAHSWEEP", "Touch", "Open the pedal further on a strong attack, then settle back." }
 };
 static_assert (std::size(controls) == numKnobs);
+constexpr ControlSpec handControls[] {
+    {"VARIATION", "Variation", "Vary pick direction, contact point, pitch and finger pressure. Repeats are reproducible."},
+    {"LEGATO", "Legato", "Connect close, softer notes with a hammer-on or pull-off. At zero, Auto always picks."},
+    {"SLIDETIME", "Slide time", "Time to travel from the previous fret in Slide mode, in milliseconds."},
+    {"CABINET", "Cabinet", "Blend the fitted body and speaker resonances into the selected guitar sound."},
+    {"STRUM", "Strum", "Milliseconds between adjacent strings in a simultaneous chord. Zero plays the notes together."}
+};
+constexpr float handDefaults[]{64.f,62.f,76.f,88.f,5.6f};
+constexpr int handSize=(int)std::size(handControls);
 using Settings = std::array<float,numKnobs>;
 struct Patch { const char* name; Settings p; };
 constexpr Patch patches[] {
@@ -264,6 +276,16 @@ public:
     std::atomic<int> program {0}, finger {-1}, sounding {-1}, pending {-1};
     std::atomic<bool> restoring {false};
     std::array<StringVoice,18> pool;
+    gt::Hand hand;
+    gt::Stack stack[2];
+    gt::Touch response;
+    std::atomic<float>* profileRaw=nullptr;
+    std::atomic<float>* gestureRaw=nullptr;
+    std::array<std::atomic<float>*,handSize> handRaw{};
+    std::array<std::atomic<int>,6> frets{};
+    std::atomic<int> stroke{gt::automatic}, pressedCourse{-1};
+    bool warm=false;
+    int tail=0;
     Cabinet cabinet[2];
     PedalFilter wah[2];
     float touch=0, touchDecay=0, pedalMix=0, damping=1, positionG=0;
@@ -289,11 +311,28 @@ public:
             list.add(std::make_unique<AudioParameterFloat>(ParameterID{d.id,1},d.label,r,patches[0].p[i]));
         }
         list.add(std::make_unique<AudioParameterBool>(ParameterID{"AUTOMATIONBYPASS",1},"Automation Bypass",false));
+        // Append controls after the original 22 entries. Old VST3 indices and
+        // programme numbers don't move, and absent controls select Original.
+        StringArray voices, gestures;
+        for(auto name:gt::profiles) voices.add(name);
+        for(auto name:gt::gestures) gestures.add(name);
+        list.add(std::make_unique<AudioParameterChoice>(ParameterID{"PROFILE",1},"Tone profile",voices,0));
+        list.add(std::make_unique<AudioParameterChoice>(ParameterID{"GESTURE",1},"Technique",gestures,0));
+        for(int j=0;j<handSize;++j)
+        {
+            const auto& spec=handControls[j];
+            auto range=j==2?NormalisableRange<float>(6.f,230.f,.1f):NormalisableRange<float>(0,j==4?18.f:100.f,.1f);
+            list.add(std::make_unique<AudioParameterFloat>(ParameterID{spec.id,1},spec.label,range,handDefaults[j]));
+        }
         return list;
     }
     Electric() : AudioProcessor(BusesProperties().withOutput("Output",AudioChannelSet::stereo(),true))
     {
         for(int i=0;i<numKnobs;++i) controlsRaw[i]=params.getRawParameterValue(controls[i].id);
+        profileRaw=params.getRawParameterValue("PROFILE");
+        gestureRaw=params.getRawParameterValue("GESTURE");
+        for(int j=0;j<handSize;++j)handRaw[j]=params.getRawParameterValue(handControls[j].id);
+        for(auto& f:frets)f.store(-1);
         params.addParameterListener("PRESET",this);
         startTimerHz(30);
     }
@@ -360,6 +399,20 @@ public:
             auto tree=ValueTree::fromXml(*xml);
             restoring.store(true);
             pending.store(-1);
+            // Reset the extension explicitly when recalling an old state
+            // into a running instrument which may have a different profile.
+            if(!tree.getChildWithProperty("id","PROFILE").isValid())
+            {
+                auto append=[&](const char* id,float value)
+                {
+                    ValueTree control("PARAM");
+                    control.setProperty("id",id,nullptr);
+                    control.setProperty("value",value,nullptr);
+                    tree.addChild(control,-1,nullptr);
+                };
+                append("PROFILE",0);append("GESTURE",0);
+                for(int j=0;j<handSize;++j)append(handControls[j].id,handDefaults[j]);
+            }
             params.replaceState(tree);
             program.store(jlimit(0,patchCount-1,(int)tree.getProperty("patch",0)));
             restoring.store(false);
@@ -369,6 +422,11 @@ public:
     {
         for(auto& v:pool) v.key=-1;
         for(auto& c:cabinet)c={};
+        hand.reset(hz);
+        for(auto& s:stack)s.prepare(hz);
+        warm=false;tail=0;
+        for(auto& f:frets)f.store(-1);
+        stroke.store(gt::automatic);pressedCourse.store(-1);
         for(auto& filter:wah) filter={};
         touch=0;
         bend.fill(0); wheel.fill(0); pedal.fill(false);
@@ -386,6 +444,13 @@ public:
 
     void startNote(int n,int ch,float vel,const Settings& p)
     {
+        if(response.profile!=gt::original)
+        {
+            hand.start(n,ch,vel,response,bend[(size_t)ch],ch==0?pressedCourse.load():-1);
+            touch=jmax(touch,vel);
+            warm=true;
+            return;
+        }
         auto* candidate=&pool[0];
         for(auto& v:pool)
         {
@@ -404,6 +469,7 @@ public:
         if(msg.isNoteOn()) startNote(msg.getNoteNumber(),ch,msg.getFloatVelocity(),p);
         else if(msg.isNoteOff())
         {
+            hand.stop(ch,msg.getNoteNumber(),pedal[ch]);
             for (auto& v:pool)
                 if(v.channel==ch && v.key==msg.getNoteNumber() && v.held)
                 {
@@ -416,12 +482,19 @@ public:
         else if(msg.isControllerOfType(64) || msg.isResetAllControllers())
         {
             pedal[ch]=msg.isSustainPedalOn();
+            if(!pedal[ch])hand.releasePedal(ch);
             if(!pedal[ch]) for(auto& v:pool) if(v.channel==ch && v.pedal) v.off(0);
             if(msg.isResetAllControllers()) wheel[ch]=bend[ch]=0;
         }
         else if(msg.isAllNotesOff() || msg.isAllSoundOff())
         {
             pedal[ch]=false;
+            hand.silence(ch,msg.isAllSoundOff());
+            if(msg.isAllSoundOff() && !hand.active())
+            {
+                tail=0;warm=false;
+                for(auto& s:stack){s.prepare(hz);s.setup(response,hz);}
+            }
             for(auto& v:pool)
                 if (v.channel==ch && v.key>=0)
                 {
@@ -439,6 +512,19 @@ public:
         Settings p;
         for(int i=0;i<numKnobs;++i) p[i]=controlsRaw[i]->load(std::memory_order_relaxed);
         if (const int n=pending.load(); isPositiveAndBelow(n,patchCount)) p=patches[n].p;
+        const auto snapshot=[](const std::atomic<float>* raw){return raw->load(std::memory_order_relaxed);};
+        auto& r0=response;
+        r0.profile=jlimit(0,(int)gt::profileCount-1,roundToInt(snapshot(profileRaw)));
+        r0.gesture=jlimit(0,(int)gt::gestureCount-1,roundToInt(snapshot(gestureRaw)));
+        r0.variation=snapshot(handRaw[0])*.01f;
+        r0.legato=snapshot(handRaw[1])*.01f;
+        r0.slideMs=snapshot(handRaw[2]);r0.cabinet=snapshot(handRaw[3])*.01f;
+        r0.strumMs=snapshot(handRaw[4]);
+        r0.point=.01f*p[position];r0.hard=.01f*p[hardness];r0.mute=.01f*p[palm];
+        r0.wear=.01f*p[wear];r0.sustain=.01f*p[ring];r0.release=.01f*p[releaseTime];r0.fret=.01f*p[fret];
+        r0.width=.01f*p[spread];r0.bridge=.01f*p[pickup];r0.tone=.01f*p[tone];
+        r0.body=.01f*p[body];r0.drive=.01f*p[drive];
+        for(auto& s:stack)s.setup(r0,hz);
         const auto mix=p[pickup]*.01f;
         const auto colour=pickupCut(1240.f+p[tone]*p[tone]*1.01f,hz);
         const auto wood=p[body]*.014f, gain=1.f+.021f*p[drive];
@@ -456,6 +542,7 @@ public:
         const int pressed=finger.load();
         if(pressed!=lastFinger)
         {
+            if(lastFinger>=0)hand.stop(0,lastFinger,false);
             for(auto& v:pool)if(!v.channel && v.key>=0)v.off(.01f*p[fret]);
             if(pressed>=0)startNote(pressed,0,.8f,p);
             lastFinger=pressed;
@@ -488,6 +575,25 @@ public:
                 }
             left=cabinet[0].process(left,dcCut,midCut,loCut,currentTone,wood,gain);
             right=cabinet[1].process(right,dcCut,midCut,loCut,currentTone,wood,gain);
+            if(warm || tail>0)
+            {
+                float a=0,b=0,force=0;
+                bool on=false;
+                for(auto& v:hand.strings)
+                    if(v.note>=0)
+                    {
+                        on=true;
+                        auto value=v.next(p[fine]+bend[v.channel],p[vibrato]+wheel[v.channel],phase);
+                        a+=value*v.left;b+=value*v.right;
+                        force+=v.touchEnergy*v.touchEnergy;
+                    }
+                if(on)tail=(int)(hz*.035f);
+                else { warm=false; if(tail>0)--tail; }
+                force=std::sqrt(force);
+                left+=stack[0].next(a,r0.cabinet,sm,force);
+                right+=stack[1].next(b,r0.cabinet,sm,force);
+            }
+            ++hand.frame;
             pedalMix+=sm*(wet-pedalMix);
             damping+=sm*(inverseQ-damping);
             positionG+=sm*(baseG+swingG*touch-positionG);
@@ -502,6 +608,15 @@ public:
             r[i]=right*currentVolume;
         }
         midi.clear();
+        std::array<int,6> display{-1,-1,-1,-1,-1,-1};
+        int minAge=std::numeric_limits<int>::max();
+        for(const auto& v:hand.strings)if(v.note>=0 && v.held && v.age>0)
+        {
+            display[(size_t)v.course]=v.note;
+            if(v.age<minAge){minAge=v.age;newest=v.note;}
+        }
+        for(int j=0;j<6;++j)frets[j].store(display[j],std::memory_order_relaxed);
+        stroke.store(minAge==std::numeric_limits<int>::max()?gt::automatic:hand.lastMove);
         sounding.store(newest);
     }
     bool hasEditor() const override { return true; }
@@ -516,7 +631,15 @@ struct GuitarPanel final : AudioProcessorEditor
     Electric& guitar;
     mutagenConsole::Feel look;
     TooltipWindow tips {this,580};
-    ComboBox patch;
+    ComboBox patch,profiles,techniques;
+    using Selection=State::ComboBoxAttachment;
+    std::unique_ptr<Selection> profileLink,gestureLink;
+    std::array<Slider,handSize> touchControls;
+    std::array<std::unique_ptr<State::SliderAttachment>,handSize> handLinks;
+    Rect handPanel,profileArea,pickingPanel;
+    std::array<int,6> pressed{-1,-1,-1,-1,-1,-1};
+    int moving=gt::automatic;
+    bool original=true;
     TextButton previous {"<"}, next {">"}, suspend {"Bypass automation"};
     std::unique_ptr<State::ButtonAttachment> bypass;
     std::array<Slider,numKnobs> knobs;
@@ -568,12 +691,51 @@ struct GuitarPanel final : AudioProcessorEditor
             s.setTextValueSuffix(j==fine || j==vibrato?" ct":j==vibratoRate?" Hz":"%");
             s.setDoubleClickReturnValue(true,patches[guitar.getCurrentProgram()].p[j]);
         }
+        for(auto name:gt::profiles) profiles.addItem(name,profiles.getNumItems()+1);
+        for(auto name:gt::gestures) techniques.addItem(name,techniques.getNumItems()+1);
+        for(auto* menu:{&profiles,&techniques})
+        {
+            menu->setScrollWheelEnabled(false);
+            addAndMakeVisible(*menu);
+        }
+        profiles.setName("Tone profile");techniques.setName("Technique");
+        profiles.setTooltip("Choose a guitar response. Original recalls the earlier string model.");
+        techniques.setTooltip("Auto picks and connects close notes. Use a MIDI automation lane to change a stroke or slide.");
+        profileLink=std::make_unique<Selection>(guitar.params,"PROFILE",profiles);
+        gestureLink=std::make_unique<Selection>(guitar.params,"GESTURE",techniques);
+        for(int j=0;j<handSize;++j)
+        {
+            auto& s=touchControls[j];const auto& spec=handControls[j];
+            s.setName(spec.label);s.setTooltip(spec.info);
+            s.setSliderStyle(Slider::RotaryHorizontalVerticalDrag);
+            s.setRotaryParameters(MathConstants<float>::pi*1.23f,MathConstants<float>::pi*2.77f,true);
+            s.setTextBoxStyle(Slider::TextBoxBelow,false,78,19);
+            s.setColour(Slider::rotarySliderFillColourId,accent);
+            s.setColour(Slider::textBoxOutlineColourId,Colours::transparentBlack);
+            s.setColour(Slider::textBoxBackgroundColourId,Colour(0xff13191d));
+            s.setColour(Slider::textBoxTextColourId,ink);
+            addAndMakeVisible(s);
+            handLinks[j]=std::make_unique<State::SliderAttachment>(guitar.params,spec.id,s);
+            s.setNumDecimalPlacesToDisplay(1);s.setTextValueSuffix(j==2 || j==4?" ms":"%");
+            s.setDoubleClickReturnValue(true,handDefaults[j]);
+        }
+        profiles.onChange=[this]{showProfile();};
+        techniques.onChange=[this]{repaint(handPanel);};
+        showProfile();
         setResizable(true,true);
-        setResizeLimits(800,446,1180,730);
-        setSize(928,490);
+        setResizeLimits(800,574,1230,875);
+        setSize(934,636);
+        updateFrame();
         frames.start(*this,[this] { if (isShowing()) updateFrame(); });
     }
     ~GuitarPanel() override {frames.stop();guitar.finger.store(-1);setLookAndFeel(nullptr);}
+    void showProfile()
+    {
+        original=guitar.profileRaw->load()<.5f;
+        techniques.setEnabled(!original);
+        for(auto& s:touchControls)s.setEnabled(!original);
+        repaint(handPanel);repaint(pickingPanel);repaint(board);
+    }
     void choose(int delta)
     {
         patch.setSelectedItemIndex((patch.getSelectedItemIndex()+delta+patchCount)%patchCount,sendNotificationSync);
@@ -587,7 +749,15 @@ struct GuitarPanel final : AudioProcessorEditor
             patch.setSelectedItemIndex(current,dontSendNotification);
             for(int i=0;i<numKnobs;++i)knobs[i].setDoubleClickReturnValue(true,patches[current].p[i]);
         }
-        if(note!=played){played=note;repaint(board);}
+        const auto move=guitar.stroke.load();
+        bool dirty=move!=moving || note!=played;
+        for(int i=0;i<6;++i)
+        {
+            auto v=guitar.frets[i].load(std::memory_order_relaxed);
+            if(pressed[i]!=v){dirty=true;pressed[i]=v;}
+        }
+        if(original!=(guitar.profileRaw->load()<.5f))showProfile();
+        if(dirty){moving=move;played=note;repaint(board);}
     }
     void resized() override
     {
@@ -599,6 +769,22 @@ struct GuitarPanel final : AudioProcessorEditor
         next.setBounds(row.removeFromLeft(38));
         suspend.setBounds(row.removeFromRight(157));
         b.reduce(10,6);
+        auto bottom=b.removeFromBottom(b.getHeight()/4);
+        handPanel=bottom.removeFromLeft(bottom.getWidth()/2).reduced(3,3);
+        pickingPanel=bottom.reduced(3,3);
+        profileArea=handPanel.reduced(14,10);
+        auto choices=profileArea.withTrimmedTop(31);
+        choices.removeFromBottom(25);
+        auto left=choices.removeFromLeft(choices.getWidth()/2);
+        profiles.setBounds(left.reduced(0,1).withTrimmedRight(4));
+        techniques.setBounds(choices.reduced(0,1).withTrimmedLeft(4));
+        auto strip=pickingPanel.reduced(11,7).withTrimmedTop(34);
+        const int knobWidth=strip.getWidth()/handSize;
+        for(auto& knob:touchControls)
+        {
+            knob.setTextBoxStyle(Slider::TextBoxBelow,false,jmin(78,knobWidth-3),19);
+            knob.setBounds(strip.removeFromLeft(knobWidth));
+        }
         for(int index=0;index<6;++index)
         {
             int gx=index%2, gy=index/2;
@@ -635,14 +821,27 @@ struct GuitarPanel final : AudioProcessorEditor
             for(int i=4*j;i<4*j+4;++i)
                 label(controls[i].label,knobs[i].getBounds().withHeight(19).translated(0,-19),ink,14);
         }
+        mutagenConsole::panel(g,handPanel);
+        mutagenConsole::panel(g,pickingPanel);
+        label("TONE PROFILE",profiles.getBounds().withHeight(20).translated(0,-25),accent,12,Justification::centredLeft,true);
+        label("TECHNIQUE",techniques.getBounds().withHeight(20).translated(0,-25),original?muted:accent,12,Justification::centredLeft,true);
+        const auto help=original?"Choose a profile to play with string articulations.":
+                          techniques.getSelectedItemIndex()==gt::slide?"Join adjacent notes to slide between frets.":
+                          "Automate Technique to change stroke by stroke.";
+        label(help,profileArea.withTrimmedTop(profileArea.getHeight()-21),muted,13,Justification::centredLeft);
+        label("PLAYING STYLE",pickingPanel.reduced(14,3).removeFromTop(18),original?muted:accent,12,Justification::centredLeft,true);
+        for(int i=0;i<handSize;++i)
+            label(handControls[i].label,touchControls[i].getBounds().withHeight(19).translated(0,-19),original?muted:ink,14);
         mutagenConsole::panel(g,board);
         auto caption=board.reduced(17,11).withWidth(108);
         caption.removeFromTop(3);
         label("FRETBOARD",caption.removeFromTop(20),accent,12,Justification::centredLeft,true);
         label(played<0?"Play a note":MidiMessage::getMidiNoteName(played,true,true,4),
               caption.removeFromTop(26),ink,16,Justification::centredLeft,true);
-        label("Click or drag",caption.removeFromTop(22),muted,13,Justification::centredLeft);
-        label("across frets",caption.removeFromTop(16),muted,13,Justification::centredLeft);
+        if(!original && moving!=gt::automatic)
+            label(gt::gestures[moving],caption.removeFromTop(22),accent,13,Justification::centredLeft,true);
+        else label("Click or drag",caption.removeFromTop(22),muted,13,Justification::centredLeft);
+        if(original || moving==gt::automatic)label("across frets",caption.removeFromTop(16),muted,13,Justification::centredLeft);
         auto frets=neckArea;
         g.setColour(Colour(0xff151c20));g.fillRoundedRectangle(frets.toFloat(),5);
         for(int i=0;i<13;++i)
@@ -662,7 +861,13 @@ struct GuitarPanel final : AudioProcessorEditor
             const float y=frets.getY()+(j+.5f)*frets.getHeight()/6;
             g.setColour(Colour(0xffbec3ca).withAlpha(.56f));
             g.drawLine((float)frets.getX()+3,y,(float)frets.getRight()-4,y,.7f+.187f*j);
-            int fretIndex=played-strings[j];
+            int fretIndex=(original?played:pressed[5-j])-strings[j];
+            if(!original && fretIndex>=13)
+            {
+                const auto f=Rect(frets.getRight()-32,roundToInt(y)-8,29,16);
+                g.setColour(accent);g.fillRoundedRectangle(f.toFloat(),4);
+                label(String(fretIndex),f,Colour(0xff123735),12,Justification::centred,true);
+            }
             if(isPositiveAndBelow(fretIndex,13))
             {
                 g.setColour(accent);
@@ -680,6 +885,7 @@ struct GuitarPanel final : AudioProcessorEditor
             auto row=(p.y-neckArea.getY())*6/neckArea.getHeight();
             auto col=(p.x-neckArea.getX())*13/neckArea.getWidth();
             note=strings[row]+col;
+            guitar.pressedCourse.store(5-row);
         }
         if (dragged!=note){dragged=note;guitar.finger.store(note);}
     }

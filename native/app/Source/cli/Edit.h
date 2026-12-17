@@ -194,6 +194,8 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
         t.themeColourSlot = (int)p.tracks.size();
         if (op.hasProperty("preset"))
             t.vstiStateBase64 = lib.preset(t.instrument, op["preset"]);
+        if (t.instrument == "AI Clean Guitar")
+            t.vstiParameters.set("Tone profile", 20.0);
         p.tracks.push_back(t);
         return;
     }
@@ -321,6 +323,8 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
             require(lib.info(voice.rackVst).description.isInstrument, "Expected an instrument");
             if (op.hasProperty("preset"))
                 voice.vstiStateBase64 = lib.preset(voice.rackVst, op["preset"]);
+            if (voice.rackVst == "AI Clean Guitar")
+                voice.vstiParameters.set("Tone profile", 20.0);
         }
         addRack(p, lib, voice.rackVst, true);
         if (t.rackVst != voice.rackVst)
@@ -346,7 +350,14 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
         keys(op, "track preset");
         t.vstiStateBase64 = lib.preset(id, op["preset"]);
         t.vstiStatePath.clear();
-        t.vstiParameters.clear();
+        // Guitar programmes change the original 20 knobs. Keep explicit
+        // playing-style overrides just as the instrument's preset menu does.
+        juce::NamedValueSet playing;
+        if (id == "AI Clean Guitar")
+            for (auto key : { "Tone profile", "Technique", "Variation", "Legato", "Slide time", "Cabinet", "Strum" })
+                if (t.vstiParameters.contains(key))
+                    playing.set(key, t.vstiParameters[key]);
+        t.vstiParameters = std::move(playing);
     }
     else if (action == "recall")
     {

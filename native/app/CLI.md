@@ -92,6 +92,30 @@ All track indexes are zero based. Ticks are integers at 480 per quarter note. A 
 | `master` | Set `volume` (0–2) or `ceiling_db` (−12 to 0, zero disables limiting). |
 | `range` | Set locators `start` and exclusive `end`. Extend these when arranging beyond the initial bar. |
 
+## Guitar articulation
+
+New `AI Clean Guitar` tracks start on Studio electric. Earlier sessions without a profile keep Original. Guitar preset changes keep the seven explicit playing-style overrides. You can set or automate these parameters on a track using the usual 0–100 scale.
+
+| Parameter | Value |
+| --- | --- |
+| Tone profile | 0 Original, 20 Studio electric, 40 Nylon strings, 60 Arena stack, 80 Tight rhythm, 100 Singing lead |
+| Technique | Use the index times 100/7. In order from 0 to 7 these are Auto, Downstroke, Upstroke, Hammer-on, Pull-off, Slide, Harmonic, Dead note. |
+| Variation, Legato, Cabinet | Percentages |
+| Slide time | 0–100 maps linearly to 6–230 ms. Use 31.25 for 76 ms. |
+| Strum | 0–100 maps to 0–18 ms between notes struck on the same tick. A value of 0 leaves their attacks simultaneous. |
+
+For example, play two connected notes, then a harmonic. The short ramps select the new stroke just before each note.
+
+```json
+[
+  {"op":"track","instrument":"AI Clean Guitar","preset":"Bridge lead"},
+  {"op":"params","track":0,"values":{"Tone profile":100,"Variation":68,"Slide time":31.25}},
+  {"op":"pattern","track":0,"id":"A","length":1920,"notes":[[0,488,47,111],[480,560,52,93],[1200,540,52,98]]},
+  {"op":"automation","track":0,"target":"vsti_parameter:Technique","points":[[0,0],[452,0],[456,71.42857],[1172,71.42857],[1176,85.71429]]},
+  {"op":"range","start":0,"end":1920}
+]
+```
+
 ## Tempo and swing
 
 Set `swing` on a `tempo` operation. The project grid sets the subdivision. In the editor select **Sync** or send `"Timing Mode":100` in the insert values. Delay, Rhythm Gate, Chorus, Flanger, Phaser, Reverb and Gated Room follow the song clock in both playback and offline renders. Use `"Timing Mode":0` for free timing. For example, this batch adds the new gated snare preset on track 0.
@@ -157,7 +181,7 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 `--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
 
 ```json
-{"schema":1,"ok":true,"data":{"version":"0.4.6","project_version":13}}
+{"schema":1,"ok":true,"data":{"version":"0.4.7","project_version":13}}
 ```
 
 ```json
