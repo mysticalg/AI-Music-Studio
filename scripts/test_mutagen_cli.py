@@ -557,6 +557,18 @@ class Studio(unittest.TestCase):
         self.cli("render", "kit.aims", "--out", "bar.wav", "--start", 480, "--end", 1440)
         self.assertTrue(pcm[24000 * 6:72000 * 6] == self.pcm("bar.wav"), "Pre-roll changed the kit")
 
+    def test_generated_instrument_banks_are_repeatable(self):
+        # Use separate host processes so each one builds its own sample banks.
+        self.cli("create", "--out", "acoustic.aims", "--ops", "-", ops=[
+            dict(op="track", instrument="AI Piano", preset="Felt Upright"),
+            dict(op="pattern", track=0, id="keys", length=960,
+                 notes=[[0, 400, 60, 90], [480, 400, 64, 101]]),
+            dict(op="track", instrument="AI Bass Guitar", preset="Round Bass"),
+            dict(op="pattern", track=1, id="bass", length=960, notes=[[240, 680, 36, 99]])])
+        for name in ("first.wav", "second.wav"):
+            self.cli("render", "acoustic.aims", "--out", name, "--end", 960, "--check-signal")
+        self.assertTrue(self.pcm("first.wav") == self.pcm("second.wav"), "Generated banks changed on load")
+
     def test_stems_sound_and_signal(self):
         self.create("patch.aims")
         self.cli("create", "--out", "empty.aims")
