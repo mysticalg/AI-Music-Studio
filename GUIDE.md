@@ -88,7 +88,7 @@ Set the grid to eighth notes, the tempo to 120 and both sides of Delay to **1/8*
 
 ## Audio To VST/Midi
 
-This preview is in the development source. It is separate from the 0.4.8 downloads.
+This preview is in the development source. It is separate from the 0.4.8 downloads. The development build adds 40 effect presets for delay, reverb, chorus, flanger, phaser and compression. You can use all 125 presets when mixing by hand.
 
 Choose **File → Audio To VST/Midi...** and pick a WAV, MP3, FLAC or AIFF file. Select the parts and effects to estimate. Leave the tempo blank for automatic detection or enter a known BPM. Choose **Open in sequencer**. Mutagen prompts you about unsaved edits before replacing your arrangement. The result opens as a new, unsaved project. Choose **Save** to keep it as an `.aims` file.
 
@@ -106,7 +106,7 @@ For **Extract Audio Stems**, install Demucs separately. Mutagen asks that Python
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Ten editable songs, 19 instruments with 178 programs, 14 effects with 85 presets, 10 modeled kits and the Studio Kit with 59 original samples
+- Mutagen 0.4.8 includes ten editable songs, 19 instruments with 178 programs, 14 effects with 85 presets, 10 modeled kits and the Studio Kit with 59 original samples
 
 ## Build from source on Windows
 

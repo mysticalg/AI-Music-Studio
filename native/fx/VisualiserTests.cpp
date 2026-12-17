@@ -82,7 +82,9 @@ void check(int id,File directory,int pictures)
         p->setRateAndBufferSizeDetails(48000,256);
         p->prepareToPlay(48000,256);
     }
-    require(fx->getNumPrograms()==(id==113?7:6),"Expected the factory programs");
+    static constexpr int programCounts[] = {12,14,14,9,9,6,6,18,6,6,6,6,6,7};
+    const int programs = fx->getNumPrograms();
+    require(programs==programCounts[id-100],"Unexpected factory program count for "+String(product));
     const auto defaults=values(*fx);
     std::vector<std::vector<float>> seen;
     StringArray titles;
@@ -99,8 +101,8 @@ void check(int id,File directory,int pictures)
         seen.push_back(parameters);
         MemoryBlock saved;
         fx->getStateInformation(saved);
-        fx->setCurrentProgram((i+1)%6);
-        blind->setCurrentProgram((i+1)%6);
+        fx->setCurrentProgram((i+1)%programs);
+        blind->setCurrentProgram((i+1)%programs);
         fx->setStateInformation(saved.getData(),(int)saved.getSize());
         blind->setStateInformation(saved.getData(),(int)saved.getSize());
         require(fx->getCurrentProgram()==i,"Wrong program after state recall");
