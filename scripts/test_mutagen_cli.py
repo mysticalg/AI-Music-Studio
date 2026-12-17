@@ -65,7 +65,7 @@ class Studio(unittest.TestCase):
         self.assertEqual((info["left_ms"], info["right_ms"]), (167, 241))
         self.assertEqual((info["chorus"], info["reverb"]), ("Astral Chorus", "Off"))
         self.assertFalse(list(self.cwd.glob("*.aims")))
-        dest = self.cwd / "editable.aims"
+        dest = self.cwd / "Café – éditable.aims"
         self.cli(*opts, "--out", dest)
         original = dest.read_bytes()
         self.cli(*opts, "--out", dest, code=3)
