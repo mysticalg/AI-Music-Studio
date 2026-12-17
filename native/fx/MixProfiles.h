@@ -81,4 +81,19 @@ inline constexpr Dynamics dynamics[]={
  {"el8","EL8 Distressor Dist 3",11,-18,6,4.5f,82,3.1f,.77f},
  {"finalizer","TC Finalizer 96K",12,-15,2.2f,7,145,1.35f,1.f}
 };
+
+// Reference renders of the built-in models at 44.1 kHz. Step timings are
+// measured in ms at a common 4:1 ratio and -22 dB threshold. Crest changes
+// are dB at the factory settings, relative to the dry snare and bass.
+struct DynamicsResponse
+{
+    double attack63, short50, long50, long90, snareCrest, bassCrest;
+};
+inline constexpr DynamicsResponse measuredDynamics[] = {
+    {.39, 98.71, 229.91, 458.46, 3.50, -1.42},   {12.49, 63.92, 75.42, 942.59, 4.18, 2.57},
+    {.18, 209.37, 209.37, 692.20, 1.94, -1.46},  {7.12, 47.94, 47.94, 86.28, 3.86, 2.06},
+    {27.98, 106.92, 238.75, 474.81, 2.10, 1.26}, {2.47, 339.09, 360.61, 964.15, 3.74, -1.01},
+    {14.92, 120.63, 120.63, 370.09, 3.96, 3.15}, {.09, 94.26, 159.57, 400.48, 1.19, -2.26},
+    {5.28, 103.95, 104.01, 264.97, 4.11, .96},   {6.55, 290.43, 290.45, 934.24, 4.10, .44},
+    {5.08, 69.57, 80.27, 243.49, 3.77, .91},     {2.06, 80.88, 80.88, 250.93, 2.24, .70}};
 } // namespace mutagenFX
