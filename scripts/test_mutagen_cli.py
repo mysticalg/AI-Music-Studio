@@ -542,6 +542,21 @@ class Studio(unittest.TestCase):
         self.cli("render", "test.aims", "--out", "test.wav", code=3)
         self.cli("render", "test.aims", "--start", 2000, "--out", "bad.wav", code=4)
 
+    def test_offline_drum_render_is_repeatable(self):
+        # The 909 snare and hats use noise. Each export must initialise the
+        # instrument in offline mode, including when pre-rolling a range.
+        self.cli("create", "--bpm", 120, "--out", "kit.aims", "--ops", "-", ops=[
+            dict(op="track", instrument="AI Drum Machine", preset="Classic 909"),
+            dict(op="pattern", track=0, id="kit", length=1920,
+                 notes=[[0, 100, 36, 108], [240, 75, 41, 98], [480, 92, 38, 113],
+                        [720, 80, 41, 88], [960, 90, 36, 113], [1440, 90, 38, 101]])])
+        for name in ("first.wav", "second.wav"):
+            self.cli("render", "kit.aims", "--out", name, "--end", 1920, "--check-signal")
+        pcm = self.pcm("first.wav")
+        self.assertTrue(pcm == self.pcm("second.wav"), "Repeated drum exports differ")
+        self.cli("render", "kit.aims", "--out", "bar.wav", "--start", 480, "--end", 1440)
+        self.assertTrue(pcm[24000 * 6:72000 * 6] == self.pcm("bar.wav"), "Pre-roll changed the kit")
+
     def test_stems_sound_and_signal(self):
         self.create("patch.aims")
         self.cli("create", "--out", "empty.aims")

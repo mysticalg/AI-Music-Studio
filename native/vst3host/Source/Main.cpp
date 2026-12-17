@@ -546,10 +546,12 @@ public:
                   double startupSampleRate,
                   int startupBufferSize,
                   const juce::String& startupAudioDeviceType,
-                  const juce::String& startupAudioOutputDeviceName)
+                  const juce::String& startupAudioOutputDeviceName,
+                  bool offlineRenderEnabled = false)
         : appSettings(settings),
           keyboardComponent(keyboardState, juce::MidiKeyboardComponent::horizontalKeyboard),
           bridgeMode(bridgeModeEnabled),
+          offlineRender(offlineRenderEnabled),
           managedStateFile(startupStatePath.isNotEmpty() ? juce::File(startupStatePath) : juce::File())
     {
         // A first use in the callback would query the environment and allocate
@@ -5705,6 +5707,9 @@ private:
         }
 
         instance->disableNonMainBuses();
+        // Declare the mode before JUCE sets up VST3 processing. In particular,
+        // drum noise and random attacks must repeat between offline bounces.
+        instance->setNonRealtime(offlineRender);
         instance->setRateAndBufferSizeDetails(currentSampleRate, currentBlockSize);
         instance->prepareToPlay(currentSampleRate, currentBlockSize);
         instance->suspendProcessing(false);
@@ -9727,6 +9732,7 @@ private:
     std::unique_ptr<juce::FileChooser> fileChooser;
     std::unique_ptr<HostCommandServer> commandServer;
     bool bridgeMode = false;
+    const bool offlineRender;
     bool audioInitialised = false;
     juce::File managedStateFile;
 
@@ -10161,7 +10167,8 @@ namespace
                                                         startupSampleRate,
                                                         startupBufferSize,
                                                         startupAudioDeviceType,
-                                                        startupAudioOutputDeviceName);
+                                                        startupAudioOutputDeviceName,
+                                                        offlineSettings != nullptr);
         }
 
         juce::String command(const juce::String& requestLine)
