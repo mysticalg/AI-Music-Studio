@@ -4,7 +4,7 @@ Make a beat, draw a bass line and open the mixer while the song keeps playing. M
 
 [![Mutagen covers featuring Firestarter](docs/assets/film/firestarter.jpg)](https://mysticalg.github.io/AI-Music-Studio/?cover=firestarter#covers)
 
-[Play the ten covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Watch Spectrum](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/features.html#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/features.html#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.9)
+[Play the nine covers](https://mysticalg.github.io/AI-Music-Studio/#covers) · [Watch Spectrum](https://mysticalg.github.io/AI-Music-Studio/features.html#spectrum) · [Compare the effects](https://mysticalg.github.io/AI-Music-Studio/features.html#effects) · [Play the instruments](https://mysticalg.github.io/AI-Music-Studio/features.html#instruments) · [User guide](GUIDE.md) · [Release notes and checksums](https://github.com/mysticalg/AI-Music-Studio/releases/tag/v0.4.9)
 
 | Mutagen 0.4.9 | Installer | Portable |
 |---|---|---|
@@ -52,8 +52,6 @@ Mutagen opens older projects. Use **Save As** if you still need the original in 
 ## Play the cover sessions
 
 [Play Firestarter](https://mysticalg.github.io/AI-Music-Studio/?cover=firestarter#covers) by The Prodigy and [open the 23-track project](https://mysticalg.github.io/AI-Music-Studio/projects/firestarter.aims?v=0f8d28e6620c). Solo the **Breakbeat** folder with **Prodigy Bass** and press **F5** to see how they fit together. Open the last two tracks to edit the [synthesised vocal parts](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html#vocal).
-
-[Hear Still of the Night](https://mysticalg.github.io/AI-Music-Studio/?cover=still-of-the-night#covers), an instrumental cover of Whitesnake, and [open the 16-track project](https://mysticalg.github.io/AI-Music-Studio/projects/still-of-the-night.aims?v=a8a24a5b10ef) in Mutagen 0.4.9. Solo **Left stack** and **Right stack** to compare the pick attacks. At 1:08, bring in **Pinch and amp return** to hear the harmonic rise over the sustained chord.
 
 [Listen to Axel F](https://mysticalg.github.io/AI-Music-Studio/?cover=axel-f#covers) and [open the editable project](https://mysticalg.github.io/AI-Music-Studio/projects/axel-f.aims). Explore the theme across 31 tracks, from the opening synth line to the layered percussion and bass.
 

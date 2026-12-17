@@ -64,9 +64,7 @@ The profiles use measurements of attack, sustain and frequency balance to guide 
 
    Choose **Output ceiling (sample peak)** to catch transient peaks after the master fader, DC cut and width. The ten songs use −1.5 dBFS. Both channels share one gain envelope with instant attack and a 40 ms release. The ceiling adds no lookahead delay. Leave extra headroom for intersample peaks and lossy encoding. All three controls are saved with the project, apply to WAV export and follow Master bypass. Earlier sessions open at 100% width with DC removal off and retain any saved ceiling.
 
-The [Covers player](https://mysticalg.github.io/AI-Music-Studio/#covers) starts with **Firestarter**. Press **Play all** to hear the ten covers, or click a waveform to skip ahead. Download the **.aims** beside any track and open it in Mutagen. The projects use factory sounds, so some drum kits and effects differ from the online mixes.
-
-In the [Still of the Night instrumental](https://mysticalg.github.io/AI-Music-Studio/?cover=still-of-the-night#covers), mute **Cabinet air** to soften the pick attack. At 1:08 mute **Pinch and amp return** to hear which part of the sustained note comes from the two rhythm guitars.
+The [Covers player](https://mysticalg.github.io/AI-Music-Studio/#covers) starts with **Firestarter**. Press **Play all** to hear the nine covers, or click a waveform to skip ahead. Download the **.aims** beside any track and open it in Mutagen. The projects use factory sounds, so some drum kits and effects differ from the online mixes.
 
 ## Compare the effects
 
