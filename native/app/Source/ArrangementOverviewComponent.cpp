@@ -692,6 +692,7 @@ ArrangementOverviewComponent::ArrangementOverviewComponent(ProjectGetter project
       toolGetter(std::move(toolGetterIn)),
       toolModeChangeCallback(std::move(toolModeChangeCallbackIn))
 {
+    setOpaque(true);
     setWantsKeyboardFocus(true);
     updateContentSize();
 }
@@ -817,6 +818,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
 
     const auto& state = displayedProject();
     const auto headerWidth = laneHeaderWidth();
+    const auto visible = g.getClipBounds().toFloat().expanded(36.0f, 1.0f);
     const auto topHeight = rulerHeight();
     const auto selectedSectionIndex = selectedSectionGetter != nullptr ? selectedSectionGetter() : -1;
     const auto projectBarTicks = ticksPerBar(state);
@@ -837,6 +839,12 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
     float currentY = topHeight;
     for (const auto& row : displayRows)
     {
+        if (currentY > visible.getBottom()) break;
+        if (currentY + laneHeight() < visible.getY())
+        {
+            currentY += laneHeight();
+            continue;
+        }
         const auto bounds = juce::Rectangle<float>(0, currentY, (float)getWidth(), laneHeight());
         if (row.folder >= 0)
         {
@@ -864,7 +872,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
             }
             g.setColour(juce::Colour(0xffb4cce4));
             g.setFont(ui::strongFont());
-            auto label = bounds.withTrimmedLeft(hasTrackList ? headerWidth + 6 : 6);
+            auto label = bounds.withTrimmedLeft(hasTrackList ? headerWidth + 6 : playbackScroll.before + 6.f);
             if (folder.collapsed) label = label.withTrimmedBottom(juce::jmin(10.f, laneHeight()*0.25f));
             g.drawText(folder.name, label, juce::Justification::centredLeft, true);
         }
@@ -889,7 +897,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
                 auto label = automation ? automationTargetLabel(track, row.automationTarget) : track.name;
                 if (label.isEmpty()) label = "Track " + juce::String(row.track+1);
                 if (bypassed) label << " (Byp)";
-                const int inset = automation ? 14 : 6;
+                const int inset = playbackScroll.before + (automation ? 14 : 6);
                 g.drawText(label, inset, juce::roundToInt(currentY), juce::roundToInt(headerWidth)-inset-2,
                            juce::roundToInt(laneHeight()), juce::Justification::centredLeft, true);
             }
@@ -900,7 +908,6 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
     }
 
     const auto totalBars = displayedBarCount();
-    const auto visible = g.getClipBounds().toFloat().expanded(36.0f, 1.0f);
     int rulerStep = 1;
     while (rulerStep * pixelsPerBar < 34.0f && rulerStep < 128)
         rulerStep *= 2;
@@ -1024,8 +1031,9 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
         if (!juce::isPositiveAndBelow(section.trackIndex, static_cast<int>(state.tracks.size())))
             continue;
 
-        if (tickToX(section.startTick) > visible.getRight()
-            || tickToX(section.startTick+clipLengthTicks(section,state))+14.f < visible.getX()) continue;
+        const auto top = trackClipTop(section.trackIndex, state);
+        if (top > visible.getBottom() || top + laneHeight() < visible.getY()
+            || tickToX(section.startTick) > visible.getRight()) continue;
         auto rect = sectionRect(section, state).reduced(1.5f, 4.0f);
         if (!rect.intersects(visible) || rect.isEmpty())
             continue;
@@ -1067,7 +1075,8 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
                 const auto x = body.getX() + scale * note.startTick;
                 const auto w = juce::jmin(body.getRight() - x, juce::jmax(1.0f, scale * note.durationTick));
                 const auto y = body.getY() + (body.getHeight() - 1.6f) * juce::jlimit(0.0f, 1.0f, (89 - note.pitch) / 63.0f);
-                if (w > 0) g.fillRect(x, y, w, 1.6f);
+                if (w > 0 && x < visible.getRight() && x+w > visible.getX())
+                    g.fillRect(x, y, w, 1.6f);
             }
         }
     }
@@ -1087,6 +1096,12 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
 
         for (const auto& target : visibleTargets)
         {
+            if (laneTop > visible.getBottom()) break;
+            if (laneTop + laneHeight() < visible.getY())
+            {
+                laneTop += laneHeight();
+                continue;
+            }
             const auto* lane = findTrackAutomationLane(track, target);
             if (lane == nullptr || lane->points.empty())
             {
@@ -1226,6 +1241,7 @@ void ArrangementOverviewComponent::mouseMove(const juce::MouseEvent& event)
 
 void ArrangementOverviewComponent::mouseDown(const juce::MouseEvent& event)
 {
+    if (event.position.x < playbackScroll.before) return;
     const auto toolMode = toolGetter != nullptr ? toolGetter() : EditorToolMode::selection;
 
     if (event.mods.isLeftButtonDown())
@@ -2211,12 +2227,12 @@ void ArrangementOverviewComponent::updateContentSize()
 
     if (hasTrackList) totalHeight += laneHeight() + (float) bottomPadding; // table's Add Track row
     const auto height = juce::roundToInt(totalHeight);
-    setSize(juce::jmax(width, 900), juce::jmax(height, 180));
+    setSize(juce::jmax(width + playbackScroll.after, 900), juce::jmax(height, 180));
 }
 
 float ArrangementOverviewComponent::laneHeaderWidth() const
 {
-    return hasTrackList ? 12.f : 132.f;
+    return static_cast<float>(headerWidthWithoutPadding() + playbackScroll.before);
 }
 
 float ArrangementOverviewComponent::rulerHeight() const
@@ -2250,18 +2266,14 @@ bool ArrangementOverviewComponent::hitTestTrackLane(float y, int& outTrackIndex,
     return true;
 }
 
-void ArrangementOverviewComponent::followPlayhead()
+void ArrangementOverviewComponent::followPlayhead(LocatorMode mode)
 {
-    if (dragMode != DragMode::none) return;
-    auto* viewport = findParentComponentOfClass<juce::Viewport>();
-    if (!viewport || !isShowing()) return;
-    const int width = viewport->getMaximumVisibleWidth();
-    if (width <= 0) return;
-    const int x = juce::roundToInt(tickToX(project().playheadTick));
-    const int left = viewport->getViewPositionX();
-    const int margin = juce::jmin(48, width / 8);
-    if (x < left + margin || x > left + width - margin)
-        viewport->setViewPosition(juce::jmax(0, x-width/5), viewport->getViewPositionY());
+    if (dragMode != DragMode::none || pendingSectionDrag || sampleFileDragActive || previewActive) return;
+    if (auto* view = findParentComponentOfClass<juce::Viewport>())
+        if (view->isMouseButtonDown(true)) return;
+    playbackScroll.update(*this, mode, headerWidthWithoutPadding(),
+                          [this] { updateContentSize(); },
+                          [this] { return tickToX(project().playheadTick); });
 }
 
 bool ArrangementOverviewComponent::isInterestedInFileDrag(const juce::StringArray& files)
@@ -2388,7 +2400,8 @@ int ArrangementOverviewComponent::displayedBarCount() const
     int lastTick = juce::jmax(projectBarTicks * minimumVisibleBars, state.rightLocatorTick + projectBarTicks);
 
     for (const auto& section : state.midiSections)
-        lastTick = juce::jmax(lastTick, section.startTick + clipLengthTicks(section, state));
+        lastTick = juce::jmax(lastTick, section.startTick
+            + (previewActive ? clipLengthTicks(section, state) : section.lengthTicks));
 
     for (const auto& clip : state.sampleClips)
     {
@@ -2417,7 +2430,10 @@ int ArrangementOverviewComponent::clipLengthTicks(const SampleClip& clip, const 
 
 juce::Rectangle<float> ArrangementOverviewComponent::sectionRect(const MidiSection& section, const ProjectState& state) const
 {
-    const auto lengthTicks = clipLengthTicks(section, state);
+    // The model synchronises linked section lengths on every committed edit.
+    // Avoid scanning every pattern and its notes again on each playback frame.
+    const auto lengthTicks = paintTrackRows && !previewActive
+        ? section.lengthTicks : clipLengthTicks(section, state);
     return { tickToX(section.startTick),
              trackClipTop(juce::jmax(0, section.trackIndex), state),
              juce::jmax(14.0f, tickToX(section.startTick + lengthTicks) - tickToX(section.startTick)),

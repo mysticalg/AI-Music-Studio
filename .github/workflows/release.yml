@@ -92,6 +92,16 @@ jobs:
           }
           "ARCHIVE_PATH=$archivePath" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
+      - name: Check locator chase, loop jumps and velocity editing
+        shell: pwsh
+        run: |
+          cmake --build build/native-app --config Release --target MutagenHostChecks --parallel 3
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ./build/native-app/Release/MutagenHostChecks.exe --chase
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & ./build/native-app/Release/MutagenHostChecks.exe --edits
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
       - name: Check guitar articulation and legacy recall
         shell: pwsh
         run: |

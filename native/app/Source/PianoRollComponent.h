@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ProjectModel.h"
+#include "PlaybackScroll.h"
 
 #include <juce_gui_basics/juce_gui_basics.h>
 #include <array>
@@ -11,6 +12,7 @@ namespace aims
 class PianoRollComponent final : public juce::Component
 {
     friend struct PianoRollChecks;
+    friend struct PlaybackScrollChecks;
 public:
     enum class SurfaceMode
     {
@@ -78,6 +80,8 @@ public:
 
     void paint(juce::Graphics& g) override;
     void repaintPlayback(int previousTick);
+    bool isEditingTimeline() const;
+    void chasePlayhead(bool chase, int sharedCentre = -1);
     void resized() override;
     void mouseMove(const juce::MouseEvent& event) override;
     void mouseDown(const juce::MouseEvent& event) override;
@@ -93,6 +97,8 @@ public:
     bool keyPressed(const juce::KeyPress& key) override;
 
 private:
+    static constexpr int keyboardWidth = 56;
+    PlaybackScroll playbackScroll;
     enum class Interaction
     {
         none,
