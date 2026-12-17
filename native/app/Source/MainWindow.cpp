@@ -5,6 +5,7 @@
 #include "StudioHardware.h"
 #include "AudioExport.h"
 #include "AudioRebuild.h"
+#include "RebuildSession.h"
 #include "UiStyle.h"
 #include <BinaryData.h>
 #include <juce_audio_processors/juce_audio_processors.h>
@@ -12512,6 +12513,18 @@ void StudioShellComponent::timerCallback()
 
 juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
 {
+    ProjectFileData loaded;
+    const auto result = loadProjectFile(file, loaded);
+    if (result.failed())
+        return result;
+
+    activateProject(std::move(loaded), file, {});
+    return juce::Result::ok();
+}
+
+void StudioShellComponent::activateProject(ProjectFileData&& loaded, const juce::File& file,
+                                            const juce::String& unsavedName)
+{
     syncInsertEditors(true);
     if ((rackPreviewRunning || projectPreviewRunning) && nativeVstHost.isReady())
         nativeVstHost.stopAudioEngine();
@@ -12524,17 +12537,22 @@ juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
     audioEngineStateValid = false;
     audioEngineStateDirty = true;
 
-    ProjectFileData loaded;
-    const auto result = loadProjectFile(file, loaded);
-    if (result.failed())
-        return result;
-
     documentState = std::move(loaded);
     syncBundledRackCatalogInProject();
     currentProjectFile = file;
+    unsavedProjectName = unsavedName;
+    const bool rebuilt = file == juce::File();
+    if (rebuilt)
+    {
+        transportRecordEnabled = false;
+        selectedMidiSectionIndex = -1;
+    }
     setEditorToolMode(EditorToolMode::selection);
     if (fitActive) toggleFitSong();
-    clearDirty();
+    if (rebuilt)
+        markDirty();
+    else
+        clearDirty();
     undoManager.clearUndoHistory();
     refreshUi();
     trackTable.selectRow(tableModel.firstTrackRow());
@@ -12542,13 +12560,22 @@ juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
     // A queued warm-up may otherwise run on the first transport gesture.
     const auto prepared = ensureNativeAudioEnginePrepared(false);
     if (!fitActive && getWidth() > 0
-        && (file.getParentDirectory().getFileName().equalsIgnoreCase("Demos")
+        && (rebuilt || file.getParentDirectory().getFileName().equalsIgnoreCase("Demos")
             || juce::JUCEApplicationBase::getCommandLineParameterArray().contains("--fit-song")))
         toggleFitSong();
-    statusLabel.setText(prepared.wasOk() ? "Loaded project: " + file.getFileName()
-                                        : "Audio preparation failed: " + prepared.getErrorMessage(), juce::dontSendNotification);
-    appendActivityLog("Project", "Loaded project\n" + file.getFullPathName());
-    return juce::Result::ok();
+    if (rebuilt)
+    {
+        arrangementViewport.setViewPosition(0, 0);
+        if (arrangementOverview && arrangementOverview->isShowing())
+            arrangementOverview->grabKeyboardFocus();
+    }
+    const auto message = rebuilt ? "Ready in the sequencer. " + juce::String((int) documentState.project.tracks.size())
+                                    + " tracks. Save when ready."
+                                 : "Loaded project: " + file.getFileName();
+    statusLabel.setText(prepared.wasOk() ? message : "Audio preparation failed: " + prepared.getErrorMessage(),
+                        juce::dontSendNotification);
+    appendActivityLog("Project", rebuilt ? "Opened unsaved arrangement\n" + unsavedName
+                                         : "Loaded project\n" + file.getFullPathName());
 }
 
 void StudioShellComponent::refreshUi()
@@ -12636,8 +12663,8 @@ void StudioShellComponent::refreshProjectSummaryLabels()
 
     auto displayPath = currentProjectFile.existsAsFile()
         ? currentProjectFile.getFileNameWithoutExtension()
-        : juce::String("Untitled project");
-    fileLabel.setTooltip(currentProjectFile.getFullPathName());
+        : (unsavedProjectName.isNotEmpty() ? unsavedProjectName : juce::String("Untitled project"));
+    fileLabel.setTooltip(unsavedProjectName.isNotEmpty() ? "Unsaved project" : currentProjectFile.getFullPathName());
     if (dirty)
         displayPath << " *";
     fileLabel.setText(displayPath, juce::dontSendNotification);
@@ -15934,6 +15961,7 @@ void StudioShellComponent::createNewProject()
 
     syncBundledRackCatalogInProject();
     currentProjectFile = juce::File();
+    unsavedProjectName.clear();
     clearDirty();
     undoManager.clearUndoHistory();
     refreshUi();
@@ -15971,13 +15999,15 @@ void StudioShellComponent::promptOpenProject()
 
 void StudioShellComponent::saveProject()
 {
-    syncInsertEditors();
     if (currentProjectFile == juce::File())
-    {
         saveProjectAs();
-        return;
-    }
+    else
+        saveProjectTo(currentProjectFile);
+}
 
+bool StudioShellComponent::saveProjectTo(const juce::File& destination)
+{
+    syncInsertEditors();
     for (const auto& session : rackEditorSessions)
     {
         if (session == nullptr || !session->editorOpen)
@@ -15992,42 +16022,46 @@ void StudioShellComponent::saveProject()
         }
     }
 
-    const auto result = saveProjectFile(currentProjectFile, documentState);
+    const auto result = saveProjectFile(destination, documentState);
     if (result.failed())
     {
         juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
                                                "Save Project Failed",
                                                result.getErrorMessage());
-        return;
+        return false;
     }
 
+    currentProjectFile = destination;
+    unsavedProjectName.clear();
     clearDirty();
     refreshUi();
     statusLabel.setText("Saved project: " + currentProjectFile.getFileName(), juce::dontSendNotification);
     appendActivityLog("Project", "Saved project\n" + currentProjectFile.getFullPathName());
+    return true;
 }
 
 void StudioShellComponent::saveProjectAs()
 {
-    activeFileChooser = std::make_unique<juce::FileChooser>("Save Mutagen project",
-                                                            suggestProjectFile(),
+    saveProjectAsThen({});
+}
+
+void StudioShellComponent::saveProjectAsThen(std::function<void()> afterSave)
+{
+    activeFileChooser = std::make_unique<juce::FileChooser>("Save Mutagen project", suggestProjectFile(),
                                                             kProjectFileWildcard);
+    auto safe = juce::Component::SafePointer<StudioShellComponent>(this);
     activeFileChooser->launchAsync(juce::FileBrowserComponent::saveMode
-                                       | juce::FileBrowserComponent::canSelectFiles
-                                       | juce::FileBrowserComponent::warnAboutOverwriting,
-                                   [safeThis = juce::Component::SafePointer<StudioShellComponent>(this)](const juce::FileChooser& chooser)
-                                   {
-                                       const auto selected = chooser.getResult();
-                                       if (safeThis == nullptr)
-                                           return;
-
-                                       safeThis->activeFileChooser.reset();
-                                       if (selected == juce::File())
-                                           return;
-
-                                       safeThis->currentProjectFile = safeThis->ensureProjectSuffix(selected);
-                                       safeThis->saveProject();
-                                   });
+                                   | juce::FileBrowserComponent::canSelectFiles
+                                   | juce::FileBrowserComponent::warnAboutOverwriting,
+        [safe, afterSave = std::move(afterSave)](const juce::FileChooser& chooser)
+        {
+            const auto selected = chooser.getResult();
+            if (!safe) return;
+            safe->activeFileChooser.reset();
+            if (selected == juce::File()) return;
+            if (safe->saveProjectTo(safe->ensureProjectSuffix(selected)) && afterSave)
+                afterSave();
+        });
 }
 
 void StudioShellComponent::addTrack()
@@ -16942,13 +16976,13 @@ public:
         : juce::AlertWindow(audioToVstMidiTitle,name,juce::AlertWindow::NoIcon)
     {
         addCustomComponent(&form);
-        addButton("Choose destination",1,juce::KeyPress(juce::KeyPress::returnKey));
+        addButton("Open in sequencer",1,juce::KeyPress(juce::KeyPress::returnKey));
         addButton("Cancel",0,juce::KeyPress(juce::KeyPress::escapeKey));
         form.bpm.onTextChange=[this]
         {
             const bool valid=form.valid();
             getButton(0)->setEnabled(valid);
-            form.error.setText(valid?"A new editable project is saved separately. Source audio stays out."
+            form.error.setText(valid?"Opens an unsaved project in the sequencer. Save it when ready."
                                     :"Enter 40 to 240 BPM or leave tempo empty.",juce::dontSendNotification);
             form.error.setColour(juce::Label::textColourId,valid?juce::Colour(0xffacbace):juce::Colour(0xffffad85));
         };
@@ -16961,26 +16995,23 @@ public:
 class RebuildAudioJob final : public juce::ThreadWithProgressWindow
 {
 public:
-    std::function<void(juce::File)> open;
-    RebuildAudioJob(juce::File source, juce::File destination, rebuild::Settings options)
+    std::function<void(const rebuild::Estimate&)> ready;
+
+    RebuildAudioJob(juce::File source, rebuild::Settings options)
         : ThreadWithProgressWindow(audioToVstMidiTitle, true, false),
-          input(source), output(destination), settings(options) {}
+          input(std::move(source)), settings(options) {}
 
     void run() override
     {
         try
         {
-            auto exe = juce::File::getSpecialLocation(juce::File::currentExecutableFile);
-            auto writer = exe.getSiblingFile(juce::SystemStats::getOperatingSystemType() & juce::SystemStats::Windows
-                                                 ? "mutagen-cli.exe" : "mutagen-cli");
-            auto result = rebuild::write(input, output, writer, settings,
-                [this](double amount, const juce::String& status)
-                {
-                    setStatusMessage(status);
-                    setProgress(amount);
-                    return !threadShouldExit();
-                });
-            message = rebuild::summary(result);
+            analysis = rebuild::analyse(input, settings, [this](double amount, const juce::String& status)
+            {
+                setStatusMessage(status);
+                setProgress(amount);
+                return !threadShouldExit();
+            });
+            setStatusMessage("Opening in sequencer");
             setProgress(1);
         }
         catch (const std::exception& e)
@@ -16989,27 +17020,21 @@ public:
         }
     }
 
-    void threadComplete(bool) override
+    void threadComplete(bool cancelled) override
     {
+        const std::unique_ptr<RebuildAudioJob> lifetime(this);
+        if (cancelled) return;
         if (error.isNotEmpty())
             juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Audio import failed", error);
-        else
-        {
-            juce::AlertWindow::showYesNoCancelBox(juce::MessageBoxIconType::InfoIcon, "Project created",
-                message + "\n\n" + output.getFullPathName() + "\n\nYour current session is unchanged.",
-                "Open project", "Show in folder", "Close", nullptr, juce::ModalCallbackFunction::create([file = output, openFile = open](int answer)
-                {
-                    if (answer == 1 && openFile) openFile(file);
-                    if (answer == 2) file.revealToUser();
-                }));
-        }
-        delete this;
+        else if (ready)
+            ready(analysis);
     }
 
 private:
-    juce::File input, output;
+    juce::File input;
     rebuild::Settings settings;
-    juce::String message, error;
+    rebuild::Estimate analysis;
+    juce::String error;
 };
 }
 
@@ -17030,39 +17055,61 @@ void StudioShellComponent::promptRebuildAudio()
         dialog->enterModalState(true, juce::ModalCallbackFunction::create([safe, box, source](int answer)
         {
             if (!safe || !box || answer != 1) return;
-            auto options = box->settings();
-            auto dest = source.getSiblingFile(source.getFileNameWithoutExtension() + " - Rebuilt.aims").getNonexistentSibling();
-            safe->activeFileChooser = std::make_unique<juce::FileChooser>("Create a new Mutagen project", dest, "*.aims");
-            safe->activeFileChooser->launchAsync(Picker::saveMode | Picker::canSelectFiles,
-                [safe, source, options](const juce::FileChooser& save)
+            auto* job = new RebuildAudioJob(source, box->settings());
+            job->ready = [safe, name = source.getFileNameWithoutExtension()](const rebuild::Estimate& analysis)
+            {
+                if (!safe) return;
+                auto rebuilt = std::make_shared<ProjectFileData>();
+                const auto result = rebuild::makeSession(analysis.operations, *rebuilt);
+                if (result.failed())
                 {
-                    auto file = save.getResult();
-                    if (!safe) return;
-                    safe->activeFileChooser.reset();
-                    if (file == juce::File()) return;
-                    auto* job = new RebuildAudioJob(source, file.withFileExtension(".aims"), options);
-                    job->open = [safe](juce::File project)
-                    {
-                        if (!safe) return;
-                        safe->syncInsertEditors();
-                        if (safe->dirty)
-                        {
-                            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
-                                "Current project has unsaved changes",
-                                "Save your edits before opening the new project.\n\n" + project.getFullPathName());
-                            return;
-                        }
-                        auto result = safe->openProjectFile(project);
-                        if (result.failed())
-                            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
-                                "Could not open project", result.getErrorMessage());
-                    };
-                    job->launchThread(juce::Thread::Priority::low);
-                });
+                    juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                                           "Audio import failed", result.getErrorMessage());
+                    return;
+                }
+                safe->replaceWithRebuild(std::move(rebuilt), name + " - Rebuilt");
+            };
+            job->launchThread(juce::Thread::Priority::low);
         }), true);
     });
 }
 
+void StudioShellComponent::replaceWithRebuild(std::shared_ptr<ProjectFileData> rebuilt, juce::String name)
+{
+    // Include any last edits still held by a plug-in editor. Keep the old
+    // document active until a complete, validated replacement is ready.
+    syncInsertEditors();
+    syncOpenRackEditorSessions(false);
+    const auto safe = juce::Component::SafePointer<StudioShellComponent>(this);
+    const auto replace = [safe, rebuilt = std::move(rebuilt), name]
+    {
+        if (safe)
+            safe->activateProject(std::move(*rebuilt), juce::File(), name);
+    };
+    if (!dirty)
+    {
+        replace();
+        return;
+    }
+    juce::AlertWindow::showYesNoCancelBox(juce::MessageBoxIconType::QuestionIcon,
+        "Replace current project?",
+        "The current project has unsaved edits. Save or discard those edits to open " + name
+            + " in the sequencer. Cancel keeps the current project open.",
+        "Save current", "Discard and replace", "Cancel", nullptr,
+        juce::ModalCallbackFunction::create([safe, replace](int answer)
+        {
+            if (!safe) return;
+            if (answer == 2)
+                replace();
+            else if (answer == 1)
+            {
+                if (safe->currentProjectFile == juce::File())
+                    safe->saveProjectAsThen(replace);
+                else if (safe->saveProjectTo(safe->currentProjectFile))
+                    replace();
+            }
+        }));
+}
 
 void StudioShellComponent::promptImportMidi()
 {
@@ -21554,7 +21601,8 @@ juce::File StudioShellComponent::suggestProjectFile() const
     if (currentProjectFile != juce::File())
         return currentProjectFile;
     return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory)
-        .getChildFile("ai-music-studio-native.aims");
+        .getChildFile(unsavedProjectName.isNotEmpty() ? juce::File::createLegalFileName(unsavedProjectName) + ".aims"
+                                                     : juce::String("ai-music-studio-native.aims"));
 }
 
 juce::File StudioShellComponent::suggestTrackStateFile(int trackIndex, const TrackState& track) const
