@@ -176,6 +176,13 @@ int main(int argc, char** argv)
 {
     juce::StringArray args;
     for (int i = 1; i < argc; ++i)
+    {
+#if JUCE_WINDOWS
         args.add(juce::String(argv[i]));
+#else
+        // Narrow argv carries UTF-8 paths. JUCE's plain char* constructor assumes ASCII.
+        args.add(juce::String::fromUTF8(argv[i]));
+#endif
+    }
     return cli::run(args);
 }
