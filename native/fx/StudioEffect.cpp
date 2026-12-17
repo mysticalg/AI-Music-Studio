@@ -14,6 +14,8 @@ namespace
 {
 using namespace juce;
 #include "InsertPresets.h"
+#include "RackCircuit.h"
+#include "Dynamics.h"
 
 constexpr double beats[] {8., 6., 4., 8./3., 3., 2., 4./3., 1.5, 1., 2./3., .75,
                            .5, 1./3., .375, .25, 1./6., .1875, .125, 1./12.};
@@ -128,6 +130,9 @@ class Insert final : public AudioProcessor
     double phase = 0;
     uint32_t noise = 1;
     Reverb reverb;
+    Choice* circuit = nullptr;
+    RackCircuit rack;
+    DynamicsEngine dynamics;
     std::unique_ptr<GatedRoom> shortRoom;
     Float *preDelay = nullptr, *tailHold = nullptr, *lowCut = nullptr, *bloom = nullptr;
     dsp::Chorus<float> delays[2];
@@ -271,6 +276,19 @@ class Insert final : public AudioProcessor
             // Append a separate layout. Dual and Staggered keep their numeric values.
             delayTaps = menu("DELAYTAPS","Delay Taps",{"Classic","Astral"},0);
         }
+        if (effect == compressor)
+            circuit = menu("DYNMODEL","Dynamics Model",{"Classic","FET","Optical","Vari-Mu","RMS VCA",
+                           "Bus VCA","Dual","Clean","Adaptive","Tilt VCA","Diode",
+                           "Dist 3","3-band"},0);
+        // Circuit is appended. Index 0 and sessions without this field always use Classic.
+        if (effect == chorus)
+            circuit = menu("FXCIRCUIT","FX Circuit",{"Classic","Stereo BBD","Pedal BBD","Ensemble"},0);
+        if (effect == flanger)
+            circuit = menu("FXCIRCUIT","FX Circuit",{"Classic","BBD","Digital"},0);
+        if (effect == phaser)
+            circuit = menu("FXCIRCUIT","FX Circuit",{"Classic","2-stage","4-stage","12-stage"},0);
+        if (effect == room)
+            circuit = menu("FXCIRCUIT","FX Circuit",{"Classic","Plate","Hall B","Room","Vocal"},0);
         // Append both parameters to preserve index-based automation in existing sessions.
         if (effect == parametric)
         {
@@ -427,6 +445,14 @@ class Insert final : public AudioProcessor
     // One detector for the stereo pair avoids image shifts on asymmetric hits.
     void compress(float* l, float* r, int n)
     {
+        if (rack.mode != 0)
+        {
+            dynamics.process(l,r,n,rack.mode,float(sampleRateHz),threshold->get(),ratio->get(),
+                             attack->get(),release->get(),makeup->get());
+            if (monitor.watching.load(std::memory_order_relaxed))
+                monitor.reduction.store(dynamics.reduction,std::memory_order_relaxed);
+            return;
+        }
         const float thresholdGain = Decibels::decibelsToGain(threshold->get());
         const float power = 1.f/ratio->get() - 1.f;
         const float trimGain = Decibels::decibelsToGain(makeup->get());
@@ -573,6 +599,13 @@ class Insert final : public AudioProcessor
                 l[i] = left[i]*scale;
                 r[i] = right[i]*scale;
             }
+            if (circuit && rack.select(circuit->getIndex(),initialise))
+            {
+                if (effect == compressor) { dynamics = {}; envelope = 0; }
+                if (effect == room) reverb.reset();
+                if (effect == chorus || effect == flanger) for (auto& d : delays) d.reset();
+                if (effect == phaser) for (auto& p : phases) p.reset();
+            }
             switch (effect)
             {
                 case graphic: case parametric:
@@ -585,6 +618,13 @@ class Insert final : public AudioProcessor
                     break;
                 case room:
                 {
+                    if (rack.mode != 0)
+                    {
+                        const float seconds = period > 0 ? float(jlimit(.08,8.,period))
+                                                        : mutagenFX::decaySeconds(time->get());
+                        rack.processRoom(l,r,count,seconds,damping->get(),spread->get());
+                        break;
+                    }
                     Reverb::Parameters params;
                     params.roomSize = period > 0 ? float(.08+.92*std::log(jlimit(.08,8.,period)/.08)/std::log(100.))
                                                  : time->get();
@@ -595,7 +635,15 @@ class Insert final : public AudioProcessor
                     reverb.processStereo(l,r,count);
                     break;
                 }
-                case chorus: case flanger: case phaser: modulate(period,count); break;
+                case chorus: case flanger: case phaser:
+                    if (rack.mode == 0)
+                        modulate(period,count);
+                    else
+                    {
+                        const float hz = period > 0 ? jlimit(.02f,12.f,float(1./period)) : rate->get();
+                        rack.processMotion(effect,l,r,count,hz,colour->get(),depth->get(),spread->get());
+                    }
+                    break;
                 case compressor: compress(l,r,count); break;
                 case distortion: case overdrive: case amplifier: colourSignal(l,r,count); break;
                 case crusher:
@@ -624,7 +672,8 @@ class Insert final : public AudioProcessor
             }
             for (int i=0; i<count; ++i)
             {
-                const float amount = blend.getNextValue(), out = level.getNextValue(), on = enabled.getNextValue();
+                const float amount = blend.getNextValue() * (circuit ? rack.crossfade.getNextValue() : 1.f);
+                const float out = level.getNextValue(), on = enabled.getNextValue();
                 const float wetGain = on*out*amount;
                 const float dryGain = 1.f-on + on*out*trimCurve[i]*(1.f-amount);
                 left[i] = left[i]*dryGain + l[i]*wetGain;
@@ -683,6 +732,7 @@ public:
         wet.setSize(5,frames);
         const dsp::ProcessSpec spec { sampleRateHz, (uint32_t)frames, 1 };
         if (effect == room) reverb.setSampleRate(sampleRateHz);
+        if (circuit) rack.prepare(effect,sampleRateHz);
         if (shortRoom) shortRoom->prepare(sampleRateHz);
         if (effect == delay)
         {
@@ -714,6 +764,8 @@ public:
         if (isEq()) for (auto& band : bands) band = {};
         if (effect == parametric) { rumble.reset(); treble.reset(); }
         if (effect == room) reverb.reset();
+        if (circuit) rack.reset();
+        dynamics = {};
         if (shortRoom) shortRoom->reset();
         if (effect == delay)
             for (auto& e : echoes)
@@ -748,6 +800,7 @@ public:
         presets->program.store(jlimit(0,getNumPrograms()-1,root->getIntAttribute("program",0)));
         // Old states lack the cut parameters. Recall them with transparent edges
         // even if this instance was previously used with an active cut.
+        bool sawCircuit = false;
         bool sawLow = false, sawHigh = false, sawPattern = false, sawTaps = false, sawLeft = false, sawRight = false;
         for (auto* child : root->getChildWithTagNameIterator("PARAM"))
         {
@@ -759,6 +812,7 @@ public:
                 auto* p = static_cast<RangedAudioParameter*>(item);
                 if (id == p->paramID)
                 {
+                    if (p == circuit) sawCircuit = true;
                     if (p == eqLowCut) sawLow = true;
                     if (p == eqHighCut) sawHigh = true;
                     if (p == delayPattern) sawPattern = true;
@@ -770,6 +824,7 @@ public:
                 }
             }
         }
+        if (circuit && !sawCircuit) circuit->setValueNotifyingHost(0.f);
         if (eqLowCut && !sawLow) eqLowCut->setValueNotifyingHost(0.f);
         if (eqHighCut && !sawHigh) eqHighCut->setValueNotifyingHost(1.f);
         if (delayTaps && !sawTaps) delayTaps->setValueNotifyingHost(0.f);

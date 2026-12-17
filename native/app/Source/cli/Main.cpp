@@ -9,10 +9,11 @@ constexpr auto helpText = R"(mutagen-cli [--json] COMMAND    Offline Mutagen stu
     Lists accept --search TEXT --offset N --limit N (default 100)
   inspect FILE.aims [--track N | --pattern ID | --raw]
   validate FILE.aims             Check structure, references, snapshots and plugins
-  rebuild INPUT.mp3 --out NEW.aims [--bpm N] [--no-drums] [--no-harmony]
+  rebuild AUDIO_FILE --out NEW.aims [--bpm N] [--no-drums] [--no-harmony]
     [--delay KEY] [--chorus KEY] [--reverb KEY]  auto, off, astral, galaxy, thriller, firestarter
+    [--flanger KEY] [--phaser KEY] [--dynamics KEY]  See CLI.md for hardware profiles. Quoted menu names also work.
     Delay also accepts roland and korg. See fx_fingerprints in the JSON result.
-    Estimates editable tracks and FX offline. Use --dry-run instead of --out for analysis.
+    Reads MP3, WAV, FLAC and AIFF. Estimates editable tracks and FX offline. Use --dry-run instead of --out for analysis.
   create [--bpm N] [--ops FILE|-] --out NEW.aims
   edit FILE.aims --ops FILE|- --out NEW.aims
     Use --dry-run instead of --out to preview. See 'operations' for batch syntax.
@@ -56,6 +57,9 @@ var execute(Args& args)
             using aims::rebuild::fingerprint::parse;
             options.delay = parse(mutagenFX::delays, args.option("--delay"));
             options.chorus = parse(mutagenFX::choruses, args.option("--chorus"));
+            options.flanger = parse(mutagenFX::flangers, args.option("--flanger"));
+            options.phaser = parse(mutagenFX::phasers, args.option("--phaser"));
+            options.dynamics = parse(mutagenFX::dynamics, args.option("--dynamics"));
             options.space = parse(mutagenFX::spaces, args.option("--reverb"));
         }
         catch (const std::runtime_error& e)
@@ -92,6 +96,11 @@ var execute(Args& args)
         put(result, "estimated_bpm", analysis.bpm);
         put(result, "beat_confidence", analysis.confidence);
         put(result, "fx_fingerprints", var(analysis.matches));
+        put(result, "dynamics_fingerprints", var(analysis.dynamics));
+        put(result, "arrangement_style", analysis.style);
+        put(result, "kit_fallbacks", analysis.kitFallbacks);
+        put(result, "motion_match", analysis.sweepMatch);
+        put(result, "room_match", analysis.tailMatch);
         return result;
     }
     if (cmd == "create" || cmd == "edit")

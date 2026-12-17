@@ -16763,11 +16763,103 @@ void StudioShellComponent::promptImportJson()
 
 namespace
 {
+// A compact two-column form keeps all six effect selectors visible on
+// small laptop displays. The form belongs to the modal dialog.
+class ReverseAudioDialog final : public juce::AlertWindow
+{
+    struct Form final : juce::Component
+    {
+        std::array<juce::Label, 8> labels;
+        std::array<juce::ComboBox, 7> choices;
+        juce::TextEditor bpm;
+        juce::Label caption, error;
+        Form()
+        {
+            setSize(510, 298);
+            constexpr const char* titles[] {"Parts", "Tempo (BPM)", "Chorus", "Flanger", "Phaser", "Delay", "Reverb", "Dynamics"};
+            for (int i=0;i<8;++i)
+            {
+                auto& label=labels[(size_t)i];
+                label.setText(titles[i],juce::dontSendNotification);
+                label.setFont(juce::FontOptions(14.f));
+                addAndMakeVisible(label);
+                const int x=(i%2)*260, y=(i/2)*58+(i>=2?23:0);
+                label.setBounds(x,y,248,21);
+                juce::Component& component=i==1?static_cast<juce::Component&>(bpm):
+                    static_cast<juce::Component&>(choices[(size_t)(i==0?0:i-1)]);
+                component.setName(titles[i]);
+                component.setBounds(x+4,y+22,242,30);
+                addAndMakeVisible(component);
+            }
+            bpm.setInputRestrictions(6,"0123456789.");
+            bpm.setTextToShowWhenEmpty("Auto",juce::Colours::lightgrey);
+            choices[0].addItemList({"Full arrangement", "No drums", "Bass and melody", "Drums, bass and melody"},1);
+            choices[1].addItemList(rebuild::fingerprint::names(mutagenFX::choruses),1);
+            choices[2].addItemList(rebuild::fingerprint::names(mutagenFX::flangers),1);
+            choices[3].addItemList(rebuild::fingerprint::names(mutagenFX::phasers),1);
+            choices[4].addItemList(rebuild::fingerprint::names(mutagenFX::delays),1);
+            choices[5].addItemList(rebuild::fingerprint::names(mutagenFX::spaces),1);
+            choices[6].addItemList(rebuild::fingerprint::names(mutagenFX::dynamics),1);
+            for (auto& combo:choices)
+                combo.setSelectedId(1,juce::dontSendNotification);
+            caption.setText("Auto matches the recording. Choose a preset to override it.",juce::dontSendNotification);
+            caption.setBounds(0,58,510,22);
+            caption.setFont(juce::FontOptions(14.f));
+            addAndMakeVisible(caption);
+            error.setBounds(0,256,510,36);
+            error.setFont(juce::FontOptions(13.f));
+            addAndMakeVisible(error);
+        }
+        bool valid() const
+        {
+            auto value=bpm.getText().trim();
+            return value.isEmpty() || (value.getDoubleValue()>=40 && value.getDoubleValue()<=240 &&
+                   value.lastIndexOf(".")==value.indexOf("."));
+        }
+        rebuild::Settings read() const
+        {
+            rebuild::Settings options;
+            int parts=choices[0].getSelectedId();
+            options.drums=parts==1 || parts==4;
+            options.harmony=parts<=2;
+            options.bpm=bpm.getText().getDoubleValue();
+            auto choice=[&](int index){return choices[(size_t)index].getSelectedItemIndex()-2;};
+            options.chorus=choice(1);
+            options.flanger=choice(2);
+            options.phaser=choice(3);
+            options.delay=choice(4);
+            options.space=choice(5);
+            options.dynamics=choice(6);
+            return options;
+        }
+    } form;
+public:
+    explicit ReverseAudioDialog(const juce::String& name)
+        : juce::AlertWindow("Reverse Engineer Audio",name,juce::AlertWindow::NoIcon)
+    {
+        addCustomComponent(&form);
+        addButton("Choose destination",1,juce::KeyPress(juce::KeyPress::returnKey));
+        addButton("Cancel",0,juce::KeyPress(juce::KeyPress::escapeKey));
+        form.bpm.onTextChange=[this]
+        {
+            const bool valid=form.valid();
+            getButton(0)->setEnabled(valid);
+            form.error.setText(valid?"A new editable project is saved separately. Source audio stays out."
+                                    :"Enter 40 to 240 BPM or leave tempo empty.",juce::dontSendNotification);
+            form.error.setColour(juce::Label::textColourId,valid?juce::Colour(0xffacbace):juce::Colour(0xffffad85));
+        };
+        form.bpm.onTextChange();
+    }
+    rebuild::Settings settings() const {return form.read();}
+};
+
+
 class RebuildAudioJob final : public juce::ThreadWithProgressWindow
 {
 public:
+    std::function<void(juce::File)> open;
     RebuildAudioJob(juce::File source, juce::File destination, rebuild::Settings options)
-        : ThreadWithProgressWindow("Rebuilding audio", true, false),
+        : ThreadWithProgressWindow("Reverse Engineering Audio", true, false),
           input(source), output(destination), settings(options) {}
 
     void run() override
@@ -16799,12 +16891,12 @@ public:
             juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Audio import failed", error);
         else
         {
-            juce::AlertWindow::showOkCancelBox(juce::MessageBoxIconType::InfoIcon, "Project created",
+            juce::AlertWindow::showYesNoCancelBox(juce::MessageBoxIconType::InfoIcon, "Project created",
                 message + "\n\n" + output.getFullPathName() + "\n\nYour current session is unchanged.",
-                "Show in folder", "Close", nullptr, juce::ModalCallbackFunction::create([file = output](int answer)
+                "Open project", "Show in folder", "Close", nullptr, juce::ModalCallbackFunction::create([file = output, openFile = open](int answer)
                 {
-                    if (answer == 1)
-                        file.revealToUser();
+                    if (answer == 1 && openFile) openFile(file);
+                    if (answer == 2) file.revealToUser();
                 }));
         }
         delete this;
@@ -16821,53 +16913,20 @@ void StudioShellComponent::promptRebuildAudio()
 {
     using Picker = juce::FileBrowserComponent;
     auto safe = juce::Component::SafePointer<StudioShellComponent>(this);
-    activeFileChooser = std::make_unique<juce::FileChooser>("Rebuild audio as editable tracks", juce::File(),
-                                                           "*.mp3;*.wav;*.aif;*.aiff");
+    activeFileChooser = std::make_unique<juce::FileChooser>("Reverse Engineer Audio", juce::File(),
+                                                           "*.mp3;*.wav;*.aif;*.aiff;*.flac");
     activeFileChooser->launchAsync(Picker::openMode | Picker::canSelectFiles, [safe](const juce::FileChooser& picker)
     {
         auto source = picker.getResult();
         if (!safe) return;
         safe->activeFileChooser.reset();
         if (!source.existsAsFile()) return;
-        auto* dialog = new juce::AlertWindow("Rebuild audio", source.getFileName(), juce::AlertWindow::NoIcon);
-        dialog->addTextBlock("Estimate notes, timing and sound settings offline. Creates a separate project "
-                             "using Virus Synth, VEC drums, EQ, compression and space effects. "
-                             "The original audio stays out of the project.");
-        dialog->addTextEditor("bpm", {}, "BPM (blank for auto)");
-        dialog->getTextEditor("bpm")->setInputRestrictions(6, "0123456789.");
-        dialog->addComboBox("parts", {"Full arrangement", "No drums", "Bass and melody", "Drums, bass and melody"},
-                            "Parts");
-        dialog->getComboBoxComponent("parts")->setSelectedId(1);
-        auto addProfile = [dialog](const char* id, const char* label, const auto& bank)
-        {
-            dialog->addComboBox(id, rebuild::fingerprint::names(bank), label);
-            dialog->getComboBoxComponent(id)->setSelectedId(1);
-        };
-        addProfile("delay", "Delay", mutagenFX::delays);
-        addProfile("chorus", "Chorus", mutagenFX::choruses);
-        addProfile("reverb", "Reverb", mutagenFX::spaces);
-        dialog->addButton("Choose destination", 1, juce::KeyPress(juce::KeyPress::returnKey));
-        dialog->addButton("Cancel", 0, juce::KeyPress(juce::KeyPress::escapeKey));
-        auto box = juce::Component::SafePointer<juce::AlertWindow>(dialog);
+        auto* dialog = new ReverseAudioDialog(source.getFileName());
+        auto box = juce::Component::SafePointer<ReverseAudioDialog>(dialog);
         dialog->enterModalState(true, juce::ModalCallbackFunction::create([safe, box, source](int answer)
         {
             if (!safe || !box || answer != 1) return;
-            rebuild::Settings options;
-            auto value = box->getTextEditorContents("bpm").trim();
-            options.bpm = value.getDoubleValue();
-            if (value.isNotEmpty() && (options.bpm < 40 || options.bpm > 240 || value.lastIndexOf(".") != value.indexOf(".")))
-            {
-                juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon, "Invalid tempo",
-                                                       "Enter 40 to 240 BPM or leave the field empty.");
-                return;
-            }
-            int parts = box->getComboBoxComponent("parts")->getSelectedId();
-            options.drums = parts == 1 || parts == 4;
-            options.harmony = parts <= 2;
-            auto choice = [&](const char* id) { return box->getComboBoxComponent(id)->getSelectedItemIndex() - 2; };
-            options.delay = choice("delay");
-            options.chorus = choice("chorus");
-            options.space = choice("reverb");
+            auto options = box->settings();
             auto dest = source.getSiblingFile(source.getFileNameWithoutExtension() + " - Rebuilt.aims").getNonexistentSibling();
             safe->activeFileChooser = std::make_unique<juce::FileChooser>("Create a new Mutagen project", dest, "*.aims");
             safe->activeFileChooser->launchAsync(Picker::saveMode | Picker::canSelectFiles,
@@ -16878,6 +16937,22 @@ void StudioShellComponent::promptRebuildAudio()
                     safe->activeFileChooser.reset();
                     if (file == juce::File()) return;
                     auto* job = new RebuildAudioJob(source, file.withFileExtension(".aims"), options);
+                    job->open = [safe](juce::File project)
+                    {
+                        if (!safe) return;
+                        safe->syncInsertEditors();
+                        if (safe->dirty)
+                        {
+                            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::InfoIcon,
+                                "Current project has unsaved changes",
+                                "Save your edits before opening the new project.\n\n" + project.getFullPathName());
+                            return;
+                        }
+                        auto result = safe->openProjectFile(project);
+                        if (result.failed())
+                            juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                                "Could not open project", result.getErrorMessage());
+                    };
                     job->launchThread(juce::Thread::Priority::low);
                 });
         }), true);
@@ -21582,7 +21657,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
             menu.addSeparator();
             menu.addItem(menuFileImportJson, "Import JSON Project...");
             menu.addItem(menuFileImportMidi, "Import MIDI...");
-            menu.addItem(menuFileRebuildAudio, "Rebuild Audio as Tracks (MP3, WAV)...");
+            menu.addItem(menuFileRebuildAudio, "Reverse Engineer Audio...");
             menu.addItem(menuFileImportSample, "Import Sample...");
             menu.addSeparator();
             menu.addItem(menuFileExportJson, "Export Project as JSON...");

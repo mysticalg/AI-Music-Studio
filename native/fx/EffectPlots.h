@@ -164,6 +164,12 @@ inline void EffectVisualiser::paintSpace(Graphics& g,Rect r)
 {
     const bool gated=type==gatedRoom;
     title=gated?"Gated reflections":"Reverb space";
+    if (!gated && v("FXCIRCUIT")>.5f)
+    {
+        const int mode=jlimit(1,4,int(v("FXCIRCUIT")));
+        title=display(find("FXCIRCUIT"))+"   "+String(synced()?beatSeconds():mutagenFX::decaySeconds(v("REVERBTIME")),2)
+              +" s   /   "+String(mutagenFX::predelayMs[mode])+" ms";
+    }
     caption=gated?"Drag hold and threshold   /   Tail sets decay and bloom":"Drag time and damping   /   Wheel adjusts width";
     auto* length=gated?find("ROOMRT60"):clock("REVERBTIME");
     const float longTail=synced()?1-length->getValue():length->getValue();
@@ -223,6 +229,8 @@ inline void EffectVisualiser::paintModulation(Graphics& g,Rect r)
 {
     const bool voice=type==chorus;
     title=voice?"Chorus voices":type==flanger?"Flanger comb":"Phaser notches";
+    const int mode=int(v("FXCIRCUIT"));
+    if (mode>0) title=display(find("FXCIRCUIT"))+"   "+title;
     caption="Drag rate and depth   /   Wheel adjusts colour";
     auto* speed=clock("FXRATE");
     const float intensity=v("FXINTENSITY"),spread=v("FXSPREAD"),tone=v("FXCOLOUR");
@@ -235,8 +243,8 @@ inline void EffectVisualiser::paintModulation(Graphics& g,Rect r)
     for(int c=voice?2:1;c>=0;--c)
     {
         const auto tint=c==0?aqua:c==1?blue:violet;
-        const float phaseLfo=movement+.21f*c*spread;
-        const float mod=std::sin(phaseLfo*tau);
+        const float phaseLfo=movement+c*(mode?RackCircuit::offset(type,mode,spread):.21f*spread);
+        const float mod=mode?RackCircuit::wave(type,mode,phaseLfo):std::sin(phaseLfo*tau);
         Path p;
         for(int i=0;i<=360;++i)
         {
@@ -255,15 +263,17 @@ inline void EffectVisualiser::paintModulation(Graphics& g,Rect r)
                 if(type==flanger)
                 {
                     const auto centre=c?.95f+4.4f*tone+spread:.7f+4.8f*tone;
-                    const auto ms=jmax(.15f,centre+(1.1f+3.8f*intensity)*mod);
+                    const auto ms=mode?RackCircuit::delayMs(type,mode,tone,intensity,mod)
+                                      :jmax(.15f,centre+(1.1f+3.8f*intensity)*mod);
                     const float comb=.5f+.5f*std::cos(tau*freq*ms*.001f);
                     const float fade=unit(14.f/(freq*ms*.001f));
                     y=.18f+.12f*c+(.35f+.23f*spread)*fade*(1.f-comb);
                 }
                 else
                 {
-                    const float centre=(180+tone*2400)*(c?1.04f+spread*.08f:1.f)*std::pow(2.f,1.6f*mod*intensity);
-                    const float phase=12.f*std::atan(freq/centre);
+                    const float centre=mode?RackCircuit::centre(mode,tone,intensity,mod)
+                                           :(180+tone*2400)*(c?1.04f+spread*.08f:1.f)*std::pow(2.f,1.6f*mod*intensity);
+                    const float phase=(mode?2.f*RackCircuit::stages(mode):12.f)*std::atan(freq/centre);
                     y=.12f+.105f*c+(.51f+.2f*spread)*std::pow(std::sin(phase*.5f),2.f);
                 }
             }
@@ -335,7 +345,8 @@ inline void EffectVisualiser::paintDrive(Graphics& g,Rect r)
 
 inline void EffectVisualiser::paintCompressor(Graphics& g,Rect r)
 {
-    title="Compression";
+    const int mode = roundToInt(v("DYNMODEL"));
+    title=mode ? "Compression   /   " + display(find("DYNMODEL")) : String("Compression");
     caption="Drag threshold and ratio   /   Wheel adjusts makeup";
     const auto panel=r.withWidth(.49f*r.getWidth());
     const auto times=r.withTrimmedLeft(panel.getWidth()+23);
@@ -343,7 +354,7 @@ inline void EffectVisualiser::paintCompressor(Graphics& g,Rect r)
     history(g,times,true);
     const float threshold=v("THRESHOLD"),ratio=v("RATIO"),makeup=v("MAKEUPGAIN");
     const auto map=[&](float d){return unit((d+48.f)/48.f);};
-    const auto transfer=[&](float x){return (x<threshold?x:threshold+(x-threshold)/ratio)+makeup;};
+    const auto transfer=[&](float x){return x-DynamicsEngine::curve(mode,x-threshold,ratio)+makeup;};
     Path curve;
     for(int i=0;i<=150;++i)
     {

@@ -58,29 +58,48 @@ mutagen-cli --json render glass.aims --out glass.wav
 mutagen-cli --json stems glass.aims --out glass-stems
 ```
 
-## Rebuild a recording as editable tracks
+## Reverse Engineer Audio
 
-Open **File → Rebuild Audio as Tracks (MP3, WAV)**, choose a recording, and save to a new project. The current session remains open. You can also use the offline command.
+Choose **File → Reverse Engineer Audio...** and select a local recording. Pick the parts, leave the tempo blank for automatic detection or enter a BPM, and choose the effect settings. **Choose destination** saves a separate editable project. Existing files are protected. If the current session has unsaved edits, save those edits before opening the new project.
+
+The same analysis is available offline from the command line.
 
 ```sh
 mutagen-cli --json rebuild "recording.mp3" --dry-run
 mutagen-cli rebuild "recording.mp3" --out "Rebuilt.aims"
-mutagen-cli rebuild "song.wav" --delay korg --chorus astral --reverb off --out "My mix.aims"
-mutagen-cli rebuild "piano.wav" --bpm 112.5 --no-drums --no-harmony --out "Notes.aims"
+mutagen-cli rebuild "song.wav" --delay korg --chorus juno-i --flanger off --phaser phase-90 --reverb lex-224 --dynamics ssl-g --out "My mix.aims"
+mutagen-cli rebuild "piano.aiff" --bpm 112.5 --no-drums --no-harmony --out "Notes.aims"
 mutagen-cli validate "Rebuilt.aims"
 ```
 
-Choose mono or stereo MP3, WAV or AIFF, from 0.5 seconds to 30 minutes at 8–192 kHz. The command estimates one tempo across the recording. Set `--bpm` from 40 to 240 to override it. The result includes `estimated_bpm` and `beat_confidence`, a 0–1 indication of rhythmic periodicity. Check for half or double tempo before editing.
+Choose mono or stereo MP3, WAV, FLAC or AIFF, from 0.5 seconds to 30 minutes at 8–192 kHz. The command estimates one tempo across the recording. Set `--bpm` from 40 to 240 to override it. The response includes `estimated_bpm` and `beat_confidence`, a 0–1 measure of rhythmic periodicity. Check for half or double tempo before editing.
 
-When the importer detects a strong recurring kick over at least 24 seconds, it follows a sixteenth-note grid with local timing corrections. It checks candidate pitches against their harmonics, neighbouring notes and earlier and later repetitions. Two parts can share one pitch with independent gates and accents. A sustained part can continue through breaks. The result can include up to ten rhythmic synth tracks, two sustained parts and a VEC kit. A check before kick subtraction can preserve an isolated melody that the rhythmic model underestimates. Shorter or less regular music uses the continuous 20 ms pitch tracker with up to three lower parts and five upper parts. Use `--no-drums` to omit percussion and `--no-harmony` to limit the result to one lower and one upper part.
+### Notes and instruments
 
-Each synth track has an editable Virus Synth patch. The importer compares spectra against 71 measured profiles. The rhythmic model chooses between 18 starting sounds, estimates per-note filter and envelope settings, and uses a separate classifier for overlapping percussion. Filter movement over longer phrases informs free-running cutoff and resonance LFOs. The project can contain rate, depth, FX mix and intensity curves. Check the insert chain when reusing a sound, especially chorus, phaser, flanger, stereo delay, overdrive and reverb. Quieter stereo echoes can be omitted from the MIDI when a delayed repeat fits the recording.
+A rhythmic pass follows repeated kicks and sixteenth-note gates, where present. It checks pitches against harmonics and compares earlier and later repetitions. A continuous transcription pass handles shorter or less regular material. Virus Synth profiles and note-level estimates guide the choice of oscillators, envelopes and filters. Automation can move the filters and effects. Quieter echoes may be omitted from the MIDI when a delayed repeat fits the recording.
+
+A full stereo arrangement can also use dedicated breakbeat or synth-funk models when the mix strongly supports one of them. These separate overlapping drums, bass notes, chords, accents and lead phrases. The parts include editable patches, patterns and automation. Some parts use additional studio instruments such as AI Organ and AI String Synth. The breakbeat arrangement can approximate a vocal line with pitch and moving formants on Virus Synth. It cannot recover words or a singer's voice. Use the simpler bass and melody mode to skip the layered arrangement models.
+
+The imported project stores no source audio or stems. It uses bundled instruments and may reference matching sounds in the local VEC pad library. Missing pad matches fall back to the bundled kit. Review the sound after moving a project to another computer. The imported mix may have an adjusted stereo width. In a master operation, `stereo_width` accepts 0 to 2, with 0 for mono and 1 for the original width.
 
 ### FX fingerprints
 
-Choose Delay, Chorus and Reverb independently in Rebuild Audio. The three switches are `--delay`, `--chorus` and `--reverb`. Each takes `auto` (default), `off`, `astral`, `galaxy`, `thriller` or `firestarter`. Delay also accepts `roland` and `korg`. A quoted menu name works as well. The JSON field `fx_fingerprints` shows the choices per eligible synth part, the delay timing source and left/right milliseconds. The controls apply to these inserts. They leave the kit, dedicated bass treatment, internal Virus FX and separate phaser, flanger and dynamics decisions alone.
+Each control accepts `auto`, `off`, a short key from this table or a quoted preset name. A selection applies to eligible inserts. Individual parts can retain internal synth processing and their own low-end treatment. Open a track's insert preset menu to choose a different sound after import.
 
-Auto measures stereo reflections in the decoded signal. A strong pair uses the measured times with the nearest preset's tone and feedback. Weak evidence can keep an existing tempo delay, suggest a short reflection, or skip the delay. Width, stereo movement, post-attack decay and high-frequency energy during a part's notes inform the chorus and space choices. Overlapping instruments share some evidence. A mono source cannot establish a stereo repeat pair. The label describes a sound and never authenticates a producer or a particular piece of equipment.
+| Family | Keys |
+|---|---|
+| `--delay` | `astral`, `galaxy`, `thriller`, `firestarter`, `roland`, `korg` |
+| `--chorus` | `astral`, `galaxy`, `thriller`, `firestarter`, `juno-i`, `juno-ii`, `ce-2`, `symphonic` |
+| `--flanger` | `bf-2`, `spx-a`, `spx-b` |
+| `--phaser` | `phase-45`, `phase-90`, `ph-2` |
+| `--reverb` | `astral`, `galaxy`, `thriller`, `firestarter`, `emt-140`, `lex-224`, `spx-room`, `spx-vocal` |
+| `--dynamics` | `1176`, `la-2a`, `670`, `160a`, `ssl-g`, `ds1`, `pro-c`, `l2`, `api-2500`, `2254`, `el8`, `finalizer` |
+
+Auto measures stereo reflections. A strong pair can set the actual times while the nearest delay preset supplies tone and feedback. The modulation and reverb matchers compare changing stereo spectra and early reflections with measured Mutagen responses. If the evidence is weak the importer can retain a patch's insert, choose a simpler effect or skip the effect. Mono recordings contain less information about stereo movement.
+
+Dynamics appears inside AI Compressor. Auto compares the musical role, note spacing, attack and decay with measured Mutagen response curves. It adjusts recovery to fit repeated notes. A named selection uses factory timing. Some parts stay dry. The estimates include whatever else was sounding at those moments. The named models are Mutagen interpretations. They cannot establish what equipment produced a recording. The adaptive peak model has zero lookahead. Keep a ceiling on the final output and check the rendered peak separately.
+
+Use `--json` to inspect `arrangement_style`, `kit_fallbacks`, `fx_fingerprints`, `dynamics_fingerprints`, `motion_match` and `room_match`. The last two are matching scores, not probabilities of a specific piece of hardware.
 
 | Delay override | Left / right (ms) | Character |
 |---|---|---|
@@ -95,11 +114,11 @@ The fixed times above apply to import overrides. The factory Astral Delay progra
 
 To add more repeats to a selected part, open AI Delay and choose the Astral Delay preset. Alternatively, change Taps from Classic to Astral to preserve your own timing. With the preset's dotted eighth on the left and dotted quarter on the right, the main echoes fall on sixteenth notes 3 and 6 after the attack. Softer taps land on 1 and 4 on the left and 2 and 5 on the right. A soft saturation stage rounds off the feedback peaks. Older sessions and Auto use Classic by default.
 
-The coefficients run locally without Python, a network connection or a model download. Calibration used the first 72% of two electronic recordings and the corresponding handmade Mutagen reconstructions, including MIDI labels and synth settings. The remainder was used for development checks. Phrases can repeat across that split. Accuracy outside the development material is unverified. No recording, stem, song identifier or reference MIDI sequence is included in the models or the imported project.
+### Checking the result
 
-Solo the tracks to check for notes assigned to the wrong instrument. A single sound can appear on multiple tracks if its timbre changes. A track may also contain chords or notes from several similar instruments. For reuse, copy the track's `vsti_parameters` object from `inspect --raw` into the `values` field of a `params` operation on a Virus Synth track. Copy its automation separately for moving sounds.
+All inference runs locally. The compact models were developed against four reference mixes and editable Mutagen reconstructions. Breakbeat and synth-funk note labels and parameter examples came from the Firestarter and Thriller projects. Similar passages may recur between development and evaluation sections. Results on other productions will vary.
 
-Review the notes, accents and patches by ear. A dense mix can cause missed notes, octave errors and false drum hits. Speech may register as melody. The importer cannot recover lyrics, original plug-in settings, separate stems or a changing tempo map.
+Solo the tracks, check octave choices and listen for missed or doubled drum hits. Copy the instrument settings and the automation and insert chain together when reusing a moving sound. A stereo mix does not reveal an exact preset, isolated stems or a changing tempo map.
 
 ## Working efficiently with agents
 

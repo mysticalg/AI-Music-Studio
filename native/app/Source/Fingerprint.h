@@ -38,6 +38,10 @@ template <class T> inline int parse(const T &bank, juce::String key)
 struct Fingerprint
 {
     double width = 0, movement = 0, decay = 0, colour = 0, left = 0, right = 0, positive = 0, negative = 0;
+    double crest = 0, range = 0, attack = 0;
+    double gapMs = 0, noteMs = 0, dropDb = 0;
+    double spaceScore = 0, motionScore = 0;
+    int chorusProfile = off, flangeProfile = off, phaseProfile = off, spaceProfile = off;
     int echo = off;
     bool measured = false;
 };

@@ -118,6 +118,41 @@ class Studio(unittest.TestCase):
         self.assertAlmostEqual(match["left_ms"], 309, delta=.2)
         self.assertAlmostEqual(match["right_ms"], 627, delta=.2)
 
+    def test_hardware_choices(self):
+        import math
+        import struct
+
+        source = self.cwd / "Reference mix.wav"
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((2, 2, 22050, 0, "NONE", ""))
+            for hz in [330, 392, 440, 392, 330, 494, 440, 392]:
+                tone = bytearray()
+                for i in range(11025):
+                    x = 2 * math.pi * i / 22050
+                    sample = int(12000 * math.sin(hz * x) * (1 - i / 11025))
+                    tone.extend(struct.pack("<hh", sample, int(sample * .7)))
+                audio.writeframes(tone)
+        basic = ["rebuild", source, "--bpm", 121.75, "--no-drums"]
+        self.cli(*basic, "--dynamics", "unknown", "--dry-run", code=2)
+        dest = self.cwd / "Profile choices.aims"
+        self.cli(*basic, "--delay", "off", "--chorus", "Roland JUNO-60 II",
+                 "--phaser", "phase-45", "--flanger", "spx-a", "--reverb", "lex-224",
+                 "--dynamics", "la-2a", "--out", dest)
+        doc = json.loads(dest.read_text(encoding="utf-8-sig"))["project"]
+        self.assertEqual(doc["performance_map"]["tempo"][:2], [0, 121.75])
+        track = next(t for t in doc["tracks"] if "AI Chorus" in t["vst_fx_chain"])
+        params = track["vst_fx_parameters"]
+        self.assertNotIn("AI Delay", track["vst_fx_chain"])
+        for effect, circuit in [("AI Chorus", 100/3), ("AI Phaser", 100/3),
+                                ("AI Flanger", 100), ("AI Reverb", 50)]:
+            self.assertAlmostEqual(params[effect]["FX Circuit"], circuit, places=3)
+        self.assertAlmostEqual(params["AI Compressor"]["Dynamics Model"], 100 / 6, places=3)
+        self.cli("render", dest, "--out", "hardware.wav", "--check-signal")
+        self.cli(*basic, "--dynamics", "off", "--out", "dry.aims")
+        dry = json.loads((self.cwd / "dry.aims").read_text(encoding="utf-8-sig"))
+        self.assertTrue(all("AI Compressor" not in t["vst_fx_chain"] for t in dry["project"]["tracks"]))
+
+
     def test_sparse_melody_over_repeating_kick(self):
         import math
         import struct
@@ -200,9 +235,11 @@ class Studio(unittest.TestCase):
         self.assertEqual(voices["items"][35]["name"], "Astral Bass")
         self.assertEqual(voices["items"][75]["name"], "Firestarter Voice")
         self.assertEqual(voices["items"][76]["name"], "Firestarter Shout")
+        additional = {"AI Delay": 6, "AI Chorus": 8, "AI Reverb": 8,
+                      "AI Flanger": 3, "AI Phaser": 3, "AI Compressor": 12}
         for item in items:
             if item["kind"] == "effect":
-                self.assertEqual(self.cli("presets", item["id"])["total"], 6)
+                self.assertEqual(self.cli("presets", item["id"])["total"], 6 + additional.get(item["id"], 0))
         self.assertEqual(self.cli("presets", "AI Clean Guitar", "--offset", 2, "--limit", 1)["next_offset"], 3)
         self.assertEqual(self.cli("params", "AI Delay", "--search", "fx mix")["items"][0]["name"], "FX Mix")
         self.cli("params", "unbundled", code=5)
@@ -221,6 +258,18 @@ class Studio(unittest.TestCase):
             self.assertNotEqual(p["AI Delay"]["Delay Feedback"], p["AI Delay #2"]["Delay Feedback"])
             self.assertEqual(p["AI Delay #3"], {})
         self.cli("render", "doubles.aims", "--out", "doubles.wav", "--check-signal")
+
+    def test_stereo_width(self):
+        self.create()
+        for width in (0, 1.38, 2):
+            target = f"width-{width}.aims"
+            self.cli("edit", "test.aims", "--ops", "-", "--out", target,
+                     ops=[dict(op="master", stereo_width=width)])
+            raw = self.cli("inspect", target, "--raw")["project"]
+            self.assertAlmostEqual(raw["stereo_width"], width, places=5)
+        for width in (-0.1, 2.01):
+            self.cli("edit", "test.aims", "--ops", "-", "--out", "bad-width.aims",
+                     ops=[dict(op="master", stereo_width=width)], code=4)
 
     def test_effect_presets(self):
         self.create()

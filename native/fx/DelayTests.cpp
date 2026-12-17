@@ -35,6 +35,11 @@ void checkProfiles()
             fx->setCurrentProgram(first++);
             auto get=[&](String key){auto& v=param(*fx,key);return v.convertFrom0to1(v.getValue());};
             check(std::abs(get("FX Mix")-p.mix)<.006f,"Wrong mix");
+            if constexpr (requires {p.model;})
+                check(get("Dynamics Model")==p.model && std::abs(get("Comp Attack")-p.attack)<.002f &&
+                    std::abs(get("Comp Release")-p.release)<.002f,"Dynamics settings");
+            if constexpr (requires {p.circuit;})
+                check(get("FX Circuit")==p.circuit,"Wrong circuit");
             if constexpr (requires {p.leftMs;})
             {
                 if (first==7) continue; // Existing tempo-synced Astral Delay
@@ -46,10 +51,111 @@ void checkProfiles()
     checkBank(100,"AI Delay",mutagenFX::delays);
     checkBank(101,"AI Reverb",mutagenFX::spaces);
     checkBank(102,"AI Chorus",mutagenFX::choruses);
+    checkBank(103,"AI Flanger",mutagenFX::flangers);
+    checkBank(104,"AI Phaser",mutagenFX::phasers);
+    checkBank(107,"AI Compressor",mutagenFX::dynamics);
 }
+
+void bandIsolation()
+{
+    std::unique_ptr<AudioProcessor> fx(createStudioEffect(107,"AI Compressor"));
+    fx->setRateAndBufferSizeDetails(48000,256);
+    fx->prepareToPlay(48000,256);
+    auto set=[&](String key,float level){
+        auto& v=param(*fx,key);
+        v.setValueNotifyingHost(v.convertTo0to1(level));
+    };
+    set("Dynamics Model",12);
+    set("Threshold",-18);
+    set("Makeup Gain",0);
+    set("FX Mix",1);
+    set("Comp Attack",2);
+    MidiBuffer midi;
+    for (int mode:{0,1,2})
+    {
+        fx->reset();
+        set("Ratio",mode==0 ? 1.f : 8.f);
+        AudioBuffer<float> block(2,48000);
+        for(int i=0;i<48000;++i)
+        {
+            block.setSample(0,i,.65f*std::sin(float(i)*.00654f));
+            block.setSample(1,i,.02f*std::sin(float(i)*(mode==2?.00654f:1.0472f)));
+        }
+        const AudioBuffer<float> dry(block);
+        fx->processBlock(block,midi);
+        auto level=[&](int channel){return block.getRMSLevel(channel,24000,24000)/dry.getRMSLevel(channel,24000,24000);};
+        if(mode==0)
+        {
+            for (int j=0;j<2;++j)
+                for(int i=0;i<48000;++i)
+                    check(std::abs(block.getSample(j,i)-dry.getSample(j,i))<.00001f,"Three-band reconstruction");
+        }
+        else if(mode==1)
+            check(level(1)>level(0)*1.32f,"Band separation");
+        else
+            check(std::abs(level(1)-level(0))<.001f,"Band stereo linking");
+    }
+    fx->releaseResources();
+}
+
+
+void renders(int rate)
+{
+    MidiBuffer midi;
+    for (auto id : {101, 102, 103, 104, 107})
+    {
+        std::unique_ptr<AudioProcessor> fx(createStudioEffect(id,"Insert test"));
+        fx->setRateAndBufferSizeDetails(rate,256);
+        fx->prepareToPlay(rate,256);
+        auto& style=param(*fx,id==107 ? "Dynamics Model" : "FX Circuit");
+        check(style.getValue()==0 && style.getParameterIndex()==fx->getParameters().size()-1,"Legacy ordering");
+        for (int program=6; program<fx->getNumPrograms(); ++program)
+        {
+            fx->setCurrentProgram(program);
+            fx->reset();
+            MemoryBlock state;
+            fx->getStateInformation(state);
+            float expected=style.getValue();
+            style.setValueNotifyingHost(0);
+            fx->setStateInformation(state.getData(),(int)state.getSize());
+            check(style.getValue()==expected,"Insert model recall");
+            AudioBuffer<float> block(2,317);
+            float tail=0, loud=0, quiet=0;
+            for (int start=0;start<rate/2;start+=317)
+            {
+                block.clear();
+                if (start==0 && id!=107)
+                    block.setSample(0,0,.5f);
+                if (id==107)
+                    for (int i=0;i<317;++i)
+                    {
+                        block.setSample(0,i,((start+i)%2 ? -.77f : .77f)*(start<rate/5 ? 1.f : .01f));
+                        block.setSample(1,i,((i+start)%2?-.01f:.01f));
+                    }
+                fx->processBlock(block,midi);
+                for (int i=0;i<317;++i)
+                    for (int c=0;c<2;++c)
+                    {
+                        float value=block.getSample(c,i);
+                        check(std::isfinite(value) && std::abs(value)<2.f,"Insert level");
+                        if(start+i>0) tail+=value*value;
+                    }
+                if (start<rate/5) loud=std::abs(block.getSample(1,316));
+                else quiet=std::abs(block.getSample(1,316));
+            }
+            check(tail>1.e-8f,"Missing output");
+            if (id==107) check(loud>0 && quiet>loud*1.015f,"Stereo link and recovery");
+        }
+        fx->setCurrentProgram(0);
+        check(style.getValue()==0,"Classic preset recall");
+        fx->releaseResources();
+    }
+}
+
 
 void test(int rate, String screen)
 {
+    renders(rate);
     std::unique_ptr<AudioProcessor> fx(createStudioEffect(100,"AI Delay"));
     fx->setRateAndBufferSizeDetails(rate,256);
     fx->prepareToPlay(rate,256);
@@ -216,6 +322,7 @@ int main(int argc, char** argv)
     try
     {
         checkProfiles();
+        bandIsolation();
         test(44100,argc>1 ? juce::String(argv[1]) : juce::String{});
         test(48000,{});
         test(96000,{});

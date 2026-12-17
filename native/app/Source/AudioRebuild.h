@@ -5,6 +5,7 @@
 #include <map>
 #include <complex>
 #include <numeric>
+#include <optional>
 #include <vector>
 #include <functional>
 #include <algorithm>
@@ -24,12 +25,17 @@ struct Settings
 {
     double bpm = 0;
     bool drums = true, harmony = true, ghost = true;
+    bool circuits = true, detectors = true, masterWidth = true;
+    int dynamics = fingerprint::automatic;
+    int flanger = fingerprint::automatic, phaser = fingerprint::automatic;
     int delay = fingerprint::automatic, chorus = fingerprint::automatic, space = fingerprint::automatic;
 };
 struct Estimate
 {
-    Array<var> operations, matches;
-    int tracks = 0, notes = 0;
+    Array<var> operations, matches, dynamics;
+    String style = "General";
+    double sweepMatch = 0, tailMatch = 0;
+    int tracks = 0, notes = 0, kitFallbacks = 0;
     double bpm = 120, seconds = 0, confidence = 0;
 };
 inline void expect(bool ok, const char *msg)
@@ -107,7 +113,7 @@ struct Spectrum
 struct Slice
 {
     double bass = 0, mid = 0, air = 0, energy = 0, side = 0, edge = 0, pulse = 0, snap = 0, tick = 0;
-    double flux = 0;
+    double flux = 0, sideAir = 0;
 };
 inline double frequency(int k)
 {
@@ -143,6 +149,9 @@ struct Part
 #include "VoiceAnalysis.h"
 #include "PulseEffects.h"
 #include "MatchEffects.h"
+#include "IdentifyFX.h"
+#include "PadMap.h"
+#include "GrooveArrange.h"
 namespace aims::rebuild
 {
 inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, const Progress &fn,
@@ -205,7 +214,7 @@ inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, 
             auto &u = frames[(size_t)idx];
             int off = margin + (int)std::round(j * rate / 100.);
             int width = (int)std::round(rate / 100.);
-            double en = 0, sd = 0, hf = 0;
+            double en = 0, sd = 0, hf = 0, shf = 0;
             for (int h = off; h < off + width; ++h)
             {
                 double m = .5 * (l[h] + r[h]), s = .5 * (l[h] - r[h]);
@@ -213,10 +222,13 @@ inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, 
                 en += m * m;
                 sd += s * s;
                 hf += hpass * hpass;
+                double highSide = s - (l[h - 1] - r[h - 1]) + .5 * (l[h - 2] - r[h - 2]);
+                shf += highSide * highSide;
             }
             u.energy = std::sqrt(en / width);
             u.side = std::sqrt(sd / width);
             u.air = std::sqrt(hf / width);
+            u.sideAir = std::sqrt(shf / width);
             if (idx % 2 == 0)
             {
                 spec.analyse(y.data() + (int)std::round(j * fs / 100.) + 136);
@@ -494,14 +506,17 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     expect(in.existsAsFile(), "Cannot open the input file.");
     expect(settings.delay >= -2 && settings.delay < int(std::size(mutagenFX::delays)) && settings.chorus >= -2 &&
                settings.chorus < int(std::size(mutagenFX::choruses)) && settings.space >= -2 &&
-               settings.space < int(std::size(mutagenFX::spaces)),
+               settings.space < int(std::size(mutagenFX::spaces)) && settings.flanger >= -2 &&
+               settings.flanger < int(std::size(mutagenFX::flangers)) && settings.dynamics >= -2 &&
+               settings.dynamics < int(std::size(mutagenFX::dynamics)) && settings.phaser >= -2 &&
+               settings.phaser < int(std::size(mutagenFX::phasers)),
            "Invalid FX selection.");
     expect(settings.bpm == 0 || (settings.bpm >= 40 && settings.bpm <= 240),
            "Choose a tempo between 40 and 240 BPM.");
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(in));
-    expect(reader != nullptr, "Unable to decode the file. Try a PCM WAV or MP3.");
+    expect(reader != nullptr, "Unable to decode the file. Try a PCM WAV, FLAC, AIFF or MP3.");
     expect(reader->sampleRate >= 8000 && reader->sampleRate <= 192000 && reader->numChannels >= 1 &&
                reader->numChannels <= 2,
            "Use a mono or stereo recording at 8 to 192 kHz.");
@@ -536,12 +551,27 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     auto framesFX = fingerprint::envelopes(pcm);
     auto scene = fingerprint::measure(framesFX, nullptr, result.bpm * 8);
     fingerprint::reflections(pcm, scene);
+    fingerprint::identify(pcm, scene);
+    auto match = [](int &setting, int choice) {
+        if (setting == fingerprint::automatic && choice >= 0)
+            setting = choice;
+    };
+    match(settings.chorus, scene.chorusProfile);
+    match(settings.space, scene.spaceProfile);
+    match(settings.flanger, scene.flangeProfile);
+    match(settings.phaser, scene.phaseProfile);
+    if (settings.chorus == fingerprint::automatic && (scene.flangeProfile >= 0 || scene.phaseProfile >= 0))
+        settings.chorus = fingerprint::off;
+    result.sweepMatch = scene.motionScore;
+    result.tailMatch = scene.spaceScore;
     // Two clear, alternating dotted taps can disambiguate a half-speed grid
     // when the kick drops out. Keep a user-supplied tempo authoritative.
     if (settings.bpm == 0 && result.bpm < 90 && scene.measured && std::min(scene.positive, scene.negative) > .13 &&
         std::abs(scene.left * result.bpm / 60000. - .375) < .016 &&
         std::abs(scene.right * result.bpm / 60000. - .75) < .03)
         result.bpm *= 2;
+    if (groove::arrange(result, settings, pcm, frames, scene, framesFX, fn))
+        return result;
     double tps = result.bpm * 8;
     int length = (int)std::round(result.seconds * tps);
     auto tick = [&](double pos) { return (int)limit(std::round(pos * tps / 100), 0, length); };
@@ -734,6 +764,8 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                              {"Crash Level", 36.0},
                              {"Crash Sustain", 16.645},
                              {"Crash Release", 27.36}});
+        if (kit && electronic)
+            PadMap().resolve(params, result);
         ops.add(object({{"op", "params"}, {"track", idx}, {"values", params}}));
         ops.add(object({{"op", "mix"},
                         {"track", idx},
@@ -763,25 +795,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             }
             ops.add(object({{"op", "automation"}, {"track", idx}, {"target", "volume"}, {"points", var(points)}}));
         }
-        int section = 0;
-        for (size_t i = 0; i < line->notes.size();)
-        {
-            int start = line->notes[i].start, stop = std::min(length, (start / 7680 + 1) * 7680);
-            Array<var> notes;
-            do
-            {
-                auto &q = line->notes[i++];
-                notes.add(array({q.start - start, q.duration, q.key, q.velocity}));
-                stop = std::max(stop, q.start + q.duration);
-            } while (i < line->notes.size() && line->notes[i].start < stop);
-            result.notes += notes.size();
-            ops.add(object({{"op", "pattern"},
-                            {"track", idx},
-                            {"id", "import-" + String(idx) + "-" + String(++section)},
-                            {"start", start},
-                            {"length", stop - start},
-                            {"notes", var(notes)}}));
-        }
+        groove::patterns(result, *line, idx, length);
         if (!kit)
         {
             if (voice->rates.size() > 1)
@@ -859,6 +873,11 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                 if (chain[i]["id"].toString() == "AI Delay")
                     chain.remove(i);
         }
+        fingerprint::compress(chain, settings, result, idx, fingerprint::measure(framesFX, line, tps),
+                              kit    ? fingerprint::Role::drums
+                              : low  ? fingerprint::Role::bass
+                              : wide ? fingerprint::Role::pad
+                                     : fingerprint::Role::melody);
         ops.add(object({{"op", "fx"}, {"track", idx}, {"chain", var(chain)}}));
     }
     expect(result.notes > 0, "No clear notes or drum hits detected.");
@@ -894,11 +913,15 @@ inline String summary(const Estimate &e)
 {
     juce::StringArray effects;
     for (auto &m : e.matches)
-        for (auto key : {"delay", "chorus", "reverb"})
+        for (auto key : {"delay", "chorus", "flanger", "phaser", "reverb"})
             if (m[key].toString() != "Off")
                 effects.addIfNotAlreadyThere(m[key].toString());
+    for (auto &m : e.dynamics)
+        if (m["model"].toString() != "Off")
+            effects.addIfNotAlreadyThere(m["model"].toString());
     return String(e.tracks) + " tracks, " + String(e.notes) + " notes, " + String(e.bpm, 2) + " BPM\n" +
            (e.confidence < .23 ? "Weak beat detected. Check the tempo and timing.\n" : "") +
+           (e.kitFallbacks > 0 ? "Some local pads were unavailable. The bundled kit is used instead.\n" : "") +
            (effects.isEmpty() ? String() : effects.joinIntoString(", ") + "\n") +
            "Each synth track has an editable patch. Review the notes and sounds before mixing.";
 }
