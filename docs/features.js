@@ -98,6 +98,18 @@
   const shot = $('#instruments .shot');
   const previous = $('#previous');
   const next = $('#next-preset');
+  const guitarTakes = [
+    'Studio electric. Listen for the alternating pick strokes between the chords.',
+    'Studio electric with Upstroke. The high strings sound first on each offbeat.',
+    'Nylon strings. The bass note rings under the picked melody.',
+    'Tight rhythm with Dead note. The fretting hand stops the strings so the pick carries the rhythm.',
+    'Studio electric with Harmonic. Let the high overtones ring across the next note.',
+    'Arena stack. The same riff runs an octave apart through a driven cabinet.',
+    'Singing lead with Slide. Listen for the pitch moving between frets. Change Slide time to stretch the move.',
+    'Tight rhythm with Downstroke. Palm mute shortens the chords and leaves space between hits.',
+    'Singing lead. Touch wah opens the filter on harder pick strokes.',
+    'Studio electric. Chord accents push the wah harder than the quieter strums.'
+  ];
   function choosePatch() {
     const replay = source && source === patch && !player.paused;
     if (source && source === patch) stop();
@@ -108,9 +120,14 @@
     const id = extra && index >= extra.index ? extra.first + (index - extra.index) : bank.first + index;
     const number = String(id).padStart(3, '0');
     const name = instrument.selectedOptions[0].text + ' — ' + preset.value;
-    patch = {url: 'audio/patches/' + number + '.mp3?v=045r3'};
+    const guitar = bank.slug === 'clean-guitar';
+    const take = $('#guitar-take');
+    take.hidden = !guitar;
+    take.textContent = guitar ? guitarTakes[index] : '';
+    $('#sound-intro').hidden = guitar;
+    patch = {url: 'audio/patches/' + number + '.mp3?v=' + (guitar ? '047' : '045r3')};
     $('.patch-count').textContent = (index + 1) + ' / ' + bank.presets.length;
-    shot.href = 'assets/editors/' + number + '.webp?v=045';
+    shot.href = 'assets/editors/' + number + '.webp?v=' + (guitar ? '047' : '045');
     shot.setAttribute('aria-label', 'Enlarge ' + name);
     $('img', shot).src = shot.href;
     $('img', shot).alt = name;

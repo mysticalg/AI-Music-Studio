@@ -8,12 +8,12 @@
     <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="styles.css?v=6440f2ff407c">
     <title>Mutagen features — Instruments, effects and Spectrum</title>
-    <meta name="description" content="Try 178 sounds, compare 14 effects and watch the live spectrum on Firestarter in Mutagen 0.4.6.">
+    <meta name="description" content="Hear a guitar slide between frets in Mutagen 0.4.7. Try 178 sounds, compare 14 effects and watch the live spectrum on Firestarter.">
     <link rel="canonical" href="https://mysticalg.github.io/AI-Music-Studio/features.html">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="Mutagen AI Music Studio">
-    <meta property="og:title" content="Mutagen AI Music Studio 0.4.6">
-    <meta property="og:description" content="Try 178 sounds, compare 14 effects and watch the live spectrum on Firestarter in Mutagen 0.4.6.">
+    <meta property="og:title" content="Mutagen AI Music Studio 0.4.7">
+    <meta property="og:description" content="Hear a guitar slide between frets in Mutagen 0.4.7. Try 178 sounds, compare 14 effects and watch the live spectrum on Firestarter.">
     <meta property="og:url" content="https://mysticalg.github.io/AI-Music-Studio/features.html">
     <meta property="og:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
     <meta property="og:image:type" content="image/jpeg">
@@ -21,13 +21,13 @@
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Mutagen AI Music Studio 0.4.6">
-    <meta name="twitter:description" content="Try 178 sounds, compare 14 effects and watch the live spectrum on Firestarter in Mutagen 0.4.6.">
+    <meta name="twitter:title" content="Mutagen AI Music Studio 0.4.7">
+    <meta name="twitter:description" content="Hear a guitar slide between frets in Mutagen 0.4.7. Try 178 sounds, compare 14 effects and watch the live spectrum on Firestarter.">
     <meta name="twitter:image" content="https://mysticalg.github.io/AI-Music-Studio/assets/film/mutagen-sessions.jpg">
     <meta name="twitter:image:alt" content="Mutagen AI Music Studio and four record sleeves beside a hand adjusting a synthesizer under amber meters">
     <script src="sounds.js?v=528c0b7cf169" defer></script>
     <script src="inserts.js?v=a10b8529ff8a" defer></script>
-    <script src="features.js?v=4616a6e991a8" defer></script>
+    <script src="features.js?v=f96d2ca4de9d" defer></script>
     <script src="gallery.js?v=8e875d6af41a" defer></script>
   </head>
   <body class="features-page">
@@ -68,7 +68,7 @@
       <section id="studio-040" class="studio" aria-labelledby="studio-title">
         <div class="wrap">
           <div class="section-heading">
-            <h1 id="studio-title">Features · 0.4.6</h1>
+            <h1 id="studio-title">Features · 0.4.7</h1>
             <nav class="tabs" aria-label="Studio features">
               <a href="#instruments">Instruments</a>
               <a href="#sequencer">Sequencer</a>
@@ -82,7 +82,8 @@
             <div class="feature-info">
               <p class="eyebrow">19 instruments <span>/</span> 178 presets</p>
               <h3>Sound browser</h3>
-              <p>Hear five seconds of any preset. Try the rolling basses, gated leads and synthetic vocals in the 77-sound Virus Synth bank.</p>
+              <p id="sound-intro">Hear five seconds of any preset. Try the 77 Virus Synth sounds or <a href="?instrument=clean-guitar&amp;preset=6#instruments">hear the new guitar slide</a>.</p>
+              <p id="guitar-take" aria-live="polite" hidden></p>
               <div class="browser js-only">
                 <label>Instrument<select id="instrument"></select></label>
                 <label>Preset<select id="preset"></select></label>
@@ -170,7 +171,7 @@
           </section>
           <section id="engine" class="feature">
             <div class="feature-info">
-              <p class="eyebrow">Engine <span>/</span> 0.4.6</p>
+              <p class="eyebrow">Engine <span>/</span> 0.4.7</p>
               <h3>Solo the whole drum kit</h3>
               <p>Group your tracks in folders. Solo the drums, bring in the bass and press Unsolo all to hear the full mix. Turn on Follow to keep the playhead in view.</p>
               <p>Watch the playhead, meters and effects update at up to 60 frames per second. On Windows, open Settings → Graphics to choose Direct2D on supported GPUs or software rendering.</p>
