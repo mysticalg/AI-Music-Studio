@@ -198,6 +198,7 @@ private:
     void handlePianoRollRowHeightChanged();
     void promptImportJson();
     void promptImportMidi();
+    void promptRebuildAudio();
     void promptExportJson();
     void promptExportMidi();
     void promptExportMp3();
@@ -767,6 +768,7 @@ private:
         menuSettingsAi,
         menuGraphicsDirect2D,
         menuGraphicsSoftware,
+        menuFileRebuildAudio = 2099,
         menuWindowsPanels = 2100,
         menuWindowsTransport,
         menuWindowsMixer,

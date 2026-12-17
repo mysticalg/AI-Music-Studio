@@ -1,4 +1,5 @@
 #pragma once
+#include "MixProfiles.h"
 
 enum Effect
 {
@@ -38,6 +39,21 @@ public:
                     {"DELAYFILTERRIGHT",2},{"DELAYCUTOFFLEFT",540},{"DELAYCUTOFFRIGHT",860},{"FXMIX",.31f}});
                 add("Wide double",{{"DELAYTIME",.05f},{"DELAYTIMERIGHT",.06f},{"DELAYFINELEFT",-4.5f},
                     {"DELAYFINERIGHT",2.4f},{"DELAYFEEDBACK",0},{"DELAYFEEDBACKRIGHT",0},{"FXMIX",.18f}});
+                add("Astral Delay",{{"TIMEMODE",1},{"TIMEDIV",10},{"DELAYDIVRIGHT",7},{"DELAYPATTERN",1},
+                    {"DELAYTAPS",1},{"DELAYFEEDBACK",.55f},{"DELAYFEEDBACKRIGHT",.49f},
+                    {"DELAYCUTOFFLEFT",6800},{"DELAYCUTOFFRIGHT",5500},{"FXMIX",.38f}});
+                // Keep every existing program number, including the tempo-synced Astral preset.
+                for (const auto& d : mutagenFX::delays)
+                {
+                    if (&d == mutagenFX::delays) continue;
+                    auto coarse = [](float ms) { return jlimit(50.f,1200.f,std::round(ms*.1f)*10.f); };
+                    float l=coarse(d.leftMs), r=coarse(d.rightMs);
+                    add(d.label,{{"DELAYTIME",l*.001f},{"DELAYTIMERIGHT",r*.001f},
+                        {"DELAYFINELEFT",d.leftMs-l},{"DELAYFINERIGHT",d.rightMs-r},
+                        {"DELAYFEEDBACK",d.leftRegen},{"DELAYFEEDBACKRIGHT",d.rightRegen},
+                        {"DELAYCUTOFFLEFT",d.leftHz},{"DELAYCUTOFFRIGHT",d.rightHz},
+                        {"DELAYPATTERN",d.stagger?1.f:0.f},{"FXMIX",d.mix}});
+                }
                 break;
             case room:
                 add("Tight booth",{{"REVERBTIME",.16f},{"REVERBDAMP",.63f},{"FXSPREAD",.32f},{"FXMIX",.14f}});
@@ -45,6 +61,8 @@ public:
                 add("Dark chamber",{{"REVERBTIME",.68f},{"REVERBDAMP",.79f},{"FXSPREAD",.75f},{"FXMIX",.27f}});
                 add("Wide hall",{{"REVERBTIME",.88f},{"REVERBDAMP",.32f},{"FXSPREAD",1},{"FXMIX",.35f}});
                 add("Bar of mist",{{"TIMEMODE",1},{"TIMEDIV",2},{"REVERBDAMP",.55f},{"FXSPREAD",1},{"FXMIX",.51f}});
+                for (const auto& r : mutagenFX::spaces)
+                    add(r.label,{{"REVERBTIME",r.size},{"FXCIRCUIT",float(r.circuit)},{"REVERBDAMP",r.damp},{"FXSPREAD",r.spread},{"FXMIX",r.mix}});
                 break;
             case chorus:
                 modulation("Vocal pair",.36f,.17f,.24f,.46f,.25f);
@@ -52,6 +70,7 @@ public:
                 modulation("Glass keys",1.25f,.27f,.68f,.5f,.45f);
                 modulation("Slow orbit",.13f,.81f,.68f,.93f,.54f);
                 modulation("Rotary shimmer",5.6f,.24f,.25f,.67f,.3f);
+                hardware(mutagenFX::choruses);
                 break;
             case flanger:
                 modulation("Jet pass",.13f,.9f,.55f,.94f,.5f);
@@ -59,6 +78,7 @@ public:
                 modulation("Wire comb",.28f,.62f,.82f,.78f,.54f);
                 modulation("Fast flutter",3.7f,.21f,.62f,.26f,.36f);
                 modulation("Slow steel",.065f,.66f,.28f,.87f,.48f);
+                hardware(mutagenFX::flangers);
                 break;
             case phaser:
                 modulation("Deep sweep",.28f,.82f,.48f,.76f,.55f);
@@ -66,6 +86,7 @@ public:
                 modulation("Liquid hats",.71f,.56f,.87f,.75f,.32f);
                 modulation("Soft current",.12f,.29f,.35f,.32f,.36f);
                 modulation("Rising bubbles",3.1f,.72f,.62f,.71f,.52f);
+                hardware(mutagenFX::phasers);
                 break;
             case overdrive:
                 colour("Valve warmth",0,.14f,.58f,.38f,.34f);
@@ -94,6 +115,9 @@ public:
                 comp("Bass control",-17,5,9,125,3);
                 comp("Soft leveller",-26,2.5f,15,330,3.5f);
                 comp("Peak clamp",-10,14,.45f,60,.5f);
+                for (const auto& d : mutagenFX::dynamics)
+                    add(d.label,{{"DYNMODEL",float(d.model)},{"THRESHOLD",d.threshold},{"RATIO",d.ratio},
+                        {"COMPATTACK",d.attack},{"COMPRELEASE",d.release},{"MAKEUPGAIN",d.makeup},{"FXMIX",d.mix}});
                 break;
             case crusher:
                 crush("Early sampler",12,2,.92f);
@@ -229,6 +253,12 @@ private:
             if (it!=controls.end()) patch.levels[(size_t)(it-controls.begin())]=(*it)->convertTo0to1(value);
         }
         factory.push_back(std::move(patch));
+    }
+    template<class Bank> void hardware(const Bank& bank)
+    {
+        for (const auto& c : bank)
+            add(c.label,{{"FXCIRCUIT",float(c.circuit)},{"FXRATE",c.hz},{"FXINTENSITY",c.depth},
+                {"FXCOLOUR",c.colour},{"FXSPREAD",c.spread},{"FXMIX",c.mix}});
     }
     void modulation(const char* n,float rate,float depth,float tone,float width,float mix)
     {

@@ -14,7 +14,7 @@ constexpr auto operations = R"(Pass a UTF-8 JSON array via --ops FILE or --ops -
   {"op":"automation","track":0,"target":"pan","points":[[0,-0.2],[3840,0.3]]},
   {"op":"fx","track":0,"chain":[{"id":"AI Delay","values":{"FX Mix":18},"bypass":false}]},
   {"op":"tempo","bpm":120,"points":[[0,120],[3840,128]],"swing":10},
-  {"op":"master","volume":0.9,"ceiling_db":-1},
+  {"op":"master","volume":0.9,"ceiling_db":-1,"stereo_width":1.25},
   {"op":"range","start":0,"end":3840}
 ]
 Notes are [offset,duration,MIDI pitch,velocity]. 'pattern' creates and places at start (default 0).
@@ -176,7 +176,9 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
     }
     if (action == "master")
     {
-        keys(op, "volume ceiling_db");
+        keys(op, "volume ceiling_db stereo_width");
+        if (op.hasProperty("stereo_width"))
+            p.stereoWidth = number(op["stereo_width"], "stereo_width", 0, 2);
         if (op.hasProperty("volume"))
             p.masterVolume = number(op["volume"], "volume", 0, 2);
         if (op.hasProperty("ceiling_db"))

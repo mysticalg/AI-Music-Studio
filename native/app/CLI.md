@@ -58,6 +58,68 @@ mutagen-cli --json render glass.aims --out glass.wav
 mutagen-cli --json stems glass.aims --out glass-stems
 ```
 
+## Reverse Engineer Audio
+
+Choose **File → Reverse Engineer Audio...** and select a local recording. Pick the parts, leave the tempo blank for automatic detection or enter a BPM, and choose the effect settings. **Choose destination** saves a separate editable project. Existing files are protected. If the current session has unsaved edits, save those edits before opening the new project.
+
+The same analysis is available offline from the command line.
+
+```sh
+mutagen-cli --json rebuild "recording.mp3" --dry-run
+mutagen-cli rebuild "recording.mp3" --out "Rebuilt.aims"
+mutagen-cli rebuild "song.wav" --delay korg --chorus juno-i --flanger off --phaser phase-90 --reverb lex-224 --dynamics ssl-g --out "My mix.aims"
+mutagen-cli rebuild "piano.aiff" --bpm 112.5 --no-drums --no-harmony --out "Notes.aims"
+mutagen-cli validate "Rebuilt.aims"
+```
+
+Choose mono or stereo MP3, WAV, FLAC or AIFF, from 0.5 seconds to 30 minutes at 8–192 kHz. The command estimates one tempo across the recording. Set `--bpm` from 40 to 240 to override it. The response includes `estimated_bpm` and `beat_confidence`, a 0–1 measure of rhythmic periodicity. Check for half or double tempo before editing.
+
+### Notes and instruments
+
+A rhythmic pass follows repeated kicks and sixteenth-note gates, where present. It checks pitches against harmonics and compares earlier and later repetitions. A continuous transcription pass handles shorter or less regular material. Virus Synth profiles and note-level estimates guide the choice of oscillators, envelopes and filters. Automation can move the filters and effects. Quieter echoes may be omitted from the MIDI when a delayed repeat fits the recording.
+
+A full stereo arrangement can also use dedicated breakbeat or synth-funk models when the mix strongly supports one of them. These separate overlapping drums, bass notes, chords, accents and lead phrases. The parts include editable patches, patterns and automation. Some parts use additional studio instruments such as AI Organ and AI String Synth. The breakbeat arrangement can approximate a vocal line with pitch and moving formants on Virus Synth. It cannot recover words or a singer's voice. Use the simpler bass and melody mode to skip the layered arrangement models.
+
+The imported project stores no source audio or stems. It uses bundled instruments and may reference matching sounds in the local VEC pad library. Missing pad matches fall back to the bundled kit. Review the sound after moving a project to another computer. The imported mix may have an adjusted stereo width. In a master operation, `stereo_width` accepts 0 to 2, with 0 for mono and 1 for the original width.
+
+### FX fingerprints
+
+Each control accepts `auto`, `off`, a short key from this table or a quoted preset name. A selection applies to eligible inserts. Individual parts can retain internal synth processing and their own low-end treatment. Open a track's insert preset menu to choose a different sound after import.
+
+| Family | Keys |
+|---|---|
+| `--delay` | `astral`, `galaxy`, `thriller`, `firestarter`, `roland`, `korg` |
+| `--chorus` | `astral`, `galaxy`, `thriller`, `firestarter`, `juno-i`, `juno-ii`, `ce-2`, `symphonic` |
+| `--flanger` | `bf-2`, `spx-a`, `spx-b` |
+| `--phaser` | `phase-45`, `phase-90`, `ph-2` |
+| `--reverb` | `astral`, `galaxy`, `thriller`, `firestarter`, `emt-140`, `lex-224`, `spx-room`, `spx-vocal` |
+| `--dynamics` | `1176`, `la-2a`, `670`, `160a`, `ssl-g`, `ds1`, `pro-c`, `l2`, `api-2500`, `2254`, `el8`, `finalizer` |
+
+Auto measures stereo reflections. A strong pair can set the actual times while the nearest delay preset supplies tone and feedback. The modulation and reverb matchers compare changing stereo spectra and early reflections with measured Mutagen responses. If the evidence is weak the importer can retain a patch's insert, choose a simpler effect or skip the effect. Mono recordings contain less information about stereo movement.
+
+Dynamics appears inside AI Compressor. Auto compares the musical role, note spacing, attack and decay with measured Mutagen response curves. It adjusts recovery to fit repeated notes. A named selection uses factory timing. Some parts stay dry. The estimates include whatever else was sounding at those moments. The named models are Mutagen interpretations. They cannot establish what equipment produced a recording. The adaptive peak model has zero lookahead. Keep a ceiling on the final output and check the rendered peak separately.
+
+Use `--json` to inspect `arrangement_style`, `kit_fallbacks`, `fx_fingerprints`, `dynamics_fingerprints`, `motion_match` and `room_match`. The last two are matching scores, not probabilities of a specific piece of hardware.
+
+| Delay override | Left / right (ms) | Character |
+|---|---|---|
+| Astral Delay | 320 / 640 | Staggered, with ghost taps on compatible builds |
+| Dancing Galaxy Delay | 332 / 657 | Brighter staggered repeats |
+| Thriller Delay | 53 / 140 | Soft stereo reflection |
+| Firestarter Delay | 49 / 55 | Short double |
+| Roland RE-201 inspired | 167 / 241 | Dark repeats within the [second and third head ranges](https://help.uaudio.com/hc/en-us/articles/33538271334164-Roland-RE-201-Space-Echo-Manual) |
+| Korg SDD-3000 inspired | 375 / 500 | Stereo taps using 8 and 4 kHz filter choices from the [pedal manual](https://www.korg.com/us/support/download/product/0/365/) |
+
+The fixed times above apply to import overrides. The factory Astral Delay program follows tempo. The two gear-inspired recipes use the Mutagen stereo delay engine. They approximate selected traits of those units. The four mix profiles were tuned on two excerpts each from Flying Into a Star, Dancing Galaxy, Thriller and Firestarter. The first two have much clearer repeat evidence. The other two use approximate settings. The same excerpts were used for development and comparisons.
+
+To add more repeats to a selected part, open AI Delay and choose the Astral Delay preset. Alternatively, change Taps from Classic to Astral to preserve your own timing. With the preset's dotted eighth on the left and dotted quarter on the right, the main echoes fall on sixteenth notes 3 and 6 after the attack. Softer taps land on 1 and 4 on the left and 2 and 5 on the right. A soft saturation stage rounds off the feedback peaks. Older sessions and Auto use Classic by default.
+
+### Checking the result
+
+All inference runs locally. The compact models were developed against four reference mixes and editable Mutagen reconstructions. Breakbeat and synth-funk note labels and parameter examples came from the Firestarter and Thriller projects. Similar passages may recur between development and evaluation sections. Results on other productions will vary.
+
+Solo the tracks, check octave choices and listen for missed or doubled drum hits. Copy the instrument settings and the automation and insert chain together when reusing a moving sound. A stereo mix does not reveal an exact preset, isolated stems or a changing tempo map.
+
 ## Working efficiently with agents
 
 * Read the summary first with `inspect FILE.aims`. Use `--track N` to get mix, controls, lanes, inserts and section IDs without duplicating all notes or encoded state. Read the notes once with `--pattern ID`. For debugging, `inspect FILE.aims --raw` returns the parsed source document before migration. It can contain large blobs, paths and private UI data. Keep it local.
