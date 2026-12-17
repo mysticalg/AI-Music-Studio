@@ -6,11 +6,23 @@ constexpr auto helpText = R"(mutagen-cli [--json] COMMAND    Offline Mutagen stu
   doctor | --version             Check offline setup or report version
   plugins                        List exact bundled IDs and kinds
   presets ID | params ID         Show program indexes or parameter names (0..100)
+  fingerprints [--source ID]     Browse tone fingerprints and measured factory responses
+  fingerprint-pads               Measure one-shots in the private pad library
+  learn-tone AUDIO_FILE --source ID --name NAME --out NEW.json
+    Save a reusable tone from a solo recording. No audio or note sequence is retained.
     Lists accept --search TEXT --offset N --limit N (default 100)
   inspect FILE.aims [--track N | --pattern ID | --raw]
   validate FILE.aims             Check structure, references, snapshots and plugins
   rebuild AUDIO_FILE --out NEW.aims [--bpm N] [--no-drums] [--no-harmony]
     Audio To VST/Midi estimates MIDI parts and VST instruments from a recording.
+    [--source auto|solo|drums|"AI Piano"]  Auto separates parts. Any bundled instrument name locks the source.
+    [--fingerprint NAME|FILE.json] Choose a solo voicing or drum kit.
+    [--tone-library DIR] Include additional tone JSON files in automatic matching.
+    [--separation auto|off|native|demucs-4|demucs-6]  Separate a mix before analysing each part.
+    [--skip-vocals]  Omit the isolated vocals stem when available.
+    [--stem-folder DIR] Use existing aligned drums/bass/vocals/other/guitar/piano WAV or FLAC files.
+    [--quick]  Skip automatic separation, extra preset auditions and spectral mix fit.
+    [--progress]  Write stages and elapsed time to stderr during analysis.
     [--delay KEY] [--chorus KEY] [--reverb KEY]  auto, off, astral, galaxy, thriller, firestarter
     [--flanger KEY] [--phaser KEY] [--dynamics KEY]  See CLI.md for hardware profiles. Quoted menu names also work.
     Delay also accepts roland and korg. See fx_fingerprints in the JSON result.
@@ -47,15 +59,104 @@ var execute(Args& args)
             String(operations).fromFirstOccurrenceOf("\n[", true, false).upToFirstOccurrenceOf("\n]", true, false);
         return obj({{"help", operations}, {"example", parse(example)}});
     }
+    if(cmd=="fingerprint-pads")
+    {
+        args.finish();
+        const auto summary=aims::rebuild::personal::index();
+        return obj({{"sounds",summary.sounds},{"slots",summary.slots},{"skipped",summary.skipped}});
+    }
+    if(cmd=="fingerprints")
+    {
+        using namespace aims::rebuild;
+        using namespace aims::rebuild::performance;
+        const auto source=args.option("--source");
+        const auto search=args.option("--search");
+        const auto offset=args.index("--offset",0),limitRows=args.index("--limit",100);
+        args.finish();
+        Array<var> items;
+        bool known=source.isEmpty();
+        for(const auto& f:palette())
+        {
+            const auto family=programFamily(f.program);
+            const String id=instrumentName(family);
+            if(source.isNotEmpty()&&!id.equalsIgnoreCase(source))continue;
+            known=true;
+            auto label=id+" / "+String(f.name);
+            if(!label.containsIgnoreCase(search))continue;
+            auto item=obj({{"name",String(f.name)},{"instrument",id},{"preset",programName(f.program)},
+                           {"selector",label},{"origin",f.examples ? "measured":"modelled"},
+                           {"notes",f.examples}});
+            if(family<machine)
+            {
+                if(f.examples)
+                {
+                    Array<var> registers;
+                    for(const int key:{36,60,84})
+                    {
+                        auto response=describeTone(measured(f.program,key));
+                        put(response,"requested_key",key);
+                        registers.add(response);
+                    }
+                    put(item,"registers",var(registers));
+                }
+                else put(item,"tone",describeTone(f));
+            }
+            items.add(item);
+        }
+        require(known,"Choose a bundled instrument ID for --source.",2);
+        return page(offset,limitRows,items);
+    }
     Library library;
-    if (cmd == "rebuild")
+    if (cmd == "rebuild" || cmd=="learn-tone")
     {
         aims::rebuild::Settings options;
+        const bool capture=cmd=="learn-tone";
+        const auto name=capture?args.option("--name").trim():String();
         options.drums = !args.take("--no-drums");
         options.harmony = !args.take("--no-harmony");
+        options.audition = !args.take("--quick");
+        const bool showProgress=args.take("--progress");
         try
         {
             using aims::rebuild::fingerprint::parse;
+            options.source = aims::rebuild::sourceIndex(args.option("--source"));
+            if(capture)
+            {
+                require(options.source>=3 && options.source<3+aims::rebuild::performance::machine,
+                        "Choose a pitched instrument with --source for this solo recording.",2);
+                require(name.isNotEmpty() && name.length()<=80 && !name.containsAnyOf("\r\n\t"),
+                        "Provide a one-line --name up to 80 characters.",2);
+            }
+            else
+            {
+                using namespace aims::rebuild;
+                options.separation=stems::parse(args.option("--separation"));
+                options.skipVocals=args.take("--skip-vocals");
+                auto stemsDir=args.option("--stem-folder");
+                if(stemsDir.isNotEmpty())options.stemFolder=path(stemsDir);
+                auto selector=args.option("--fingerprint");
+                if(selector.isNotEmpty())
+                    selectTone(options,selector.endsWithIgnoreCase(".json") ? readTone(path(selector)) :
+                               findTone(selector,options.source-3));
+                auto folder=args.option("--tone-library");
+                if(folder.isNotEmpty())
+                {
+                    auto location=path(folder);
+                    require(location.isDirectory(),"Choose a tone library folder.",3);
+                    auto files=location.findChildFiles(File::findFiles,false,"*.json");
+                    require(!files.isEmpty() && files.size()<=256,"Choose a folder of 1 to 256 tone JSON files.",3);
+                    files.sort();
+                    for(auto& file:files)options.library.push_back(readTone(file));
+                }
+            }
+            require(options.stemFolder==File() || options.separation==aims::rebuild::stems::Mode::automatic,
+                    "Use either --stem-folder or a separation mode.",2);
+            require(!options.source || (options.stemFolder==File() &&
+                        (options.separation==aims::rebuild::stems::Mode::automatic ||
+                         options.separation==aims::rebuild::stems::Mode::direct)),
+                    "Separate a full arrangement with --source auto. A single source uses direct analysis.",2);
+            require(options.drums || (options.source != 2 && options.source < 3 + aims::rebuild::performance::machine),
+                    "A drums-only source cannot be combined with --no-drums.", 2);
             options.delay = parse(mutagenFX::delays, args.option("--delay"));
             options.chorus = parse(mutagenFX::choruses, args.option("--chorus"));
             options.flanger = parse(mutagenFX::flangers, args.option("--flanger"));
@@ -76,16 +177,49 @@ var execute(Args& args)
         }
         auto out = args.option("--out");
         bool dry = args.take("--dry-run");
-        require(dry == out.isEmpty(), "Specify --dry-run or --out NEW.aims", 2);
+        require(dry == out.isEmpty(),capture?"Specify --dry-run or --out NEW.json":"Specify --dry-run or --out NEW.aims",2);
         auto input = path(args.finish(true));
         aims::rebuild::Estimate analysis;
         try
         {
-            analysis = aims::rebuild::analyse(input, options);
+            aims::rebuild::Progress report;
+            const auto started=Time::getMillisecondCounterHiRes();
+            String previous;
+            double last=-1;
+            if(showProgress)
+                report=[&](double portion,const String& stage){
+                    const auto at=(Time::getMillisecondCounterHiRes()-started)*.001;
+                    if(previous!=stage || at>=last+.8)
+                    {
+                        std::cerr<<String(at,2)<<"s "<<String(100.*portion,1)<<"% "
+                                 <<stage.toRawUTF8()<<std::endl;
+                        previous=stage;
+                        last=at;
+                    }
+                    return true;
+                };
+            analysis = aims::rebuild::analyse(input, options, report);
         }
         catch (const std::runtime_error& e)
         {
             throw Failure{3, String::fromUTF8(e.what())};
+        }
+        if(capture)
+        {
+            require(analysis.instruments.size()==1 && analysis.instruments[0]["fingerprint"].isObject(),
+                    "Choose a recording of one pitched instrument.",3);
+            auto tone=analysis.instruments[0]["fingerprint"];
+            put(tone,"name",name);
+            if(!dry)
+            {
+                Destination dest(out,".json");
+                require(dest.stage.replaceWithText(JSON::toString(tone,false,8)),
+                        "Cannot write the tone file.",3);
+                try { (void)aims::rebuild::readTone(dest.stage); }
+                catch(const std::exception& e) { throw Failure{3,String::fromUTF8(e.what())}; }
+                dest.commit();
+            }
+            return obj({{"tone",tone},{"out",out},{"dry_run",dry}});
         }
         StringArray writerArgs{"create"};
         if (dry)
@@ -96,9 +230,17 @@ var execute(Args& args)
         auto result = writeProject(writer, library, &analysis.operations);
         put(result, "estimated_bpm", analysis.bpm);
         put(result, "beat_confidence", analysis.confidence);
+        put(result, "time_signature", String(analysis.beatsPerBar) + "/4");
         put(result, "fx_fingerprints", var(analysis.matches));
         put(result, "dynamics_fingerprints", var(analysis.dynamics));
         put(result, "arrangement_style", analysis.style);
+        put(result, "genre_hint", analysis.genre);
+        put(result, "genre_support", analysis.genreSupport);
+        put(result, "separation", analysis.separation);
+        put(result, "separation_detail", analysis.separationNote);
+        put(result, "source_parts", var(analysis.stemInfo));
+        put(result, "instrument_matches", var(analysis.instruments));
+        put(result, "audition_fit", analysis.similarity);
         put(result, "kit_fallbacks", analysis.kitFallbacks);
         put(result, "motion_match", analysis.sweepMatch);
         put(result, "room_match", analysis.tailMatch);

@@ -13,6 +13,10 @@
 #include <stdexcept>
 #include "Fingerprint.h"
 #include "ImportTiming.h"
+#include "InstrumentMatch.h"
+#include "KickResponse.h"
+#include "PresetMatch.h"
+#include "StemSeparation.h"
 
 // Offline transcription. All times are measured from the first decoded frame.
 // No source path, samples, model downloads or third-party instruments in a project.
@@ -25,6 +29,14 @@ using Progress = std::function<bool(double, const String &)>;
 struct Settings
 {
     double bpm = 0;
+    // 0 auto, 1 solo, 2 drums, 3+ an explicitly selected instrument.
+    int source = 0;
+    stems::Mode separation = stems::Mode::automatic;
+    juce::File stemFolder;
+    performance::Fingerprint tone;
+    std::vector<performance::Fingerprint> library;
+    bool audition = true;
+    bool skipVocals = false;
     bool drums = true, harmony = true, ghost = true;
     bool circuits = true, detectors = true, masterWidth = true;
     int dynamics = fingerprint::automatic;
@@ -33,10 +45,15 @@ struct Settings
 };
 struct Estimate
 {
-    Array<var> operations, matches, dynamics;
+    Array<var> operations, matches, dynamics, instruments;
+    Array<var> stemInfo;
+    String separation = "direct", separationNote;
     String style = "General";
+    String genre = "Unclassified";
+    double genreSupport = 0, similarity = 0;
     double sweepMatch = 0, tailMatch = 0;
     int tracks = 0, notes = 0, kitFallbacks = 0;
+    int beatsPerBar = 4;
     double bpm = 120, seconds = 0, confidence = 0;
 };
 inline void expect(bool ok, const char *msg)
@@ -153,10 +170,12 @@ struct Part
 #include "IdentifyFX.h"
 #include "PadMap.h"
 #include "GrooveArrange.h"
+#include "ToneLibrary.h"
+#include "InstrumentArrange.h"
 namespace aims::rebuild
 {
 inline std::vector<Slice> scan(juce::AudioFormatReader &reader, const ImportTiming &timing, double seconds,
-                               const Progress &fn, std::vector<float> &pulseAudio, Audio &pcm)
+                               const Progress &fn, std::vector<float> &pulseAudio, Audio &pcm, performance::Signal& signal)
 {
     int count = (int)std::ceil(seconds * 100);
     std::vector<Slice> frames((size_t)count);
@@ -168,7 +187,7 @@ inline std::vector<Slice> scan(juce::AudioFormatReader &reader, const ImportTimi
     // Fixed-memory input blocks with overlap for the 120 ms analysis window.
     for (int start = 0; start < count; start += 800)
     {
-        progress(fn, .02 + .61 * start / count, "Analysing attacks and harmonics");
+        progress(fn, .02 + .23 * start / count, "Analysing attacks and harmonics");
         int len = std::min(count - start, 800);
         juce::int64 origin = (juce::int64)std::llround(start * rate / 100.);
         int margin = (int)std::ceil(rate * .085);
@@ -179,6 +198,7 @@ inline std::vector<Slice> scan(juce::AudioFormatReader &reader, const ImportTimi
                           2 * margin + 32), "Cannot decode this audio file.");
         const auto *l = data.getReadPointer(0);
         const auto *r = reader.numChannels == 1 ? l : data.getReadPointer(1);
+        signal.append(l+margin, r+margin, start*160, len*160);
         std::vector<float> y((size_t)(std::ceil(len * fs / 100.) + 1700));
         for (int j = 0; j < (int)y.size(); ++j)
         {
@@ -502,8 +522,19 @@ inline std::vector<int> recurringKicks(const std::vector<float> &pcm, int initia
     return refined.size() >= matches.size() * .85 && refined.size() <= initialCount * 1.45 ? refined : matches;
 }
 
+} // namespace aims::rebuild
+#include "StemArrangement.h"
+#include "KitSettings.h"
+namespace aims::rebuild
+{
 inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress fn = {})
 {
+    // A newly discovered layer can introduce an extra pass while the
+    // progress window is open. Preserve cancellation on every callback.
+    if(fn)fn=[callback=fn,furthest=0.](double p,const String& stage)mutable{
+        furthest=std::max(furthest,limit(p));
+        return callback(furthest,stage);
+    };
     expect(in.existsAsFile(), "Cannot open the input file.");
     expect(settings.delay >= -2 && settings.delay < int(std::size(mutagenFX::delays)) && settings.chorus >= -2 &&
                settings.chorus < int(std::size(mutagenFX::choruses)) && settings.space >= -2 &&
@@ -514,6 +545,11 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
            "Invalid FX selection.");
     expect(settings.bpm == 0 || (settings.bpm >= 40 && settings.bpm <= 240),
            "Choose a tempo between 40 and 240 BPM.");
+    expect(settings.source>=0 && settings.source<performance::pitchedFamilies+6, "Invalid source mode.");
+    expect(settings.drums || (settings.source!=2 && settings.source<3+performance::machine),
+           "A drums-only source cannot be combined with no drums.");
+    const auto requested=settings;
+    performance::AuditionSession session;
     juce::AudioFormatManager formats;
     formats.registerBasicFormats();
     std::unique_ptr<juce::AudioFormatReader> reader(formats.createReaderFor(in));
@@ -529,14 +565,18 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     std::vector<float> pulseAudio;
     Audio pcm;
     pcm.init(result.seconds, reader->numChannels == 2);
-    auto frames = scan(*reader, timing, result.seconds, fn, pulseAudio, pcm);
+    performance::Signal signal(result.seconds,reader->sampleRate,reader->numChannels==2);
+    auto frames = scan(*reader, timing, result.seconds, [&](double p,const String& text){
+        progress(fn,.36*p,text);
+        return true;
+    }, pulseAudio, pcm, signal);
     reader.reset();
     int n = (int)frames.size();
     std::vector<double> energy, bottom, air, mid;
     for (auto &u : frames)
     {
         expect(std::isfinite(u.energy + u.side + u.bass + u.air), "Invalid audio data.");
-        energy.push_back(u.energy);
+        energy.push_back(std::max(u.energy,.32*u.side));
         bottom.push_back(u.bass);
         air.push_back(u.air);
         mid.push_back(u.mid);
@@ -546,7 +586,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     };
     double rms = reference(energy), lo = reference(bottom), hi = reference(air), body = reference(mid);
     expect(rms > 1.e-5, "No usable signal in the recording.");
-    progress(fn, .65, "Estimating tempo");
+    progress(fn, .095, "Estimating tempo and stereo effects");
     auto tempo = grid(frames, settings.bpm);
     result.bpm = tempo.bpm;
     result.confidence = tempo.confidence;
@@ -554,16 +594,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     auto scene = fingerprint::measure(framesFX, nullptr, result.bpm * 8);
     fingerprint::reflections(pcm, scene);
     fingerprint::identify(pcm, scene);
-    auto match = [](int &setting, int choice) {
-        if (setting == fingerprint::automatic && choice >= 0)
-            setting = choice;
-    };
-    match(settings.chorus, scene.chorusProfile);
-    match(settings.space, scene.spaceProfile);
-    match(settings.flanger, scene.flangeProfile);
-    match(settings.phaser, scene.phaseProfile);
-    if (settings.chorus == fingerprint::automatic && (scene.flangeProfile >= 0 || scene.phaseProfile >= 0))
-        settings.chorus = fingerprint::off;
+    identifyEffects(settings,scene);
     result.sweepMatch = scene.motionScore;
     result.tailMatch = scene.spaceScore;
     // Two clear, alternating dotted taps can disambiguate a half-speed grid
@@ -572,8 +603,108 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         std::abs(scene.left * result.bpm / 60000. - .375) < .016 &&
         std::abs(scene.right * result.bpm / 60000. - .75) < .03)
         result.bpm *= 2;
-    if (groove::arrange(result, settings, pcm, frames, scene, framesFX, fn))
-        return result;
+    {
+        auto selected=sourceSelection(settings,result.bpm);
+        selected.localRacks=&localDrumSettings;
+        selected.beatSupport=result.confidence;
+        selected.original=&signal;
+        auto observations=performance::detect(signal,[&](double p){
+            progress(fn,.105+.16*p,"Finding notes, chords and drum hits");
+        });
+        if(selected.drums && !selected.solo)
+            observations.strikes=performance::detectStrikes(signal,[&](double p){
+                progress(fn,.265+.014*p,"Listening for layered drum hits");
+            });
+        auto arrangement=performance::match(signal,observations,selected);
+        if(settings.stemFolder==juce::File() && (settings.separation==stems::Mode::automatic ||
+           settings.separation==stems::Mode::direct))
+            performance::checkIndividual(signal,observations,selected,arrangement,[&](double p){
+                progress(fn,.279+.011*p,"Checking individual instrument attacks and decays");
+            });
+        performance::SourceMap sources;
+        const bool uncertain=stems::ambiguous(settings,arrangement,observations);
+        if(settings.audition && (stems::wanted(settings,arrangement) || uncertain) && result.seconds>.32)
+        {
+            sources=performance::identifySources(signal,[&](double p){
+                progress(fn,.29+.015*p,"Tracing overlapping instruments in the stereo spectrum");
+            });
+            selected.sources=&sources;
+            auto reviewed=performance::match(signal,observations,selected);
+            const auto bass=performance::bassGuitar,sub=performance::bassSynth;
+            const auto low=sources.power[bass]+sources.power[sub];
+            const auto activity=sources.activity[bass]+sources.activity[sub];
+            const bool bassLine=low>.112f && low<.90f && activity>.063f &&
+                std::max(sources.presence[bass],sources.presence[sub])>.21f;
+            if(reviewed.lines.size()>=2 && (!uncertain || bassLine || observations.positions.size()>=2))
+                arrangement=std::move(reviewed);
+        }
+        // Keep only the target spectra during the stem and audition passes.
+        observations.timbre={};
+        observations.timbre.shrink_to_fit();
+        if(arrangement.lines.empty() || !arrangement.lines.front().drums)
+        {
+            observations.image={};
+            observations.image.shrink_to_fit();
+        }
+        observations.series={};
+        observations.drums={};
+        observations.drums.shrink_to_fit();
+        observations.strikes={};
+        observations.strikes.shrink_to_fit();
+        performance::presets::Survey survey;
+        const bool passages=settings.audition && selected.requested.program<0 && !selected.requested.custom &&
+            !arrangement.pureTone && result.seconds>1.6 &&
+            (arrangement.lines.size()>1 || std::any_of(arrangement.lines.begin(),arrangement.lines.end(),
+                [](const auto& part){
+                    return !part.drums && part.notes.size()>=10 &&
+                        (performance::isKeyboard(part.family) || part.family==performance::harp ||
+                         part.family==performance::mallets);
+                }));
+        if(passages)
+        {
+            survey=performance::presets::listen(signal,[&](double p){
+                progress(fn,.305+.015*p,"Checking instrument attacks in the original mix");
+            });
+            selected.survey=&survey;
+        }
+        if (!selected.tempoLocked && arrangement.beatSupport>0.)
+        {
+            result.bpm=selected.bpm=arrangement.tempo;
+            result.confidence=arrangement.beatSupport;
+        }
+        if(stems::wanted(settings,arrangement) || (uncertain && observations.positions.size()>=2))
+        {
+            if(stems::rebuild(result,in,timing,settings,requested,pcm,frames,pulseAudio,rms,scene,framesFX,
+                              selected,observations,arrangement,fn))
+                return result;
+        }
+        const bool beat=!arrangement.lines.empty() && arrangement.lines.front().drums;
+        // Preserve the specialist models on convincing multi-part mixes.
+        // Do not send a solo, a kit or a pair of voices through them.
+        if (!settings.source && beat && arrangement.layered &&
+            groove::arrange(result, settings, pcm, frames, scene, framesFX, fn))
+        {
+            return result;
+        }
+        if (settings.source || (!arrangement.lines.empty() && !arrangement.pureTone
+            && (!preferPulse(arrangement, result) ||
+                (settings.audition && performance::sweep::analyse(signal,arrangement.lines.front())))))
+        {
+            expect(!arrangement.lines.empty(), "No clear notes or hits for this source. Try Auto.");
+            performance::refine(signal, observations, selected, arrangement, [&](double p) {
+                progress(fn,.32+.43*p,"Comparing bundled instruments, presets and dynamics");
+            });
+            if(settings.audition)
+                performance::refineAmbience(signal,observations,arrangement,
+                    settings.space==fingerprint::automatic,settings.chorus==fingerprint::automatic,
+                    [&](double p){progress(fn,.75+.06*p,"Comparing stereo width and note tails");});
+            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,[&](double p){
+                progress(fn,.81+.08*p,"Matching the rendered mix and expression");
+            });
+            progress(fn,.90,"Building editable tracks");
+            return result;
+        }
+    }
     double tps = result.bpm * 8;
     int length = (int)std::round(result.seconds * tps);
     auto tick = [&](double pos) { return (int)limit(std::round(pos * tps / 100), 0, length); };
@@ -732,40 +863,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                                    {"Bassdrum C Level", 88}})
                          : voice->patch;
         if (kit && electronic)
-            params = object({{"Drum Kit", 90},
-                             {"Drum Master Level", 66.67},
-                             {"Bassdrum C Library", 73.089133},
-                             {"Bassdrum C Level", 69.},
-                             {"Bassdrum C Tune", 50},
-                             {"Bassdrum C Sustain", 11.34},
-                             {"Bassdrum C Release", 9.9},
-                             {"Bassdrum C Attack", 0},
-                             {"Log Envelope", 100},
-                             {"Open HH Library", 17.094017},
-                             {"Open HH Level", 61},
-                             {"Open HH Tune", 44.79},
-                             {"Open HH Sustain", 10.75},
-                             {"Open HH Release", 13.68},
-                             {"Closed HH Library", 22.026862},
-                             {"Closed HH Level", 36},
-                             {"Closed HH Tune", 65.625},
-                             {"Closed HH Sustain", 6.4198},
-                             {"Closed HH Release", 8.855},
-                             {"Snare D Library", 29.76801},
-                             {"Snare D Level", 34},
-                             {"Snare D Tune", 65.625},
-                             {"Snare D Sustain", 8.94},
-                             {"Snare D Release", 12.99},
-                             {"Clap E Library", 36.043956},
-                             {"Clap E Tune", 60.42},
-                             {"Clap E Level", 55},
-                             {"Clap E Sustain", 9.2392},
-                             {"Clap E Release", 15.3},
-                             {"Crash Library", 3.053435},
-                             {"Crash Tune", 34.375},
-                             {"Crash Level", 36.0},
-                             {"Crash Sustain", 16.645},
-                             {"Crash Release", 27.36}});
+            params = pulse::kitParameters();
         if (kit && electronic)
             PadMap().resolve(params, result);
         ops.add(object({{"op", "params"}, {"track", idx}, {"values", params}}));
@@ -921,10 +1019,11 @@ inline String summary(const Estimate &e)
     for (auto &m : e.dynamics)
         if (m["model"].toString() != "Off")
             effects.addIfNotAlreadyThere(m["model"].toString());
-    return String(e.tracks) + " tracks, " + String(e.notes) + " notes, " + String(e.bpm, 2) + " BPM\n" +
+    return e.style + "  /  " + String(e.tracks) + " tracks, " + String(e.notes) + " notes, " + String(e.bpm, 2) + " BPM\n" +
+           (e.separation!="direct" ? e.separation+" / "+e.genre+"\n" : String()) +
            (e.confidence < .23 ? "Weak beat detected. Check the tempo and timing.\n" : "") +
            (e.kitFallbacks > 0 ? "Some local pads were unavailable. The bundled kit is used instead.\n" : "") +
            (effects.isEmpty() ? String() : effects.joinIntoString(", ") + "\n") +
-           "Each synth track has an editable patch. Review the notes and sounds before mixing.";
+           "Review the editable notes and instrument settings before mixing.";
 }
 } // namespace aims::rebuild

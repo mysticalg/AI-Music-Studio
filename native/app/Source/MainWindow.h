@@ -23,6 +23,11 @@
 namespace aims
 {
 
+// Offline desktop check. The application's message loop stays active for
+// plug-in discovery while the same import worker runs in the background.
+void verifyRebuild(const juce::File& source, const juce::File& destination,
+                   std::function<void(int)> completed);
+
 enum class AIComposeTargetMode
 {
     replaceCurrentTrack,
@@ -169,7 +174,7 @@ private:
     bool saveProjectTo(const juce::File& destination);
     void saveProjectAsThen(std::function<void()> afterSave);
     void activateProject(ProjectFileData&& loaded, const juce::File& file, const juce::String& unsavedName);
-    void replaceWithRebuild(std::shared_ptr<ProjectFileData> rebuilt, juce::String name);
+    void replaceWithRebuild(std::shared_ptr<ProjectFileData> rebuilt, juce::String name, juce::String report);
     void jumpPlayheadToStart();
     void editLoop(int left, int right, const juce::String& name);
     void applyMarkers(int left, int right, int cursor);

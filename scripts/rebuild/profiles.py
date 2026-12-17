@@ -1,0 +1,205 @@
+"""Generate measurements of real Mutagen programs, never PCM or MIDI patterns."""
+
+from pathlib import Path
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import resample_poly
+import json, sys
+from workspace import analysis as root
+
+bank = root.parent / "bank"
+rows = json.loads((bank / "fretted.json").read_text())
+names = list(dict.fromkeys(q["id"] for q in rows))
+names = names[:16] + names[19:] + names[16:19]
+dest = Path(sys.argv[1])
+
+
+def quant(x, scale=255):
+    return np.rint(np.clip(x, 0, 1) * scale).astype(int)
+
+
+def braces(z):
+    return (
+        "{"
+        + ",".join(
+            braces(x) if isinstance(x, (np.ndarray, list)) else str(x) for x in z
+        )
+        + "}"
+    )
+
+
+def bands(wave):
+    # Compare the attack and the tail using the same 96ms Hann windows as
+    # the native spectrum. For the very first frame add zero pre-roll.
+    p = np.pad(wave, ((0, 0), (768, 768), (0, 0)))
+
+    def at(t):
+        w = np.hanning(1536)[:, None] * (4 / 1536)
+        s = np.fft.rfft(p[:, t : t + 1536, :] * w, n=2048, axis=1)
+        e = np.mean(abs(s[:, 1:, :]) ** 2, axis=-1) * (1535 / (2048 * 3))
+        b = np.floor(2 * np.log2(np.arange(1, 1025) * 16000 / 2048 / 31.25)).clip(0, 15)
+        return np.sqrt(np.stack([e[:, b == i].sum(1) for i in range(16)], axis=-1))
+
+    return np.stack([at(t) for t in (0, 320, 640, 1280, 1920)], 1)
+
+
+with np.load(root / "kit-probes" / "strokes.npz") as probes:
+    expanded = {}
+    for instrument in np.unique(probes["program"]):
+        if instrument < 178:
+            continue
+        group = (probes["program"] == instrument) & (probes["vel"] > 95)
+        picks = [np.where(group & (probes["key"] == k))[0][0] for k in range(36, 59)]
+        expanded[instrument] = probes["wave"][picks, 80:]
+
+
+def profile(row):
+    i = row["number"]
+    sr, y = wavfile.read(bank / f"{i:03d}.wav")
+    assert sr == 48000 and y.dtype == np.int32
+    y = resample_poly(y.astype("f") / 2**31, 1, 3, axis=0)
+    notes = sorted([n for n in row["notes"] if n[-1] > 90], key=lambda n: n[2])
+    starts = np.rint(np.array([n[0] for n in notes]) * 16000 / 960).astype(int)
+    keys = np.array([n[2] for n in notes])
+    drums = names.index(row["id"]) >= len(names) - 3
+    size = 14000 if drums else 22400
+    w = np.stack([y[t : t + size] for t in starts])
+    if drums:
+        if i in expanded:
+            w = np.repeat(expanded[i][:, :, None], 2, axis=2)
+        b = bands(w)
+        level = np.sqrt(np.mean(w[:, :1280] ** 2, axis=(1, 2)))
+        rms = np.sqrt(np.mean(w**2, axis=(1, 2)))
+        profiles = []
+        for a, lev, full in zip(b, level, rms):
+            profiles.append(
+                [
+                    int(quant(lev, 65535)),
+                    int(quant(full, 65535)),
+                    quant(np.sqrt(a / (1e-8 + a.max()))),
+                ]
+            )
+        return profiles
+    y = w.mean(2)
+    side = (w[:, :, 0] - w[:, :, 1]) * 0.5
+    # Repeat with the same interpolated analysis bins as the native reader.
+    base = 440 * 2 ** ((keys - 69) / 12)
+    offset = np.rint(np.log2(np.arange(1, 11)) * 12)
+    hz = base[:, None, None] * 2 ** (
+        (
+            offset[:, None]
+            + (np.arange(15) // 5 - 1) / 3
+            + ((np.arange(15) % 5) - 2) * 0.075
+        )
+        / 12.0
+    )
+    k = hz * 2048 / 16000
+    j = k.astype(int).clip(0, 1023)
+    env = np.sqrt(np.mean(y.reshape(len(y), -1, 80) ** 2, axis=-1))
+    top = env[:, :175].max(1)
+    attack = np.argmax(env > top[:, None] * 0.67, 1)
+    sustain = np.median(env[:, 70:145], axis=1) / (1.0e-8 + top)
+    release = (env[:, 194:] > top[:, None] * 0.12).sum(-1)
+    lev = np.sqrt(np.mean(y[:, :4800] ** 2, axis=1))
+    width = np.sqrt(np.mean(side[:, :6400] ** 2, axis=1)) / (lev + 0.0001)
+    pre = np.pad(y, ((0, 0), (768, 768)))
+    H = []
+    for center in [320, 640, 1280, 2240, 3840, 6400]:
+        seg = pre[:, center : center + 1536]
+        mag = abs(np.fft.rfft(seg * (np.hanning(1536) * 4 / 1536), 2048))
+        idx = np.arange(len(y))[:, None, None]
+        b = (mag[idx, j] * (j + 1 - k) + mag[idx, j + 1] * (k - j)) * (k <= 1024)
+        H.append(b.max(-1))
+    h = np.stack(H, axis=1)
+    amp = np.linalg.norm(h, axis=2)
+    strength = amp.max(1)
+    h = (h * amp[:, :, None]).sum(1)
+    h = h / (np.linalg.norm(h, axis=1, keepdims=True) + 1.0e-7)
+    profiles = []
+    for j, key in enumerate(keys):
+        profiles.append(
+            [
+                int(key),
+                int(quant(lev[j], 65535)),
+                int(quant(strength[j], 65535)),
+                int(attack[j]),
+                int(quant(sustain[j])),
+                int(release[j]),
+                int(quant(width[j])),
+                quant(h[j]),
+            ]
+        )
+    return profiles
+
+
+if __name__ == "__main__":
+    with dest.open("w", encoding="utf-8", newline="\n") as out:
+        out.write("""#pragma once
+// Offline response measurements generated by scripts/rebuild/profiles.py.
+// Values are aggregate levels, timings and spectral ratios, never audio.
+namespace aims::rebuild::performance::bank
+{
+inline constexpr const char* instruments[] = {
+""")
+        for name in names:
+            out.write("    " + json.dumps(name) + ",\n")
+        out.write("""};
+struct Preset
+{
+    const char* name;
+    int family, index, first, count;
+    const char* control;
+    float value;
+};
+struct Tone
+{
+    int key, rms, amplitude, attack, hold, release, width;
+    unsigned char harmonics[10];
+};
+struct Hit
+{
+    int onset, rms;
+    unsigned char response[5][16];
+};
+inline constexpr Preset presets[] = {
+""")
+        prev = [0, 0]
+        for i, r in enumerate(rows):
+            drums = int(names.index(r["id"]) >= len(names) - 3)
+            n = 23 if i in expanded else sum(v > 90 for _, _, _, v in r["notes"])
+            option = [
+                (k, v) for k, v in r.get("settings", {}).items() if k != "Drum Kit"
+            ]
+            key, value = option[0] if option else ("", 0.0)
+            out.write(
+                "    "
+                + braces(
+                    [
+                        json.dumps(r["name"]),
+                        names.index(r["id"]),
+                        r["program"],
+                        prev[drums],
+                        n,
+                        json.dumps(key),
+                        str(float(value)) + "f",
+                    ]
+                )
+                + ",\n"
+            )
+            prev[drums] += n
+        for drums in [False, True]:
+            out.write(
+                "};\ninline constexpr "
+                + ("Hit hits" if drums else "Tone tones")
+                + "[] = {\n"
+            )
+            for i, row in enumerate(rows):
+                if drums != (names.index(row["id"]) >= len(names) - 3):
+                    continue
+                out.write("    // " + row["id"] + " / " + row["name"] + "\n")
+                for data in profile(row):
+                    out.write("    " + braces(data) + ",\n")
+                if i % 25 == 0:
+                    print(i, flush=True)
+        out.write("};\n} // namespace aims::rebuild::performance::bank\n")
+    print(dest.stat().st_size)

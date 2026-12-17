@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(AIMusicStudioNative VERSION 0.4.9)
+project(AIMusicStudioNative VERSION 0.4.10)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -14,6 +14,11 @@ add_subdirectory(${JUCE_DIR} JUCE)
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../plugins/AdvancedVSTi/Source/Hardware.png")
     set(MUTAGEN_CONSOLE_GRAPHICS "../../plugins/AdvancedVSTi/Source/Hardware.png")
 endif()
+juce_add_binary_data(MutagenStemWorker
+    HEADER_NAME MutagenStemWorker.h
+    NAMESPACE MutagenStemWorker
+    SOURCES ../../scripts/rebuild/separate.py Assets/Keyboard.mtg Assets/Articulation.mtg
+            Assets/Responses.mtg Assets/DrumResponses.mtg)
 juce_add_binary_data(MutagenAssets
     SOURCES
         Assets/mutagen-logo-source.png
@@ -108,6 +113,22 @@ target_sources(AIMusicStudioNative
         Source/Main.cpp
         Source/MainWindow.cpp
         Source/MainWindow.h
+        Source/PerformanceAnalysis.cpp
+        Source/PerformanceAnalysis.h
+        Source/InstrumentMatch.cpp
+        Source/InstrumentMatch.h
+        Source/KeyboardMatch.h
+        Source/ChordRecovery.h
+        Source/VoiceTracing.h
+        Source/StemSeparation.cpp
+        Source/StemSeparation.h
+        Source/RenderMatch.cpp
+        Source/PresetMatch.cpp
+        Source/PresetMatch.h
+        Source/PersonalPads.cpp
+        Source/PersonalPads.h
+        Source/DrumResponses.cpp
+        Source/DrumResponses.h
         Source/AudioExport.cpp
         Source/AudioExport.h
         Source/BundledContent.h
@@ -151,6 +172,7 @@ target_link_libraries(AIMusicStudioNative
     PRIVATE
         AIMusicStudioNativeHostLib
         MutagenAssets
+        MutagenStemWorker
         juce::juce_dsp
         juce::juce_audio_basics
         juce::juce_audio_formats
@@ -174,6 +196,7 @@ target_link_libraries(MutagenSpectrumChecks PRIVATE
 # unrelated third-party plugins even in a shared installation.
 set(cli_plugins "AI Clean Guitar")
 foreach(source ../../plugins/AdvancedVSTi ../fx)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/${source}/CMakeLists.txt")
     file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/${source}/CMakeLists.txt" definitions
          REGEX "^add_ai_music_(fx_)?vst3\\(")
     foreach(line IN LISTS definitions)
@@ -189,6 +212,13 @@ if(MUTAGEN_BUILD_CLI)
     set_target_properties(MutagenCLI PROPERTIES OUTPUT_NAME "mutagen-cli")
     target_sources(MutagenCLI PRIVATE
         Source/cli/Main.cpp
+        Source/StemSeparation.cpp
+        Source/RenderMatch.cpp
+        Source/PresetMatch.cpp
+        Source/PersonalPads.cpp
+        Source/DrumResponses.cpp
+        Source/PerformanceAnalysis.cpp
+        Source/InstrumentMatch.cpp
         Source/ProjectModel.cpp
         Source/NativeVstHostSession.cpp
         Source/SampleFileIO.cpp
@@ -199,6 +229,8 @@ if(MUTAGEN_BUILD_CLI)
         ${AIMS_HOST_COMPILE_DEFINITIONS})
     target_link_libraries(MutagenCLI PRIVATE
         AIMusicStudioNativeHostLib
+        MutagenStemWorker
+        juce::juce_dsp
         juce::juce_audio_formats
         juce::juce_audio_processors
         juce::juce_recommended_config_flags)

@@ -44,22 +44,24 @@ bool probeNote(juce::AudioPluginInstance& instrument, int note, int blocks = 220
 
 bool checkMachines(juce::AudioPluginInstance& pads)
 {
-    juce::AudioProcessorParameter *kit = nullptr, *mix = nullptr, *live = nullptr;
+    juce::AudioProcessorParameter *kit = nullptr, *mix = nullptr, *live = nullptr, *concert = nullptr;
     for (auto* p : pads.getParameters())
     {
         if (p->getName(64) == "Drum Kit") kit = p;
         if (p->getName(64) == "Linn Mix") mix = p;
         if (p->getName(64) == "Live Room") live = p;
+        if (p->getName(64) == "Concert Percussion") concert = p;
     }
-    if (kit == nullptr || mix == nullptr || live == nullptr) return false;
+    if (!kit || !mix || !live || !concert) return false;
     int count = 0;
-    for (int bank = 1; bank <= 11; ++bank)
+    for (int bank = 1; bank <= 12; ++bank)
     {
         // The console sound is a second voicing of LinnDrum / Studio.
         // Index 10 of the original kit parameter is always user content.
         kit->setValueNotifyingHost(bank >= 10 ? .8f : bank * .1f);
         mix->setValueNotifyingHost(bank == 10 ? 1.f : 0.f);
         live->setValueNotifyingHost(bank == 11 ? 1.f : 0.f);
+        concert->setValueNotifyingHost(bank == 12 ? 1.f : 0.f);
         for (int note = 36; note <= 58; ++note)
         {
             // The soundstage includes a slow rise before the first impact.
@@ -71,8 +73,8 @@ bool checkMachines(juce::AudioPluginInstance& pads)
             ++count;
         }
     }
-    std::cout << "Embedded kits=11 sounding=" << count << "/253" << std::endl;
-    return count == 253;
+    std::cout << "Embedded kits=12 sounding=" << count << "/276" << std::endl;
+    return count == 276;
 }
 
 bool checkSession(juce::AudioPluginInstance& sampler)
@@ -211,7 +213,7 @@ bool checkEffect(juce::AudioPluginInstance& fx, const juce::String& name)
 }
 
 bool checkPlugin(juce::AudioPluginFormatManager& formats, const juce::File& file,
-                 int& programs, int& instruments, int& effects)
+                 int& programs, int& instruments, int& effects, int& recordings)
 {
     juce::OwnedArray<juce::PluginDescription> descriptions;
     formats.getFormat(0)->findAllTypesForFile(descriptions, file.getFullPathName());
@@ -278,6 +280,24 @@ bool checkPlugin(juce::AudioPluginFormatManager& formats, const juce::File& file
             plugin->setCurrentProgram(i);
             checked = probeNote(*plugin, 56) && checked;
         }
+    }
+    for (auto* param : plugin->getParameters())
+    {
+        if (param->getName(64) != "Recorded Voice") continue;
+        plugin->setCurrentProgram(0);
+        const auto countVoices = param->getNumSteps() - 1;
+        if (countVoices < 1 || countVoices > 16) return false;
+        for (int voice = 1; voice <= countVoices; ++voice)
+        {
+            param->setValueNotifyingHost(float(voice) / countVoices);
+            if (!probeNote(*plugin, first, 280))
+            {
+                std::cerr << name << " silent recording=" << voice << std::endl;
+                checked = false;
+            }
+            else ++recordings;
+        }
+        param->setValueNotifyingHost(0.f);
     }
     programs += presets;
     plugin->releaseResources();
@@ -559,24 +579,25 @@ int verifyBundledContent()
 {
     const auto plugins = bundledInstrumentsDirectory().findChildFiles(juce::File::findDirectories, false, "*.vst3");
     const auto demos = bundledDemosDirectory().findChildFiles(juce::File::findFiles, false, "*.aims");
-    if (plugins.size() != 33 || demos.size() != 10)
+    if (plugins.size() != 40 || demos.size() != 10)
         return 2;
 
     juce::AudioPluginFormatManager formats;
     formats.addFormat(std::make_unique<juce::VST3PluginFormat>());
-    int programs = 0, instruments = 0, effects = 0;
+    int programs = 0, instruments = 0, effects = 0, recordings = 0;
     bool ok = checkOutputCeiling() && checkStereoOutput();
     for (const auto& plugin : plugins)
-        if (!checkPlugin(formats, plugin, programs, instruments, effects))
+        if (!checkPlugin(formats, plugin, programs, instruments, effects, recordings))
         {
             std::cerr << "Plug-in check failed for " << plugin.getFileName() << std::endl;
             ok = false;
         }
     std::cout << "Instruments=" << instruments << " effects=" << effects << " demos=" << demos.size() << std::endl;
     std::cout << "Factory programs=" << programs << std::endl;
+    std::cout << "Recorded voices=" << recordings << std::endl;
     for (const auto& demo : demos)
         if (!checkSong(demo))
             ok = false;
-    return ok && instruments == 19 && effects == 14 && programs == 178 ? 0 : 3;
+    return ok && instruments == 26 && effects == 14 && programs == 213 && recordings == 41 ? 0 : 3;
 }
 } // namespace aims

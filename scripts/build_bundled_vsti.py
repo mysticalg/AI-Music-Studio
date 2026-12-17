@@ -110,7 +110,7 @@ def main() -> int:
 
     ensure_juce_clone(juce_dir)
 
-    plugin_bundles = build_set(plugin_root, build_dir, repo_root, juce_dir, 18)
+    plugin_bundles = build_set(plugin_root, build_dir, repo_root, juce_dir, 25)
     plugin_bundles += build_set(repo_root / "native/fx", repo_root / "build/fx", repo_root, juce_dir, 15)
     for bundle in plugin_bundles:
         check_bundle_tree(bundle)

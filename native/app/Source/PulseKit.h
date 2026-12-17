@@ -2,6 +2,44 @@
 #include "KitModel.h"
 namespace aims::rebuild::pulse
 {
+inline var kitParameters()
+{
+    return object({{"Drum Kit", 90},
+                   {"Drum Master Level", 66.67},
+                   {"Bassdrum C Library", 73.089133},
+                   {"Bassdrum C Level", 69.},
+                   {"Bassdrum C Tune", 50},
+                   {"Bassdrum C Sustain", 11.34},
+                   {"Bassdrum C Release", 9.9},
+                   {"Bassdrum C Attack", 0},
+                   {"Log Envelope", 100},
+                   {"Open HH Library", 17.094017},
+                   {"Open HH Level", 61},
+                   {"Open HH Tune", 44.79},
+                   {"Open HH Sustain", 10.75},
+                   {"Open HH Release", 13.68},
+                   {"Closed HH Library", 22.026862},
+                   {"Closed HH Level", 36},
+                   {"Closed HH Tune", 65.625},
+                   {"Closed HH Sustain", 6.4198},
+                   {"Closed HH Release", 8.855},
+                   {"Snare D Library", 29.76801},
+                   {"Snare D Level", 34},
+                   {"Snare D Tune", 65.625},
+                   {"Snare D Sustain", 8.94},
+                   {"Snare D Release", 12.99},
+                   {"Clap E Library", 36.043956},
+                   {"Clap E Tune", 60.42},
+                   {"Clap E Level", 55},
+                   {"Clap E Sustain", 9.2392},
+                   {"Clap E Release", 15.3},
+                   {"Crash Library", 3.053435},
+                   {"Crash Tune", 34.375},
+                   {"Crash Level", 36.0},
+                   {"Crash Sustain", 16.645},
+                   {"Crash Release", 27.36}});
+}
+
 // Classify overlapping percussion from short windows around each attack.
 // Inputs are level-normalised air, mid-channel and side-channel envelopes.
 inline void percussion(Part &drums, const std::vector<Slice> &frames, const Clock &clock, double tps, int length)

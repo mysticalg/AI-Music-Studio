@@ -44,7 +44,7 @@ def unpack_instruments(files: Path, target: Path) -> None:
                 raise ValueError("Only self-contained VST3 files and directories are supported")
             archive.extractall(target, filter="data")
     bundles = list(target.glob("*.vst3"))
-    if len(bundles) != 33 or not all((b / "Contents").is_dir() for b in bundles):
+    if len(bundles) != 40 or not all((b / "Contents").is_dir() for b in bundles):
         raise ValueError("Missing native instruments or effects")
 
 
@@ -109,8 +109,8 @@ def linux_dependencies(app: Path, scratch: Path) -> str:
     (work / "debian").mkdir(parents=True)
     (work / "debian/control").write_text("Source: mutagen\nSection: sound\n\nPackage: mutagen\nArchitecture: any\n")
     binaries = [app / "Mutagen", app / "mutagen-cli", *sorted((app / "vsti").rglob("*.so"))]
-    if len(binaries) != 35:
-        raise ValueError("Expected the Linux studio, CLI and 33 shared objects")
+    if len(binaries) != 42:
+        raise ValueError("Expected the Linux studio, CLI and 40 shared objects")
     raw = subprocess.check_output(["dpkg-shlibdeps", "-O", *map(str, binaries)], text=True, cwd=work)
     detected = next(line.split("=", 1)[1] for line in raw.splitlines() if line.startswith("shlibs:Depends="))
     dependencies = detected.split(", ")
@@ -161,7 +161,7 @@ Installed-Size: {size}
 Depends: {deps}
 Suggests: jackd2
 Homepage: https://mysticalg.github.io/AI-Music-Studio/
-Description: MIDI workstation with 19 instruments, 14 effects and ten editable sessions
+Description: MIDI workstation with 26 instruments, 14 effects and ten editable sessions
  Compose, arrange, automate and mix music using the included VST3
  instruments, effects and original Studio Kit.
 """, encoding="utf-8")

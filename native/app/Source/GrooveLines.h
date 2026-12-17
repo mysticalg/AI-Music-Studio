@@ -310,7 +310,7 @@ struct Parts
         return result;
     }
     void details();
-    void funkParts();
-    void breaksParts(const Audio &pcm);
+    void funkParts(bool rhythmOnly=false);
+    void breaksParts(const Audio &pcm,bool rhythmOnly=false);
 };
 } // namespace aims::rebuild::groove

@@ -968,7 +968,7 @@ inline void motion(Voice &v, double tps, int length)
 
 } // namespace pulse
 inline std::vector<Voice> transcribe(Audio &pcm, const std::vector<int> &hits, double rms, bool harmony, double tps,
-                                     int length, const Progress &fn)
+                                     int length, const Progress &fn,bool requireSequence=false)
 {
     pulse::Clock clock(tps, hits, double(length) / tps);
     std::vector<Voice> lines;
@@ -981,6 +981,7 @@ inline std::vector<Voice> transcribe(Audio &pcm, const std::vector<int> &hits, d
         if (phrases.size() * 10 >= clock.ms.size())
             lines = pulse::phraseGroups(phrases, harmony);
     }
+    if (lines.empty() && requireSequence)return {};
     if (lines.empty())
     {
         auto events = trace(pcm, rhythmic ? std::vector<int>{} : hits, rms, harmony, fn);

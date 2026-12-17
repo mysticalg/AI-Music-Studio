@@ -17,7 +17,7 @@ def group_targets(cmake: Path, group: int) -> list[tuple[str, str]]:
         definitions.append(("AICleanGuitar", "AI Clean Guitar"))
         return definitions[group - 4::2]
     definitions = re.findall(r'^add_ai_music_vst3\((\w+)\s+"([^"]+)"', cmake.read_text(), re.M)
-    if len(definitions) != 18 or len({name for _, name in definitions}) != 18:
+    if len(definitions) != 25 or len({name for _, name in definitions}) != 25:
         raise ValueError("Review the instrument groups after changing the studio roster")
     return definitions[group - 1::3]
 
