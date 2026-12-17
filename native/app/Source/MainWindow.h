@@ -500,9 +500,12 @@ private:
     struct SequenceViewport final : juce::Viewport
     {
         std::function<void(int)> onScroll;
+        int lastY = 0;
         void visibleAreaChanged(const juce::Rectangle<int>& area) override
         {
-            if (onScroll) onScroll(area.getY());
+            if (area.getY() == lastY) return;
+            lastY = area.getY();
+            if (onScroll) onScroll(lastY);
         }
     };
     SequenceViewport arrangementViewport;
@@ -514,8 +517,13 @@ private:
     juce::Viewport pianoRollViewport;
     std::unique_ptr<PianoRollComponent> pianoRoll;
 
-    bool followPlayback = false;
+    LocatorMode locatorMode = LocatorMode::off;
+    void setLocatorMode(LocatorMode mode);
+    bool pendingLocatorReset = false;
+    void resetStoppedPlaybackViews();
+    void scrollPlaybackViews(LocatorMode mode, int previousTick = -1);
     juce::TextButton followPlaybackButton { "Follow" };
+    juce::TextButton chasePlaybackButton { "Chase" };
     juce::TextButton muteAllButton { "Mute all" }, soloAllButton { "Solo all" }, addFolderButton { "New folder" };
     juce::TextButton newButton;
     juce::TextButton openButton;

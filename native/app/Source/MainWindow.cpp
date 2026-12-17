@@ -4876,9 +4876,11 @@ public:
                                                           arrangementLaneHeightChangedCallback(laneHeightPixels);
                                                   });
         arrangementView = arrangement;
+        auto* sequence = new juce::Viewport();
+        sequence->setViewedComponent(arrangement, true);
         tabs.addTab("Arrangement",
                     juce::Colour::fromRGB(26, 35, 52),
-                    arrangement,
+                    sequence,
                     true);
 
         auto automationProjectGetter = this->projectGetter;
@@ -4977,6 +4979,22 @@ public:
         pianoRollRowHeightChangedCallback = std::move(pianoRollRowHeightChangedCallbackIn);
         if (pianoRollView != nullptr)
             pianoRollView->setRowHeightChangedCallback(pianoRollRowHeightChangedCallback);
+    }
+
+    void scrollPlaybackViews(LocatorMode mode, int previousTick)
+    {
+        if (arrangementView && (arrangementView->isShowing() || mode == LocatorMode::off))
+        {
+            arrangementView->followPlayhead(mode);
+            if (previousTick >= 0 && arrangementView->isShowing())
+                arrangementView->repaintPlayhead(previousTick);
+        }
+        if (pianoRollView && (pianoRollView->isShowing() || mode != LocatorMode::chase))
+        {
+            pianoRollView->chasePlayhead(mode == LocatorMode::chase);
+            if (previousTick >= 0 && pianoRollView->isShowing())
+                pianoRollView->repaintPlayback(previousTick);
+        }
     }
 
     void setArrangementViewScale(float pixelsPerBar, float laneHeightPixels)
@@ -5724,6 +5742,18 @@ public:
 
         focusInitialNoteViewportIfNeeded();
         syncHorizontalScrollFrom(noteViewport);
+    }
+
+    void chasePlayhead(bool chase)
+    {
+        if (!noteEditor || !controllerEditor || noteEditor->isEditingTimeline()
+            || controllerEditor->isEditingTimeline()) return;
+
+        // The controller pane may be a scrollbar wider. Both editors must
+        // use the same musical origin, including at the first and last note.
+        const juce::ScopedValueSetter<bool> guard(syncingScroll, true);
+        noteEditor->chasePlayhead(chase);
+        controllerEditor->chasePlayhead(chase, noteViewport.getMaximumVisibleWidth() / 2);
     }
 
     void refreshPlaybackState(int previous = -1)
@@ -10955,24 +10985,22 @@ StudioShellComponent::StudioShellComponent()
     addAndMakeVisible(pianoRollViewport);
     pianoRollViewport.setVisible(false);
 
-    for (auto* button : {&followPlaybackButton, &muteAllButton, &soloAllButton, &addFolderButton})
+    for (auto* button : {&followPlaybackButton, &chasePlaybackButton, &muteAllButton, &soloAllButton, &addFolderButton})
         addAndMakeVisible(*button);
     followPlaybackButton.setClickingTogglesState(true);
-    followPlaybackButton.setToggleState(followPlayback, juce::dontSendNotification);
-    followPlaybackButton.setTooltip("Keep the playback locator visible in the arrangement window.");
+    followPlaybackButton.setToggleState(locatorMode == LocatorMode::follow, juce::dontSendNotification);
+    followPlaybackButton.setTooltip("Move the arrangement when the locator reaches the edge.");
     followPlaybackButton.onClick = [this]
     {
-        followPlayback = followPlaybackButton.getToggleState();
-        if (windowStateSettings)
-        {
-            windowStateSettings->setValue("session_follow_playback", followPlayback);
-            windowStateSettings->saveIfNeeded();
-        }
-        if (followPlayback && (projectPreviewRunning || rackPreviewRunning))
-        {
-            if (arrangementOverview) arrangementOverview->followPlayhead();
-            if (floatingArrangementOverview) floatingArrangementOverview->followPlayhead();
-        }
+        setLocatorMode(followPlaybackButton.getToggleState() ? LocatorMode::follow : LocatorMode::off);
+    };
+    chasePlaybackButton.setClickingTogglesState(true);
+    chasePlaybackButton.setToggleState(locatorMode == LocatorMode::chase, juce::dontSendNotification);
+    chasePlaybackButton.setTitle("Chase locator");
+    chasePlaybackButton.setTooltip("Keep the locator centred during playback. Pause scrolling while dragging an edit.");
+    chasePlaybackButton.onClick = [this]
+    {
+        setLocatorMode(chasePlaybackButton.getToggleState() ? LocatorMode::chase : LocatorMode::off);
     };
     muteAllButton.setTooltip("Mute all tracks, or clear every track and folder mute when any is active.");
     soloAllButton.setTooltip("Solo all tracks, or clear every track and folder solo when any is active.");
@@ -11428,7 +11456,9 @@ void StudioShellComponent::restorePersistedSessionState()
     leftPaneTrackListHeightPixels = juce::jmax(0,
                                                windowStateSettings->getIntValue("session_left_pane_track_list_height_pixels",
                                                                                 leftPaneTrackListHeightPixels));
-    followPlayback = windowStateSettings->getBoolValue("session_follow_playback", false);
+    locatorMode = windowStateSettings->getBoolValue("session_chase_playback", false) ? LocatorMode::chase
+                : windowStateSettings->getBoolValue("session_follow_playback", false) ? LocatorMode::follow
+                : LocatorMode::off;
     midiInsertEnabled = windowStateSettings->getBoolValue("session_midi_insert_enabled", midiInsertEnabled);
     transportRecordEnabled = windowStateSettings->getBoolValue("session_transport_record_enabled", transportRecordEnabled);
     preferredMidiInputIdentifier = windowStateSettings->getValue("session_midi_input_identifier",
@@ -11479,7 +11509,8 @@ void StudioShellComponent::persistSessionState() const
     windowStateSettings->setValue("session_piano_roll_row_height_pixels", pianoRollRowHeightPixels);
     windowStateSettings->setValue("session_left_pane_width_pixels", fitActive ? savedSplitWidth : leftPaneWidthPixels);
     windowStateSettings->setValue("session_left_pane_track_list_height_pixels", fitActive ? savedSplitHeight : leftPaneTrackListHeightPixels);
-    windowStateSettings->setValue("session_follow_playback", followPlayback);
+    windowStateSettings->setValue("session_follow_playback", locatorMode == LocatorMode::follow);
+    windowStateSettings->setValue("session_chase_playback", locatorMode == LocatorMode::chase);
     windowStateSettings->setValue("session_midi_insert_enabled", midiInsertEnabled);
     windowStateSettings->setValue("session_transport_record_enabled", transportRecordEnabled);
     windowStateSettings->setValue("session_midi_input_identifier", preferredMidiInputIdentifier);
@@ -11953,7 +11984,9 @@ void StudioShellComponent::resized()
     soloAllButton.setBounds(groupBar.removeFromLeft(81).reduced(1,2));
     addFolderButton.setBounds(groupBar.reduced(2,2));
     auto followBar = sequenceArea.removeFromTop(28);
-    followPlaybackButton.setBounds(followBar.removeFromLeft(88).reduced(2,2));
+    const auto locatorButtonWidth = juce::jmin(88, followBar.getWidth() / 2);
+    followPlaybackButton.setBounds(followBar.removeFromLeft(locatorButtonWidth).reduced(2,2));
+    chasePlaybackButton.setBounds(followBar.removeFromLeft(locatorButtonWidth).reduced(2,2));
     trackTable.setBounds(listArea);
     const auto compactNameWidth = juce::jlimit(80,260,listWidth - 178);
     if (listWidth < 435 && trackTable.getHeader().getColumnWidth(kColumnName) != compactNameWidth)
@@ -12430,11 +12463,8 @@ void StudioShellComponent::timerCallback()
                                          documentState.project.leftLocatorSec,
                                          documentState.project.rightLocatorSec);
     }
-    if (followPlayback && stillRunning)
-    {
-        if (arrangementOverview) arrangementOverview->followPlayhead();
-        if (floatingArrangementOverview) floatingArrangementOverview->followPlayhead();
-    }
+    scrollPlaybackViews(stillRunning ? locatorMode : LocatorMode::off,
+                        playback.playheadTick != oldTick ? oldTick : -1);
     if (playback.playheadTick != oldTick)
     {
         if (pianoRoll != nullptr && pianoRoll->isShowing())
@@ -12486,9 +12516,9 @@ juce::Result StudioShellComponent::openProjectFile(const juce::File& file)
     if ((rackPreviewRunning || projectPreviewRunning) && nativeVstHost.isReady())
         nativeVstHost.stopAudioEngine();
     closeAllRackEditorSessions();
-    resetRackHostTracking();
     rackPreviewRunning = false;
     projectPreviewRunning = false;
+    resetRackHostTracking();
     playbackUiTickCounter = 0;
     pendingLiveRackParameterEngineSyncTrack = -1;
     audioEngineStateValid = false;
@@ -13983,7 +14013,9 @@ void StudioShellComponent::setupFloatingWindows()
                                                                     separateSampleClipToStems(clipIndex);
                                                                 });
     floatingArrangementOverview = newFloatingArrangement;
-    arrangementWindow->setContentOwned(newFloatingArrangement, true);
+    auto* floatingViewport = new juce::Viewport();
+    floatingViewport->setViewedComponent(newFloatingArrangement, true);
+    arrangementWindow->setContentOwned(floatingViewport, true);
     arrangementWindow->setBounds(displayArea.getX() + 42,
                                  displayArea.getY() + 180,
                                  juce::jmin(1120, displayArea.getWidth() - 84),
@@ -15877,9 +15909,9 @@ void StudioShellComponent::createNewProject()
     if ((rackPreviewRunning || projectPreviewRunning) && nativeVstHost.isReady())
         nativeVstHost.stopAudioEngine();
     closeAllRackEditorSessions();
-    resetRackHostTracking();
     rackPreviewRunning = false;
     projectPreviewRunning = false;
+    resetRackHostTracking();
     playbackUiTickCounter = 0;
     pendingLiveRackParameterEngineSyncTrack = -1;
     audioEngineStateValid = false;
@@ -16713,6 +16745,34 @@ void StudioShellComponent::handleArrangementSnapChanged()
 
     updatedProject.recalculateTimeFields();
     applyProjectStateEdit(updatedProject, "Change Sequencer Snap");
+}
+
+void StudioShellComponent::setLocatorMode(LocatorMode mode)
+{
+    locatorMode = mode;
+    followPlaybackButton.setToggleState(mode == LocatorMode::follow, juce::dontSendNotification);
+    chasePlaybackButton.setToggleState(mode == LocatorMode::chase, juce::dontSendNotification);
+    if (windowStateSettings)
+    {
+        windowStateSettings->setValue("session_follow_playback", mode == LocatorMode::follow);
+        windowStateSettings->setValue("session_chase_playback", mode == LocatorMode::chase);
+        windowStateSettings->saveIfNeeded();
+    }
+    scrollPlaybackViews(projectPreviewRunning || rackPreviewRunning ? mode : LocatorMode::off);
+}
+
+void StudioShellComponent::scrollPlaybackViews(LocatorMode mode, int previousTick)
+{
+    for (auto* view : { arrangementOverview.get(), floatingArrangementOverview })
+        if (view && (view->isShowing() || mode == LocatorMode::off))
+            view->followPlayhead(mode);
+    const bool chase = mode == LocatorMode::chase;
+    if (pianoRoll && (pianoRoll->isShowing() || !chase))
+        pianoRoll->chasePlayhead(chase);
+    if (floatingPianoRollWorkspace && (floatingPianoRollWorkspace->isShowing() || !chase))
+        floatingPianoRollWorkspace->chasePlayhead(chase);
+    if (panelsWindowContent)
+        panelsWindowContent->scrollPlaybackViews(mode, previousTick);
 }
 
 void StudioShellComponent::toggleFitSong()
@@ -19160,8 +19220,27 @@ void StudioShellComponent::pollAceStepServerOutput()
     }
 }
 
+void StudioShellComponent::resetStoppedPlaybackViews()
+{
+    if (projectPreviewRunning || rackPreviewRunning || pendingLocatorReset) return;
+    scrollPlaybackViews(LocatorMode::off);
+    // An editor can have deferred its scroll reset to protect a live drag.
+    // Retry after mouse-up, even when the playback clock has been stopped.
+    if (locatorMode == LocatorMode::chase && juce::Component::isMouseButtonDownAnywhere())
+    {
+        pendingLocatorReset = true;
+        juce::Timer::callAfterDelay(60, [safe = juce::Component::SafePointer<StudioShellComponent>(this)]
+        {
+            if (!safe) return;
+            safe->pendingLocatorReset = false;
+            safe->resetStoppedPlaybackViews();
+        });
+    }
+}
+
 void StudioShellComponent::refreshPollingTimerState()
 {
+    resetStoppedPlaybackViews();
     const bool hasOpenRackEditors = hasOpenRackEditorSessions();
     const bool shouldPauseForRackEditor = !nativeVstHost.isReady() && loadedRackEditorOpen
         && !hasOpenRackEditors

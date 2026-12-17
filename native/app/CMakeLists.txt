@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(AIMusicStudioNative VERSION 0.4.7)
+project(AIMusicStudioNative VERSION 0.4.8)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -120,6 +120,7 @@ target_sources(AIMusicStudioNative
         Source/AutomationEditorComponent.h
         Source/ArrangementOverviewComponent.cpp
         Source/ArrangementOverviewComponent.h
+        Source/PlaybackScroll.h
         Source/MidiFileIO.cpp
         Source/MidiFileIO.h
         Source/MixerComponent.cpp
@@ -202,6 +203,7 @@ if(MUTAGEN_BUILD_CLI)
     # Run against a staged plug-in directory. The test uses a private,
     # device-free sequencer and an isolated project.
     add_executable(MutagenHostChecks EXCLUDE_FROM_ALL
+        Source/ArrangementOverviewComponent.cpp Source/PlaybackScrollTests.cpp
         Source/PianoRollComponent.cpp Source/VelocityTests.cpp
         Source/HostTests.cpp Source/ProjectModel.cpp Source/NativeVstHostSession.cpp
         Source/SampleFileIO.cpp Source/AudioExport.cpp)
