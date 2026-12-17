@@ -225,7 +225,7 @@ Review activity logs and `ai-http-debug.log` for private project or request data
 
 - The native runtime path now prefers direct shared-engine exports over the older JSON command path.
 - Remaining generic host-command usage is limited to offline helper surfaces, not normal playback or editor interaction.
-- **Audio To VST/Midi** is in development. The aim is to rebuild the parts of a recording as editable MIDI tracks, each playing a VST instrument. The [cover projects](https://mysticalg.github.io/AI-Music-Studio/#covers) are separate arrangements you can open today.
+- **[Audio To VST/Midi](GUIDE.md#audio-to-vstmidi)** is in the development source. Choose **File → Audio To VST/Midi...** or run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) to estimate parts, instruments and effects from a recording. The 0.4.8 installers do not include this preview. The [cover projects](https://mysticalg.github.io/AI-Music-Studio/#covers) are separate arrangements you can open today.
 - Temporary debug screenshots and scratch directories are ignored through [.gitignore](.gitignore).
 
 For day-to-day workflow details, use the repo guide: [GUIDE.md](GUIDE.md).

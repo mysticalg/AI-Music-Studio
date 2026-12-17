@@ -86,6 +86,18 @@ Set the grid to eighth notes, the tempo to 120 and both sides of Delay to **1/8*
 
 **Settings → Graphics** shows the recent playback update rate. The transport, instrument editors, Spectrum and FX plots target 60 frames per second where the display allows it. On Windows, choose **Direct2D (GPU)** or **Software renderer**. The number reflects updates to the playback display. An overloaded machine can present fewer frames.
 
+## Audio To VST/Midi
+
+This preview is in the development source. It is separate from the 0.4.8 downloads.
+
+Choose **File → Audio To VST/Midi...** and pick a WAV, MP3, FLAC or AIFF file. Select the parts and effects to estimate. Leave the tempo blank for automatic detection or enter a known BPM. Choose **Open in sequencer**. Mutagen prompts you about unsaved edits before replacing your arrangement. The result opens as a new, unsaved project. Choose **Save** to keep it as an `.aims` file.
+
+Solo the tracks, correct the notes and try a different VST instrument. This is an estimate of the performance. The original session settings cannot be recovered from the mix, and overlapping sounds can lead to missing or extra notes. The project contains no source recording. See [the CLI guide](native/app/CLI.md#audio-to-vstmidi) for the offline `rebuild` command.
+
+To try editing a complete arrangement in the released studio, open a [cover project](https://mysticalg.github.io/AI-Music-Studio/#covers). Solo the bass, move a note and listen to the phrase on a different instrument.
+
+## Extract Audio Stems
+
 For **Extract Audio Stems**, install Demucs separately. Mutagen asks that Python environment whether PyTorch can use a compatible GPU. On failure it retries the separation on the CPU in a fresh output directory. The Activity Log records the processor used. Synths and live effects continue running on the audio engine.
 
 ## What Mutagen includes
@@ -213,12 +225,6 @@ Choose **Open Sounds Folder** from either menu. Put single-track `.aims` project
 ```powershell
 python .\scripts\profile_native_stress.py
 ```
-
-## Audio To VST/Midi
-
-This feature is in development. The aim is to turn parts from a recording into editable MIDI tracks with a VST instrument on each. To try editing a complete arrangement today, open a [cover project](https://mysticalg.github.io/AI-Music-Studio/#covers). Solo the bass, move a note and listen to the same phrase on a different instrument.
-
-The existing **Extract Audio Stems** command uses the optional Demucs backend to create separate audio files.
 
 ## AI and logging
 

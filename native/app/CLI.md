@@ -58,9 +58,9 @@ mutagen-cli --json render glass.aims --out glass.wav
 mutagen-cli --json stems glass.aims --out glass-stems
 ```
 
-## Reverse Engineer Audio
+## Audio To VST/Midi
 
-Choose **File → Reverse Engineer Audio...** and select a local recording. Pick the parts, leave the tempo blank for automatic detection or enter a BPM, and choose the effect settings. **Open in sequencer** replaces the current arrangement with a new, unsaved project. If the current project has unsaved edits, choose **Save current**, **Discard and replace** or **Cancel**. Analysis and validation finish before the session changes. Use **Save** when you want a new .aims file. The desktop importer works in memory using the same built-in instruments and effects as the CLI.
+Choose **File → Audio To VST/Midi...** and select a local recording. Pick the parts, leave the tempo blank for automatic detection or enter a BPM, and choose the effect settings. **Open in sequencer** replaces the current arrangement with a new, unsaved project. If the current project has unsaved edits, choose **Save current**, **Discard and replace** or **Cancel**. Analysis and validation finish before the session changes. Use **Save** when you want a new .aims file. The desktop importer works in memory using the same built-in instruments and effects as the CLI.
 
 The analysis reads the file continuously to preserve timing across sections. For tagged MP3s, Mutagen checks the reported frame count and removes recognised encoder delay and end padding. An MP3 without valid gapless metadata keeps its original leading silence. Use PCM or FLAC when the exact start matters.
 

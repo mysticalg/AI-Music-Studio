@@ -278,7 +278,9 @@ class Studio(unittest.TestCase):
         self.cli("render", dest, "--out", "Voices.wav", "--check-signal")
 
     def test_discovery(self):
-        self.assertIn("stems", self.cli("--help")["help"])
+        help_text = self.cli("--help")["help"]
+        self.assertIn("stems", help_text)
+        self.assertIn("Audio To VST/Midi", help_text)
         self.assertEqual(self.cli("--version")["project_version"], 13)
         self.assertTrue(self.cli("doctor")["offline"])
         items = self.cli("plugins")["items"]

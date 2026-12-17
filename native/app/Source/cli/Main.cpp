@@ -10,6 +10,7 @@ constexpr auto helpText = R"(mutagen-cli [--json] COMMAND    Offline Mutagen stu
   inspect FILE.aims [--track N | --pattern ID | --raw]
   validate FILE.aims             Check structure, references, snapshots and plugins
   rebuild AUDIO_FILE --out NEW.aims [--bpm N] [--no-drums] [--no-harmony]
+    Audio To VST/Midi estimates MIDI parts and VST instruments from a recording.
     [--delay KEY] [--chorus KEY] [--reverb KEY]  auto, off, astral, galaxy, thriller, firestarter
     [--flanger KEY] [--phaser KEY] [--dynamics KEY]  See CLI.md for hardware profiles. Quoted menu names also work.
     Delay also accepts roland and korg. See fx_fingerprints in the JSON result.
