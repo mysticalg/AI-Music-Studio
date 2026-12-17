@@ -189,11 +189,11 @@ Choose **Open Sounds Folder** from either menu. Put single-track `.aims` project
 python .\scripts\profile_native_stress.py
 ```
 
-- Audio-to-MIDI import depends on an external Python backend. Install it with:
+## Audio To VST/Midi
 
-```powershell
-py -3.10 -m pip install demucs basic-pitch librosa pretty_midi soundfile numpy scipy
-```
+This feature is in development. The aim is to turn parts from a recording into editable MIDI tracks with a VST instrument on each. To try editing a complete arrangement today, open a [cover project](https://mysticalg.github.io/AI-Music-Studio/#covers). Solo the bass, move a note and listen to the same phrase on a different instrument.
+
+The existing **Extract Audio Stems** command uses the optional Demucs backend to create separate audio files.
 
 ## AI and logging
 

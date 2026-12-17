@@ -91,7 +91,7 @@ Want to hear the new effects first? [Flip between dry keys and stereo echoes](ht
 - Pattern sequencer, piano roll, controller lane, mixer, automation, samples, transport, themes, and floating panels
 - Shared live plugin instances for playback and editor windows, so parameter moves apply directly during playback
 - Native AI compose/settings flow and on-disk activity or HTTP debug logs
-- Audio import to stem-split MIDI tracks through the native File menu when Demucs and the transcription backend are installed
+- **Extract Audio Stems** splits a recording into audio files when the optional Demucs backend is installed.
 - Static GitHub Pages site in `docs/`
 
 ## Why Mutagen
@@ -213,7 +213,7 @@ Review activity logs and `ai-http-debug.log` for private project or request data
 
 - The native runtime path now prefers direct shared-engine exports over the older JSON command path.
 - Remaining generic host-command usage is limited to offline helper surfaces, not normal playback or editor interaction.
-- `File -> Import Audio As MIDI...` depends on external Python packages. Install them with `py -3.10 -m pip install demucs basic-pitch librosa pretty_midi soundfile numpy scipy`.
+- **Audio To VST/Midi** is in development. The aim is to rebuild the parts of a recording as editable MIDI tracks, each playing a VST instrument. The [cover projects](https://mysticalg.github.io/AI-Music-Studio/#covers) are separate arrangements you can open today.
 - Temporary debug screenshots and scratch directories are ignored through [.gitignore](.gitignore).
 
 For day-to-day workflow details, use the repo guide: [GUIDE.md](GUIDE.md).
