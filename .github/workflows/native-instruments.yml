@@ -22,7 +22,8 @@ jobs:
       fail-fast: false
       max-parallel: ${{ inputs.platform == 'macos' && 2 || 6 }}
       matrix:
-        os: ${{ fromJSON(inputs.platform == 'linux' && '["ubuntu-24.04"]' || inputs.platform == 'macos' && '["macos-26"]' || '["ubuntu-24.04", "macos-26"]') }}
+        # Mac-only runs use an alternate Apple silicon runner image when macOS 26 is busy.
+        os: ${{ fromJSON(inputs.platform == 'linux' && '["ubuntu-24.04"]' || inputs.platform == 'macos' && '["macos-15"]' || '["ubuntu-24.04", "macos-26"]') }}
         group: ${{ fromJSON(inputs.effects_only && '[4,5]' || '[1,2,3,4,5]') }}
     runs-on: ${{ matrix.os }}
     env:
