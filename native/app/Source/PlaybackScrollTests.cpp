@@ -1,5 +1,6 @@
 // Use JUCE's real scrollbars, transforms, and painting offscreen.
 #include "ArrangementOverviewComponent.h"
+#include "ImportedClips.h"
 #include "PianoRollComponent.h"
 #include <algorithm>
 #include <iostream>
@@ -192,7 +193,57 @@ struct PlaybackScrollChecks
                   << " ms, scroll + software paint median " << paintMs[count/2]
                   << " ms, p95 " << paintMs[count*95/100] << " ms" << std::endl;
     }
+
+    static void checkImport(const juce::File& input, const juce::File& frame)
+    {
+        ProjectFileData file;
+        check(loadProjectFile(input, file).wasOk(), "Could not load imported project");
+        auto& song = file.project;
+        const auto original = song.tracks;
+        imported::alignLegacy(song);
+        song.recalculateTimeFields();
+        check(imported::alignLegacy(song) == 0, "Repeated alignment changed the project");
+        for (size_t i = 0; i < original.size(); ++i)
+        {
+            const auto& a = original[i].notes;
+            const auto& b = song.tracks[i].notes;
+            check(a.size() == b.size(), "Changed note count");
+            for (size_t j = 0; j < a.size(); ++j)
+                check(a[j].startTick == b[j].startTick && a[j].durationTick == b[j].durationTick &&
+                      a[j].pitch == b[j].pitch && a[j].velocity == b[j].velocity, "Changed MIDI playback");
+        }
+        const auto get = [&]() -> const ProjectState& { return song; };
+        ArrangementOverviewComponent grid(get, {}, [] { return -1; }, {}, {}, {});
+        grid.setLaneHeight(51.f);
+        const auto bar = ticksPerBar(song);
+        const auto visibleBars = juce::jlimit(8, 40, (song.rightLocatorTick + bar - 1) / bar);
+        grid.setHorizontalZoom(1080.f / visibleBars);
+        grid.refreshFromModel();
+        int checked = 0;
+        for (auto& clip : song.midiSections)
+        {
+            auto* p = findMidiPattern(song, clip.patternId);
+            if (!p || !p->allowNoteTails) continue;
+            ++checked;
+            const auto bounds = grid.sectionRect(clip, song);
+            check(clip.startTick % (4 * bar) == 0 && clip.lengthTicks == p->lengthTicks, "Off-grid clip");
+            if (clip.startTick + clip.lengthTicks != song.rightLocatorTick)
+                check(std::abs(bounds.getWidth() - grid.getHorizontalZoom() * 4) < .02f, "Uneven block width");
+        }
+        check(checked > 0, "No imported blocks");
+        const auto width = juce::roundToInt(grid.tickToX(visibleBars * bar));
+        auto image = grid.createComponentSnapshot({0, 0, width, std::min(1500, grid.getHeight())});
+        juce::MemoryOutputStream png;
+        check(!frame.exists() && juce::PNGImageFormat().writeImageToStream(image, png)
+              && frame.replaceWithData(png.getData(), png.getDataSize()), "Cannot create layout preview");
+        std::cout << "Verified " << checked << " grid-aligned blocks and " << song.getTotalNoteCount()
+                  << " unchanged MIDI events" << std::endl;
+    }
 };
+}
+void checkImportLayout(const juce::File& project, const juce::File& frame)
+{
+    aims::PlaybackScrollChecks::checkImport(project, frame);
 }
 void checkPlaybackScroll(const juce::File& project, const juce::File& frames)
 {

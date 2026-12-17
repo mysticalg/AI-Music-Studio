@@ -105,6 +105,8 @@ inline ProjectFileData load(const File& file)
             auto id = str(pattern["id"], "pattern.id");
             require(ids.insert(id).second, "Duplicate pattern " + id);
             checkNotes(pattern["notes"]);
+            if (pattern.hasProperty("allow_note_tails"))
+                flag(pattern["allow_note_tails"], "allow_note_tails");
             if (pattern.hasProperty("length_ticks"))
                 integer(pattern["length_ticks"], "length_ticks", kMinSequenceSnapTicks);
         }

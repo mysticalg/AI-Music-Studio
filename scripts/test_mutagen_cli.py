@@ -40,6 +40,74 @@ class Studio(unittest.TestCase):
             self.assertEqual(audio.getsampwidth(), 3)
             return audio.readframes(audio.getnframes())
 
+    def test_import_blocks_keep_note_tails_and_silence(self):
+        # 3/4, a late entrance, a downbeat pickup held into the next
+        # phrase, a completely empty phrase and a partial last bar.
+        span = 4 * 3 * 480
+        end = 3 * span + 620
+        self.cli("create", "--ops", "-", "--out", "legacy.aims", ops=[
+            dict(op="tempo", bpm=120, numerator=3),
+            dict(op="track", instrument="AI Piano"),
+            dict(op="pattern", track=0, id="import-0-1", start=230, length=span + 140,
+                 notes=[[0, 180, 65, 110], [span - 245, 385, 60, 88]]),
+            dict(op="pattern", track=0, id="import-0-2", start=span + 410, length=760,
+                 notes=[[0, 740, 64, 76]]),
+            dict(op="pattern", track=0, id="import-0-3", start=end - 75, length=75,
+                 notes=[[0, 75, 62, 68]]),
+            dict(op="automation", track=0, target="volume", points=[[0, .65], [span + 49, .82]]),
+            dict(op="track", instrument="AI Bass Synth"),
+            dict(op="pattern", track=1, id="import-1-1", name="Keep this take", start=143,
+                 length=1080, notes=[[0, 900, 43, 82]]),
+            dict(op="track", instrument="AI Piano"),
+            dict(op="pattern", track=2, id="import-2-1", start=87, length=1080, notes=[[0, 120, 74, 104]]),
+            dict(op="place", track=2, id="import-2-1", start=span + 87),
+            dict(op="range", start=0, end=end)])
+
+        for a, b in (("legacy", "aligned"), ("aligned", "again")):
+            result = self.cli("edit", a+".aims", "--ops", "-", "--out", b+".aims",
+                              ops=[dict(op="align_imports")])
+            self.assertEqual(result["warnings"], [])
+        def read(name):
+            return json.loads((self.cwd / (name + ".aims")).read_text(encoding="utf-8-sig"))["project"]
+        before, after, again = map(read, ("legacy", "aligned", "again"))
+        for key in ("midi_patterns", "midi_sections"):
+            self.assertEqual(after[key], again[key])
+        for old, new in zip(before["tracks"], after["tracks"]):
+            self.assertEqual(old["notes"], new["notes"])
+            self.assertEqual(old["automation_lanes"], new["automation_lanes"])
+        sections = after["midi_sections"]
+        self.assertEqual(after["right_locator_tick"], end)
+        self.assertEqual([(s["start_tick"], s["length_ticks"]) for s in sections if s["track_index"] == 0],
+                         [(0, span), (span, span), (3 * span, 620)])
+        self.assertEqual([s for s in sections if s["track_index"] != 0],
+                         [s for s in before["midi_sections"] if s["track_index"] != 0])
+        first = next(p for p in after["midi_patterns"] if p["id"] == "import-0-1")
+        self.assertEqual(first["name"], "Bars 1–4")
+        self.assertTrue(first["allow_note_tails"])
+        self.assertEqual(first["notes"][1]["duration_tick"], 385)
+        for name in ("legacy", "aligned"):
+            self.cli("render", name+".aims", "--out", name+".wav", "--check-signal")
+        self.assertEqual(self.pcm("legacy.wav"), self.pcm("aligned.wav"))
+
+    def test_import_clip_boundaries(self):
+        span = 4 * 1920
+        # The default editing contract still rejects an accidental overhang.
+        track = dict(op="track", instrument="AI Piano")
+        block = dict(op="pattern", track=0, id="A", length=span, notes=[[span - 5, 90, 62, 80]])
+        def create(b, code):
+            self.cli("create", "--ops", "-", "--dry-run", ops=[track, b], code=code)
+        create(block, 4)
+        create(dict(block, allow_note_tails=True), 0)
+        create(dict(block, allow_note_tails=True, notes=[[span, 90, 62, 80]]), 4)
+        self.cli("create", "--ops", "-", "--out", "pickup.aims", ops=[
+            track, dict(block, id="import-0-1", length=span + 12, notes=[[span + 1, 11, 62, 80]]),
+            dict(op="range", start=0, end=span + 12), dict(op="align_imports")])
+        p = self.cli("inspect", "pickup.aims", "--raw")["project"]
+        self.assertEqual(len(p["midi_sections"]), 1)
+        self.assertEqual(p["midi_sections"][0]["start_tick"], 0)
+        self.assertEqual(p["midi_sections"][0]["length_ticks"], span + 12)
+        self.assertEqual(p["tracks"][0]["notes"][0]["start_tick"], span + 1)
+
     def test_audio_rebuild(self):
         import math
         import struct
@@ -78,6 +146,9 @@ class Studio(unittest.TestCase):
         self.assertEqual(len(project["tracks"]), 1)
         track = project["tracks"][0]
         self.assertEqual(track["instrument"], "Virus Synth")
+        self.assertEqual(project["midi_sections"][0]["start_tick"], 0)
+        self.assertTrue(project["midi_patterns"][0]["allow_note_tails"])
+        self.assertEqual(project["midi_sections"][0]["length_ticks"], project["right_locator_tick"])
         self.assertFalse(track["rendered_audio_path"])
         self.assertEqual([note["pitch"] for note in track["notes"]], keys)
         self.assertIn("AI Parametric EQ", track["vst_fx_chain"])

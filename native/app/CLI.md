@@ -156,9 +156,10 @@ All track indexes are zero based. Ticks are integers at 480 per quarter note. A 
 | `params` | Merge a `values` object into `track` by exact parameter name. Use normalized 0–100 values, including for frequency and time controls. |
 | `recall` | Copy embedded state and overrides from `from` (.aims path) and `source_track` onto `track` using the same instrument. |
 | `sound` | Load a one-instrument `from` project onto `track` including inserts. Retains destination notes, mix and routing. |
-| `pattern` | Create `id` and place on `track` at `start` (default 0). Optional `name`, `length` (default one bar, minimum 30 ticks), and `notes` array. |
+| `pattern` | Create `id` and place on `track` at `start` (default 0). Optional `name`, `length` (default one bar, minimum 30 ticks), and `notes` array. Set `allow_note_tails` to `true` to let releases ring past the boundary. |
+| `align_imports` | Group earlier audio imports into shared four-bar clips, preserving note times and the export range. Only affects tracks made entirely of single-use, automatically named import clips with notes and no controller lanes. No arguments. |
 | `place` | Reuse an existing `id` on `track` at `start`. |
-| `notes` | Set `id`, `notes`, and optional `mode` of `replace` (default) or `append`. Rows are `[offset,duration,pitch,velocity]`. Duration ≥1, pitch 0–127, velocity 1–127. Notes must fit. All placements update. |
+| `notes` | Set `id`, `notes`, and optional `mode` of `replace` (default) or `append`. Rows are `[offset,duration,pitch,velocity]`. Duration ≥1, pitch 0–127, velocity 1–127. Notes must start inside the clip and fit unless `allow_note_tails` is true. All placements update. |
 | `folder` | Create with a unique string `id` and `name`. Use the same ID to update `name`, `mute`, `solo` or `collapsed`. `remove: true` keeps every track and ungroups the members. |
 | `all_switches` | Set `mute` or `solo` on every track and reset the corresponding folder switches. Set `solo` to false to clear all solos in one edit. |
 | `mix` | Assign a `folder` by ID or pass `""` to ungroup. Set any of `name`, `volume` (0–2), `pan` (−1 to 1), `gain_db` (−48 to 24), `mute` and `solo` on `track`. |
@@ -257,7 +258,7 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 `--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
 
 ```json
-{"schema":1,"ok":true,"data":{"version":"0.4.10","project_version":13}}
+{"schema":1,"ok":true,"data":{"version":"0.4.11","project_version":13}}
 ```
 
 ```json

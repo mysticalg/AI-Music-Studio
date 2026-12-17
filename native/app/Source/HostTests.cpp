@@ -6,6 +6,7 @@
 #include <stdexcept>
 void checkEditing(const juce::File&);
 void checkPlaybackScroll(const juce::File&, const juce::File&);
+void checkImportLayout(const juce::File&, const juce::File&);
 
 namespace
 {
@@ -302,6 +303,13 @@ int main(int argc,char** argv)
     juce::ScopedJuceInitialiser_GUI init;
     try
     {
+        if (argc == 4 && juce::String(argv[1]) == "--import-layout")
+        {
+            const auto cwd = juce::File::getCurrentWorkingDirectory();
+            checkImportLayout(cwd.getChildFile(juce::String::fromUTF8(argv[2])),
+                              cwd.getChildFile(juce::String::fromUTF8(argv[3])));
+            return 0;
+        }
         if (argc >= 2 && juce::String(argv[1]) == "--chase")
         {
             const auto cwd = juce::File::getCurrentWorkingDirectory();

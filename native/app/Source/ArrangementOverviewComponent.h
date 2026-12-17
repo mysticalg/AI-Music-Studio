@@ -58,6 +58,7 @@ public:
     void setSampleClipStemSeparationCallback(SampleClipStemSeparationCallback callbackIn);
     void setSampleFileDropCallback(SampleFileDropCallback callbackIn);
     bool selectAllSections();
+    void clearSectionSelection() { selectedSectionIndices.clear(); repaint(); }
     std::vector<int> getSelectedSectionIndices() const;
 
     void paint(juce::Graphics& g) override;

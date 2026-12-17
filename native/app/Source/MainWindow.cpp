@@ -5,6 +5,7 @@
 #include "StudioHardware.h"
 #include "AudioExport.h"
 #include "AudioRebuild.h"
+#include "ImportedClips.h"
 #include "RebuildSession.h"
 #include "UiStyle.h"
 #include <BinaryData.h>
@@ -5099,6 +5100,11 @@ public:
     bool selectAllSections()
     {
         return arrangementView != nullptr && arrangementView->selectAllSections();
+    }
+
+    void clearSectionSelection()
+    {
+        if (arrangementView != nullptr) arrangementView->clearSectionSelection();
     }
 
     std::vector<int> getSelectedSectionIndices() const
@@ -20899,6 +20905,52 @@ void StudioShellComponent::redo()
     statusLabel.setText("Redo.", juce::dontSendNotification);
 }
 
+void StudioShellComponent::alignImportedClips()
+{
+    auto updated = documentState.project;
+    const int changed = imported::alignLegacy(updated);
+    if (changed == 0)
+    {
+        statusLabel.setText("No legacy import clips to align. Renamed, linked and custom clips are preserved.",
+                            juce::dontSendNotification);
+        return;
+    }
+    // Regrouping can change both the count and order of sections. Do not
+    // let an old multi-selection target unrelated clips after undo/redo.
+    const auto apply = [this](const ProjectState& project)
+    {
+        if (arrangementOverview) arrangementOverview->clearSectionSelection();
+        if (floatingArrangementOverview) floatingArrangementOverview->clearSectionSelection();
+        if (panelsWindowContent) panelsWindowContent->clearSectionSelection();
+        const auto& old = documentState.project.midiSections;
+        if (juce::isPositiveAndBelow(selectedMidiSectionIndex, static_cast<int>(old.size())))
+        {
+            const auto& focus = old[static_cast<size_t>(selectedMidiSectionIndex)];
+            selectedMidiSectionIndex = -1;
+            int bestDistance = std::numeric_limits<int>::max();
+            for (size_t i = 0; i < project.midiSections.size(); ++i)
+            {
+                const auto& s = project.midiSections[i];
+                if (s.trackIndex != focus.trackIndex) continue;
+                const int distance = juce::jmax(0, s.startTick - focus.startTick,
+                                                focus.startTick - (s.startTick + s.lengthTicks - 1));
+                if (distance < bestDistance || (distance == 0 && s.patternId == focus.patternId))
+                {
+                    bestDistance = distance;
+                    selectedMidiSectionIndex = static_cast<int>(i);
+                }
+            }
+        }
+        setProjectStateInternal(project);
+    };
+    const juce::String action = "Align Imported Clips to Bars";
+    markDirty();
+    undoManager.beginNewTransaction(action);
+    undoManager.perform(new ProjectEditAction(apply, documentState.project, updated), action);
+    statusLabel.setText("Aligned " + juce::String(changed) + (changed == 1 ? " imported track." : " imported tracks.")
+                        + " Note timing is unchanged.", juce::dontSendNotification);
+}
+
 void StudioShellComponent::quantizeSelectedNotes()
 {
     if (pianoRoll != nullptr && pianoRoll->quantizeSelected())
@@ -22092,6 +22144,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
             menu.addItem(menuEditRedo, "Redo", shell->undoManager.canRedo(), false);
             menu.addSeparator();
             menu.addItem(menuEditQuantize, "Quantize Selected Notes");
+            menu.addItem(menuEditAlignImports, "Align Imported Clips to Bars");
             menu.addSeparator();
             menu.addItem(menuEditSelectAll, "Select All");
             menu.addItem(menuEditCopy, "Copy Notes");
@@ -22240,6 +22293,7 @@ void MainWindow::menuItemSelected(int menuItemID, int topLevelMenuIndex)
         case menuEditUndo: shell->undo(); break;
         case menuEditRedo: shell->redo(); break;
         case menuEditQuantize: shell->quantizeSelectedNotes(); break;
+        case menuEditAlignImports: shell->alignImportedClips(); break;
         case menuEditSelectAll: shell->selectAllNotesFromMenu(); break;
         case menuEditCopy: shell->copyNotesFromMenu(); break;
         case menuEditCut: shell->cutNotesFromMenu(); break;

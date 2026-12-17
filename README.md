@@ -16,13 +16,15 @@ Download an **.aims** file beside any song on the [demo player](https://mystical
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.10 · Audio To VST/Midi
+## Mutagen 0.4.11 · Audio To VST/Midi
 
 This source tree includes the revised importer. The downloads above are for 0.4.9.
 
 Have a recording but lost the sequence? Choose **File → Audio To VST/Midi...**, pick a WAV, FLAC, MP3 or AIFF file, then choose **Open in sequencer**. Solo a part, correct the notes and change its instrument. Choose **Save** to keep the result. You can also run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) offline.
 
 Auto can separate a mix and compare the instruments on each part. It tries presets, filters, dynamics and effects against the recording. A library of 347 tone fingerprints includes multiple grands, upright pianos and church organs. Learn a new fingerprint from a solo performance or pick a specific voicing. The result is an estimate. Overlaps can produce missing or extra notes. See the [import guide and credits](native/app/AudioRebuild.md).
+
+Imports now line up across tracks in four-bar clips. To tidy an earlier import, choose **Edit → Align Imported Clips to Bars**. The notes keep their timing, including pickups and releases that cross a bar line.
 
 ### Chase the locator
 
@@ -167,13 +169,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.10
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.11
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.10
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.11
 ```
 
 The Windows build includes 26 instruments, 213 programs, 41 recorded voices, 14 effects, ten editable songs, 12 embedded kit configurations and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.

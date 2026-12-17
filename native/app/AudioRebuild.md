@@ -4,6 +4,12 @@ Open **File → Audio To VST/Midi…**. Choose a mono or stereo recording, leave
 
 The result contains MIDI, instruments, automation, mixer settings and effects. Listen to individual tracks before changing the sound. Open **Show Activity Log Window** for the estimated style, tempo, separation method and per-track presets.
 
+## Editing imported clips
+
+All instruments share four-bar boundaries. **Bars 1–4** starts at bar 1 even if the first note comes in on the offbeat. A held note stays in the clip where it began and can ring into the next clip. Open the earlier clip to edit that note. A whole phrase with no new notes stays empty. The last clip may be shorter if the recording ends partway through a phrase.
+
+For older projects, choose **Edit → Align Imported Clips to Bars**. This keeps the tempo, export range, note timing and velocities. Use **Undo** to restore the previous layout. The command only regroups tracks made entirely of single-use clips with the automatic `import-…` names and IDs. It skips tracks with renamed clips, linked placements, empty clips or pattern controller lanes. Save a copy if you still need the previous layout in an older version of Mutagen.
+
 ## Choose what to analyse
 
 | Input | Starting point | Next check |

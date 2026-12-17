@@ -468,6 +468,7 @@ juce::String serialiseClipClipboard(const MidiSection& section, const MidiPatter
     {
         patternDyn->setProperty("name", pattern.name);
         patternDyn->setProperty("length_ticks", pattern.lengthTicks);
+        patternDyn->setProperty("allow_note_tails", pattern.allowNoteTails);
         patternDyn->setProperty("length_bars", juce::jmax(1, (pattern.lengthTicks + kTicksPerBar - 1) / kTicksPerBar));
         patternDyn->setProperty("notes", juce::var(notes));
         patternDyn->setProperty("controller_lanes", juce::var(controllerLanes));
@@ -504,6 +505,7 @@ bool parseClipClipboard(const juce::String& text, MidiSection& outSection, MidiP
     outSection.name = root->getProperty("section_name").toString().trim();
     outPattern.id = juce::Uuid().toString();
     outPattern.name = patternObject->getProperty("name").toString().trim();
+    outPattern.allowNoteTails = static_cast<bool>(patternObject->getProperty("allow_note_tails"));
     const auto legacyBars = juce::jmax(1, static_cast<int>(patternObject->getProperty("length_bars")));
     const auto lengthTicksVar = patternObject->hasProperty("length_ticks")
         ? patternObject->getProperty("length_ticks")
@@ -573,10 +575,10 @@ void trimPatternRight(MidiPattern& pattern, int newLengthTicks)
     pattern.lengthTicks = juce::jmax(kMinSequenceSnapTicks, newLengthTicks);
     pattern.notes.erase(std::remove_if(pattern.notes.begin(),
                                        pattern.notes.end(),
-                                       [newLengthTicks] (const MidiNote& note)
+                                       [newLengthTicks, tails = pattern.allowNoteTails] (const MidiNote& note)
                                        {
                                            return note.startTick < 0
-                                               || (note.startTick + note.durationTick) > newLengthTicks;
+                                               || (note.startTick + (tails ? 1 : note.durationTick)) > newLengthTicks;
                                        }),
                         pattern.notes.end());
     for (auto& lane : pattern.controllerLanes)
@@ -2683,6 +2685,7 @@ bool ArrangementOverviewComponent::splitSectionAtTick(int sectionIndex, int spli
     rightPattern.id = juce::Uuid().toString();
     rightPattern.name = leftPattern.name;
     rightPattern.lengthTicks = sourceLengthTicks - localSplitTick;
+    rightPattern.allowNoteTails = sourcePattern->allowNoteTails;
 
     leftPattern.notes.reserve(sourcePattern->notes.size());
     rightPattern.notes.reserve(sourcePattern->notes.size());
@@ -2953,6 +2956,7 @@ bool ArrangementOverviewComponent::glueSectionsAtIndex(int sectionIndex)
 
         if (const auto* pattern = findMidiPattern(sourceProject, section.patternId))
         {
+            gluedPattern.allowNoteTails |= pattern->allowNoteTails;
             for (auto note : pattern->notes)
             {
                 note.startTick = juce::jmax(0, note.startTick + (section.startTick - newStartTick));

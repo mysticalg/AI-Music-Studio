@@ -338,6 +338,8 @@ juce::var serialiseMidiPattern(const MidiPattern& pattern, int barTicks = kTicks
     setObjectProperty(value, "id", pattern.id);
     setObjectProperty(value, "name", pattern.name);
     setObjectProperty(value, "length_ticks", pattern.lengthTicks);
+    if (pattern.allowNoteTails)
+        setObjectProperty(value, "allow_note_tails", true);
     setObjectProperty(value, "length_bars", juce::jmax(1, (pattern.lengthTicks + barTicks - 1) / barTicks));
     setObjectProperty(value, "notes", juce::var(notes));
     setObjectProperty(value, "controller_lanes", juce::var(controllerLanes));
@@ -1950,7 +1952,7 @@ int patternLengthTicks(const MidiPattern& pattern)
 {
     auto lengthTicks = juce::jmax(kMinSequenceSnapTicks, pattern.lengthTicks);
     for (const auto& note : pattern.notes)
-        lengthTicks = juce::jmax(lengthTicks, note.startTick + note.durationTick);
+        lengthTicks = juce::jmax(lengthTicks, note.startTick + (pattern.allowNoteTails ? 1 : note.durationTick));
     for (const auto& lane : pattern.controllerLanes)
     {
         for (const auto& point : lane.points)
@@ -2202,15 +2204,7 @@ void ProjectState::recalculateTimeFields()
         pattern.lengthTicks = juce::jmax(kMinSequenceSnapTicks, pattern.lengthTicks);
         sanitiseMidiNoteList(pattern.notes);
         sanitisePatternControllerLanes(pattern);
-        int lastTick = kMinSequenceSnapTicks;
-        for (const auto& note : pattern.notes)
-            lastTick = juce::jmax(lastTick, note.startTick + note.durationTick);
-        for (const auto& lane : pattern.controllerLanes)
-        {
-            for (const auto& point : lane.points)
-                lastTick = juce::jmax(lastTick, point.tick);
-        }
-        pattern.lengthTicks = juce::jmax(pattern.lengthTicks, lastTick);
+        pattern.lengthTicks = patternLengthTicks(pattern);
     }
 
     for (auto& section : midiSections)
@@ -2542,6 +2536,7 @@ juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, Pr
             MidiPattern pattern;
             pattern.id = getStringProperty(item, "id", juce::Uuid().toString());
             pattern.name = getStringProperty(item, "name", "Pattern " + juce::String(patternIndex + 1));
+            pattern.allowNoteTails = getBoolProperty(item, "allow_note_tails", false);
             const auto legacyPatternBarsVar = getObjectProperty(item, "length_bars");
             const auto legacyPatternLengthTicks = legacyPatternBarsVar.isVoid()
                 ? defaultPatternLengthTicks(loaded.project)

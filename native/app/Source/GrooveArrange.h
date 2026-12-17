@@ -1,5 +1,6 @@
 #pragma once
 #include "ProjectModel.h"
+#include "ImportedClips.h"
 #include "GrooveLines.h"
 #include "GroovePercussion.h"
 #include "ControlCurves.h"
@@ -460,32 +461,27 @@ inline Array<var> chainFor(Estimate &result, int idx, const Line &line, const Se
 
 inline void patterns(Estimate &result, const Part &line, int track, int length)
 {
+    std::vector<MidiNote> events;
+    events.reserve(line.notes.size());
+    for (const auto& q : line.notes)
+        events.push_back({q.start, q.duration, q.key, q.velocity});
     int section = 0;
-    const int span = 4 * result.beatsPerBar * 480;
-    for (size_t i = 0; i < line.notes.size();)
+    imported::blocks(std::move(events), ticksPerBar(result.beatsPerBar, 4), length,
+                     [&](int start, const MidiPattern& block)
     {
-        // A pickup just before a section boundary (including the very last
-        // hit) can be shorter than the sequencer's minimum clip length. Pad
-        // the container, keeping the original note and export range intact.
-        int start = std::min(line.notes[i].start, length - kMinSequenceSnapTicks);
-        int stop = std::max(start + kMinSequenceSnapTicks, std::min(length, (start / span + 1) * span));
         Array<var> notes;
-        do
-        {
-            auto &q = line.notes[i++];
-            notes.add(array({q.start - start, q.duration, q.key, q.velocity}));
-            stop = std::max(stop, q.start + q.duration);
-            if (length - stop < kMinSequenceSnapTicks)
-                stop = length;
-        } while (i < line.notes.size() && line.notes[i].start < stop);
+        for (const auto& q : block.notes)
+            notes.add(array({q.startTick, q.durationTick, q.pitch, q.velocity}));
         result.notes += notes.size();
         result.operations.add(object({{"op", "pattern"},
                                       {"track", track},
                                       {"id", "import-" + String(track) + "-" + String(++section)},
+                                      {"name", block.name},
+                                      {"allow_note_tails", block.allowNoteTails},
                                       {"start", start},
-                                      {"length", stop - start},
+                                      {"length", block.lengthTicks},
                                       {"notes", var(notes)}}));
-    }
+    });
 }
 
 inline bool arrange(Estimate &result, const Settings &settings, const Audio &pcm, const std::vector<Slice> &frames,

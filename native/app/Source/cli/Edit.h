@@ -1,5 +1,6 @@
 #pragma once
 #include "Project.h"
+#include "../ImportedClips.h"
 
 namespace cli
 {
@@ -18,6 +19,8 @@ constexpr auto operations = R"(Pass a UTF-8 JSON array via --ops FILE or --ops -
   {"op":"range","start":0,"end":3840}
 ]
 Notes are [offset,duration,MIDI pitch,velocity]. 'pattern' creates and places at start (default 0).
+Optional allow_note_tails lets notes starting inside a pattern ring beyond its end.
+{"op":"align_imports"} lays out legacy audio imports on shared four-bar boundaries.
 'notes' defaults to replace, affecting all placements. 'place' reuses an ID. Set range for longer songs.
 Folders: {"op":"folder","id":"drums","name":"Drums","solo":false,"collapsed":false}.
 Assign: {"op":"mix","track":0,"folder":"drums"}; use folder:"" to ungroup.
@@ -60,7 +63,9 @@ inline void notes(MidiPattern& pattern, const var& rows)
         n.durationTick = integer(row[1], "duration", 1);
         n.pitch = integer(row[2], "pitch", 0, 127);
         n.velocity = integer(row[3], "velocity", 1, 127);
-        require(n.startTick + n.durationTick <= pattern.lengthTicks, "Note extends past pattern " + pattern.id);
+        require(n.startTick < pattern.lengthTicks &&
+                (pattern.allowNoteTails || n.durationTick <= pattern.lengthTicks - n.startTick),
+                "Note extends past pattern " + pattern.id);
         pattern.notes.push_back(n);
     }
 }
@@ -109,6 +114,12 @@ inline void fx(ProjectState& p, Library& lib, const var& op, TrackState* t)
 inline void apply(ProjectState& p, Library& lib, const var& op)
 {
     auto action = str(op["op"], "op");
+    if (action == "align_imports")
+    {
+        keys(op, "");
+        aims::imported::alignLegacy(p);
+        return;
+    }
     if (action == "folder")
     {
         keys(op,"id name mute solo collapsed remove");
@@ -284,12 +295,13 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
         auto id = str(op["id"], "id");
         if (action == "pattern")
         {
-            keys(op, "id name track start notes length");
+            keys(op, "id name track start notes length allow_note_tails");
             require(id == id.trim(), "Remove leading or trailing spaces from the pattern ID");
             require(!findMidiPattern(p, id), "Duplicate pattern " + id);
             MidiPattern pattern;
             pattern.id = id;
             pattern.name = str(op.getProperty("name", id), "name");
+            pattern.allowNoteTails = flag(op.getProperty("allow_note_tails", false), "allow_note_tails");
             pattern.lengthTicks = integer(op.getProperty("length", ticksPerBar(p)), "length", kMinSequenceSnapTicks);
             if (op.hasProperty("notes"))
                 notes(pattern, op["notes"]);

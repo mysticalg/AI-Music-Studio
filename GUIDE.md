@@ -88,9 +88,11 @@ Set the grid to eighth notes, the tempo to 120 and both sides of Delay to **1/8*
 
 ## Audio To VST/Midi
 
-Mutagen 0.4.10 compares individual parts of a recording to the bundled VST instruments. Auto can separate full mixes locally. Pick **Solo instrument / Auto** or **Drums only** for an exposed part. Use **Tone fingerprint** for a particular sound, or choose a pitched instrument and fill in **Save solo tone as** to learn one. See the [import guide](native/app/AudioRebuild.md) for tips, optional Demucs setup and credits.
+Mutagen 0.4.11 compares individual parts of a recording to the bundled VST instruments. Auto can separate full mixes locally. Pick **Solo instrument / Auto** or **Drums only** for an exposed part. Use **Tone fingerprint** for a particular sound, or choose a pitched instrument and fill in **Save solo tone as** to learn one. See the [import guide](native/app/AudioRebuild.md) for tips, optional Demucs setup and credits.
 
 Choose **File → Audio To VST/Midi...** and pick a WAV, MP3, FLAC or AIFF file. Select the parts and effects to estimate. Leave the tempo blank for automatic detection or enter a known BPM. Choose **Open in sequencer**. Mutagen prompts you about unsaved edits before replacing your arrangement. The result opens as a new, unsaved project. Choose **Save** to keep it as an `.aims` file.
+
+The clips line up at bars 1, 5, 9 and so on. Notes keep their original timing inside the clips. To tidy a project from an earlier version, choose **Edit → Align Imported Clips to Bars**. You can undo the change in one step. A track with renamed, linked or custom clips is left alone.
 
 Solo the tracks, correct the notes and try a different VST instrument. This is an estimate of the performance. The original session settings cannot be recovered from the mix, and overlapping sounds can lead to missing or extra notes. The project contains no source recording. See [the CLI guide](native/app/CLI.md#audio-to-vstmidi) for the offline `rebuild` command.
 
@@ -106,7 +108,7 @@ For **Extract Audio Stems**, install Demucs separately. Mutagen asks that Python
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Mutagen 0.4.10 includes ten editable songs, 26 instruments with 213 programs, 41 recorded voices, 14 effects, 12 embedded kit configurations and the Studio Kit with 59 original samples
+- Mutagen 0.4.11 includes ten editable songs, 26 instruments with 213 programs, 41 recorded voices, 14 effects, 12 embedded kit configurations and the Studio Kit with 59 original samples
 
 ## Build from source on Windows
 

@@ -1,7 +1,9 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.10
+MUTAGEN MUSIC STUDIO    /    Version 0.4.11
 
 Choose File > Audio To VST/Midi... and select a recording. Use Open in sequencer
 to edit the estimated parts. Save a new .aims file to keep the result.
+To tidy an older import, choose Edit > Align Imported Clips to Bars.
+This groups notes into four-bar clips and keeps the performance timing.
 Listen for missing or extra notes, especially with dense recordings.
 Auto can separate a mix into parts and audition instrument settings for each.
 See docs/AudioRebuild.md and docs/Recitals.md for the controls and credits.

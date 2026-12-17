@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(AIMusicStudioNative VERSION 0.4.10)
+project(AIMusicStudioNative VERSION 0.4.11)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -154,6 +154,7 @@ target_sources(AIMusicStudioNative
         Source/PianoRollComponent.h
         Source/ProjectModel.cpp
         Source/ProjectModel.h
+        Source/ImportedClips.h
         Source/SampleFileIO.cpp
         Source/SampleFileIO.h
         Source/SampleTimelineComponent.cpp

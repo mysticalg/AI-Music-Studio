@@ -248,6 +248,7 @@ private:
     void duplicateNotesFromMenu();
     void pasteNotesFromMenu();
     void quantizeSelectedNotes();
+    void alignImportedClips();
     void setEditorToolMode(EditorToolMode mode);
     void focusArrangementPanel();
     void focusAutomationPanel();
@@ -774,6 +775,7 @@ private:
         menuEditUndo,
         menuEditRedo,
         menuEditQuantize,
+        menuEditAlignImports,
         menuEditSelectAll,
         menuEditCopy,
         menuEditCut,

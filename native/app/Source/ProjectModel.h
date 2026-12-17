@@ -85,6 +85,9 @@ struct MidiPattern
     int lengthTicks = kTicksPerBar;
     std::vector<MidiNote> notes;
     std::vector<AutomationLane> controllerLanes;
+    // A note belongs to the block containing its attack. Its release can
+    // ring into the next block without stretching or retriggering the clip.
+    bool allowNoteTails = false;
 };
 
 struct MidiControllerEvent
