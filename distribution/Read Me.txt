@@ -1,4 +1,4 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.11
+MUTAGEN MUSIC STUDIO    /    Version 0.4.12
 
 Choose File > Audio To VST/Midi... and select a recording. Use Open in sequencer
 to edit the estimated parts. Save a new .aims file to keep the result.

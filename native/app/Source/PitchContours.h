@@ -520,6 +520,11 @@ inline void centreKeys(Line& part,std::vector<float>& points)
                 +(anchor?.46f*square(z.first+shift):0.f);
             next[i]=1.e20f;
             if(!z.reliable && shift)continue;
+            // Repeated low notes can have opposite deviations at the
+            // attack and release. Do not accumulate these as a wheel
+            // sweep across fresh attacks when the note body is centred.
+            if(shift && lfo.empty() && isBass(part.family) && !part.notes[k].slide &&
+               z.b-z.a<21 && std::abs(z.mean)<.53f)continue;
             for(int j=0;j<5;++j)
             {
                 float penalty=0;

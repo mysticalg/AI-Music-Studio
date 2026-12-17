@@ -134,6 +134,7 @@ struct Line
     int responseVotes = 0;
     int recovered=0, aligned=0, excluded=0;
     float waveformFit = 0; // energy explained by verified personal samples
+    bool resonantFills = false; // multiple independently repeating tom pitches
     // Marginal reduction of the full comparison error when this part
     // is enabled, after balancing the other parts without it.
     float contribution = -1.f;
@@ -212,6 +213,8 @@ inline int triggerKey(const Played& note,int program,bool drums)
 int velocityFor(const Played&, int program, double trim = 1.);
 Arrangement match(const Signal&, const Analysis&, const Selection& options);
 void describeArrangement(Arrangement&, double tempo);
+void removeDrumBleed(Line&,const Analysis&);
+void checkLoopTempo(Arrangement&, const Selection&, double seconds, bool sustainedAtEnd);
 void checkIndividual(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 float dancePulse(const Arrangement&,double tempo);
 void selectVoice(Line&, int family,const Selection&);
@@ -230,6 +233,7 @@ public:
 };
 void refine(const Signal&, const Analysis&, const Selection&, Arrangement&, const Report&,
             const Arrangement* passages=nullptr);
+float phraseFit(const Analysis&,const Line&,const std::vector<Insert>&);
 void master(const Analysis&, Arrangement&, const Report&);
 void refineAmbience(const Signal&,const Analysis&,Arrangement&,bool room,bool chorus,const Report&);
 void recheck(const Analysis&,const Selection&,Arrangement&,const Report&,const Arrangement* phrases=nullptr);

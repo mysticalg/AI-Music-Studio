@@ -1,5 +1,6 @@
 #pragma once
 #include "PatternAlternatives.h"
+#include "LeadContour.h"
 
 // This pass is deliberately upstream of preset selection and effects. Each
 // stem gets a fresh pitch/hit detector, sound classifier, plugin audition,
@@ -340,10 +341,12 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
         const auto& source=task.stem;
         const auto native=task.child || session.method=="native";
         const auto& referenceGuide=task.child?secondary:native?traced:guide;
+        double progressInPart=0.;
         auto update=[&](double fraction,const String& action)
         {
             const double extra=mainField.empty()?0.:.018;
-            progress(fn,.57+extra+(.204-extra)*(task.from+limit(fraction)*(task.to-task.from)),
+            progressInPart=std::max(progressInPart,double(limit(fraction)));
+            progress(fn,.57+extra+(.204-extra)*(task.from+progressInPart*(task.to-task.from)),
                 action+" / "+source.name+" ("+String(int(position+1))+" of "+String(int(queue.size()))+")");
         };
         auto record=object({{"stem",source.name},{"tracks",0},{"notes",0}});
@@ -460,6 +463,17 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
         }
         const auto alternative=patterns.candidate(source.name);
         bool fitted=false,accepted=false;
+        auto measureEffects=[&]() -> SourceEffects& {
+            auto& fx=effects[opts.stem];
+            if(fx.levels.empty())
+            {
+                fx.levels=fingerprint::envelopes(audio);
+                fx.scene=fingerprint::measure(fx.levels,nullptr,result.bpm*8);
+                fingerprint::reflections(audio,fx.scene);
+                fingerprint::identify(audio,fx.scene);
+            }
+            return fx;
+        };
         if(alternative)
         {
             const auto passages=local;
@@ -549,6 +563,55 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
         }
         if(!accepted && layered && !opts.solo && details.files.empty())
         {
+            float overlap=0;
+            auto lead=performance::melody::candidate(signal,local,referenceGuide,opts,overlap,[&](double p){
+                update((fitted?.71:.43)+.018*p,"Checking for a single lead instrument");
+            });
+            if(!lead.lines.empty())
+            {
+                const auto passages=local;
+                if(!fitted)
+                    performance::refine(signal,analysis,opts,local,[&](double p){
+                        update(.45+.12*p,"Auditioning instrument tones");
+                    });
+                auto strings=opts;
+                strings.instrument=performance::guitar;
+                performance::refine(signal,analysis,strings,lead,[&](double p){
+                    update((fitted?.73:.57)+.11*p,"Comparing the lead and its overtones");
+                },&passages);
+                fitted=true;
+                set("lead_fit",lead.similarity);
+                set("accompaniment_fit",local.similarity);
+                set("lead_overlap",overlap);
+                if(local.lines.size()==1)
+                {
+                    const auto& echoes=measureEffects().scene;
+                    auto listen=[&](const performance::Line& line){
+                        auto chain=line.presetInserts;
+                        Array<var> extra;
+                        extra.add(object({{"id","AI Parametric EQ"},{"values",correctiveEq(line)}}));
+                        if(opts.autoInserts && requested.delay!=fingerprint::off && echoes.measured)
+                        {
+                            auto preview=requested;
+                            preview.space=preview.chorus=preview.flanger=preview.phaser=fingerprint::off;
+                            fingerprint::apply(extra,preview,echoes,echoes,Voice{},0);
+                        }
+                        for(const auto& effect:extra)chain.push_back(readInsert(effect));
+                        return performance::phraseFit(analysis,line,chain);
+                    };
+                    const auto direct=listen(local.lines.front());
+                    const auto single=listen(lead.lines.front());
+                    set("lead_pitch_fit",single);
+                    set("accompaniment_pitch_fit",direct);
+                    accepted=single>direct+.018f-.032f*overlap;
+                }
+                else accepted=lead.similarity>local.similarity+.012f;
+                set("lead_selected",accepted);
+                if(accepted)local=std::move(lead);
+            }
+        }
+        if(!accepted && layered && !opts.solo && details.files.empty())
+        {
             // Demucs can put several independent performances in "other".
             // Split the actual accompaniment, then repeat note, patch and
             // effects analysis on each individual stereo signal.
@@ -609,7 +672,7 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
             }
             if((lines.size()>=2 && lines.size()<=7) || !analysis.positions.empty())
             {
-                const auto offset=fitted?.71:.43;
+                const auto offset=std::max(progressInPart,fitted?.71:.43);
                 details.prepare(source.path,clock,seconds,Mode::native,{},secondary,map,
                                 [&](double p,const String& action){update(offset+.065*p,action);},analysis.positions,
                                 nullptr,analysis.stereoAccompaniment);
@@ -628,6 +691,7 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
                         layers.push_back({std::move(stem),begin+width*layers.size(),begin+width*(layers.size()+1),true});
                     }
                     queue.insert(queue.begin()+position+1,layers.begin(),layers.end());
+                    effects.erase(opts.stem);
                     set("status","subdivided");
                     set("layers",int(layers.size()));
                     continue;
@@ -635,18 +699,28 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
             }
         }
         update(fitted?.96:.52,"Matching effects");
-        auto& fx=effects[opts.stem];
-        fx.levels=fingerprint::envelopes(audio);
-        fx.scene=fingerprint::measure(fx.levels,nullptr,result.bpm*8);
-        fingerprint::reflections(audio,fx.scene);
-        fingerprint::identify(audio,fx.scene);
+        auto& fx=measureEffects();
         if(!fitted)
             performance::refine(signal,analysis,opts,local,[&](double p){
                 update(.56+.37*p,"Auditioning instrument tones");
             });
+        if(kit)
+        {
+            // Alternate racks detect hits independently. A later audition
+            // must not put the separator's quiet leakage back into a rest.
+            for(auto& part:local.lines)performance::removeDrumBleed(part,analysis);
+            std::erase_if(local.lines,[](const auto& line){return line.notes.empty();});
+            if(local.lines.empty())
+            {
+                set("status","no independent notes");
+                continue;
+            }
+        }
         if(settings.audition)
             performance::refineAmbience(signal,analysis,local,
-                requested.space==fingerprint::automatic && fx.scene.spaceProfile<0,
+                requested.space==fingerprint::automatic && fx.scene.spaceProfile<0 &&
+                !(fx.scene.measured && requested.delay==fingerprint::automatic &&
+                  local.lines.size()==1 && local.lines.front().family==performance::guitar),
                 requested.chorus==fingerprint::automatic && fx.scene.motionScore<=0,
                 [&](double p){update((fitted?.96:.93)+.03*p,"Comparing stereo width and note tails");});
         auto count=0;

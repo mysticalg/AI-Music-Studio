@@ -988,10 +988,12 @@ void Signal::append(const float* left, const float* right, int first, int count)
     {
         const int a=int(std::round(j*sourceRate/rate));
         const int b=int(std::round(std::min(j+hop,count)*sourceRate/rate));
-        double m=0,s=0,h=0,v=0;
+        const int centre=a+(b-a)/2;
+        double m=0,s=0,h=0,v=0,early=0;
         for(int i=a;i<b;++i)
         {
             const auto l=double(left[i]),r=double(right[i]);
+            if(i==centre)early=m+s;
             m+=(l+r)*(l+r);
             s+=(l-r)*(l-r);
             if(sheen.b>0)
@@ -1007,7 +1009,8 @@ void Signal::append(const float* left, const float* right, int first, int count)
         }
         const double scale=.5/std::max(1,b-a);
         fullBand[size_t((first+j)/hop)]={float(std::sqrt(.5*m*scale)),float(std::sqrt(.5*s*scale)),
-                    float(std::sqrt(std::max(0.,h-v)*scale)),float(std::sqrt(v*scale))};
+                    float(std::sqrt(std::max(0.,h-v)*scale)),float(std::sqrt(v*scale)),
+                    m+s>1.e-15 ? float(early/(m+s)) : .5f};
     }
     for (int i = 0; i < count; ++i)
     {
@@ -1037,6 +1040,7 @@ std::vector<Response> measure(const Signal& pcm)
         window->scan(pcm, int(i), nullptr, 1, &response[i]);
         response[i].rms=pcm.fullBand[i][0];
         response[i].side=pcm.fullBand[i][1];
+        response[i].firstHalf=pcm.fullBand[i][4];
         response[i].energy[bands]=pcm.fullBand[i][2];
         response[i].energy[bands+1]=pcm.fullBand[i][3];
     }
@@ -1145,6 +1149,7 @@ static Analysis detect(const Signal& pcm,const Report& report,bool individual)
             brief->scan(pcm, at, &frame, 2, nullptr);
             const auto& full=pcm.fullBand[size_t(at)];
             response.rms=full[0]; response.side=full[1];
+            response.firstHalf=full[4];
             response.energy[bands]=full[2];response.energy[bands+1]=full[3];
             if(!individual)for(size_t i=0;i<bins;++i)
             {

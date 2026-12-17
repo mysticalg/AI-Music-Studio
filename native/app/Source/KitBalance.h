@@ -187,6 +187,14 @@ struct PadBalance
             };
             add(0);
             add(ring);
+            if(part.resonantFills && key>=6 && key<=8)
+            {
+                // A tuned tom can be well outside the normal two
+                // semitone adjustment. Include shorter, damped versions.
+                for(float pitch:{-7.f,-4.f,0.f,3.f,7.f})add(.13f,pitch);
+            }
+            if(part.resonantFills && (key==0 || key==2))
+                for(float pitch:{-3.f,0.f,3.f})add(.095f,pitch);
             // Bound the number of previews even for a very large kit.
             if(active.size()<=10 && (line.notes.size()>1 || resonant))
             {

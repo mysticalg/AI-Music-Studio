@@ -8,6 +8,7 @@
 #include "FocusTracing.h"
 #include "PitchContours.h"
 #include "RepeatedAttack.h"
+#include "RecurrentDrums.h"
 #include "ChordRecovery.h"
 
 #include <algorithm>
@@ -422,6 +423,7 @@ Line percussion(const Analysis& a, const Attacks& attacks, int length, const Sel
     }
     const StrikeEvidence detail(a,attacks);
     detail.merge(part.notes,attacks,length,options.drumsOnly);
+    if(options.stem=="drums")removeDrumBleed(part,a);
     if(detail.candidate==275 && detail.confidence>.65f && detail.confident>=6 &&
        part.notes.size()>=7 && (options.stem.empty() || options.stem=="drums"))
         drumImage::listen(part.notes,attacks,detail,length);
@@ -3087,10 +3089,151 @@ int velocityFor(const Played& e, int program, double trim)
     return int(std::lround(cap(101.f*v,15.f,125.f)));
 }
 
+void removeDrumBleed(Line& part,const Analysis& a)
+{
+    if(a.spectrum.empty() || part.notes.empty())return;
+    // A separator can leave a very quiet, rhythmically structured
+    // copy of the lead before the band enters. Normalising that
+    // passage on its own otherwise creates entire bars of false hits.
+    float loud=0;
+    for(auto& f:a.spectrum)loud=std::max(loud,std::max(f.rms,f.side));
+    std::erase_if(part.notes,[&](const Played& note){
+        const int at=note.start/20;
+        for(int t=std::max(0,at-3);t<std::min(int(a.spectrum.size()),at+4);++t)
+        {
+            const auto& f=a.spectrum[size_t(t)];
+            if(std::max(f.rms,f.side)>=.005f*loud)return false;
+        }
+        return true;
+    });
+}
+
 void describeArrangement(Arrangement& song, double tempo)
 {
     if (!song.lines.empty()) describeStyle(song,tempo);
 }
+
+// A loop exported from a sequencer often lasts a whole number of bars to
+// within one audio sample. Treat that as another observation, never as a
+// reason on its own to stretch an excerpt, or to move a performed note.
+void checkLoopTempo(Arrangement& song, const Selection& options, double seconds, bool sustainedAtEnd)
+{
+    if (options.tempoLocked || song.lines.empty() || seconds < 2.5 || seconds > 64.) return;
+    const double current = song.beatSupport > 0. ? song.tempo : options.bpm;
+    const double confidence = song.beatSupport > 0. ? song.beatSupport : options.beatSupport;
+    if (current <= 0. || song.beatsPerBar < 1) return;
+
+    std::vector<int> attacks;
+    int last = 0;
+    bool drums = false;
+    for (const auto& line : song.lines)
+    {
+        drums |= line.drums;
+        for (const auto& e : line.notes)
+        {
+            attacks.push_back(e.start);
+            last = std::max(last, e.end);
+        }
+    }
+    std::sort(attacks.begin(), attacks.end());
+    if (attacks.empty() || attacks.front() > 550 || last < seconds * 760.) return;
+
+    // One vote per attack, including rolled chords. Local gaps remain
+    // informative when an expressive player drifts against the click.
+    std::vector<int> times, gaps;
+    size_t chords = 0;
+    for (size_t i = 0; i < attacks.size();)
+    {
+        size_t j = i + 1;
+        while (j < attacks.size() && attacks[j] - attacks[i] <= 55) ++j;
+        const int t = (attacks[(i+j-1)/2] + attacks[(i+j)/2]) / 2;
+        if (!times.empty()) gaps.push_back(t - times.back());
+        times.push_back(t);
+        if (j > i+1) ++chords;
+        i = j;
+    }
+    if (times.size() < 4 || times.back() - times.front() < seconds * 550.) return;
+    const auto spacing = quantile(gaps, [](int g){ return g; });
+    const bool sustained = !drums && chords * 2 >= times.size() && spacing > 1100;
+
+    auto support = [&](double bpm)
+    {
+        double sum = 0.;
+        for (size_t step = 1; step <= 3; ++step)
+        {
+            double straight = 0., swing = 0.;
+            for (size_t i = step; i < times.size(); ++i)
+            {
+                const auto beats = (times[i] - times[i-step]) * bpm / 60000.;
+                auto fit = [&](int n)
+                {
+                    const double distance = beats - std::max(1., std::round(beats*n)) / n;
+                    const double error = distance / (.057 + .011 * step);
+                    return 1. / (1. + error * error);
+                };
+                const auto quarters = fit(1);
+                straight += .11*quarters + .54*fit(2) + .35*fit(4);
+                swing += .19*quarters + .81*fit(3);
+            }
+            sum += (step == 1 ? .62 : step == 2 ? .24 : .14) *
+                   std::max(straight, swing) / (times.size() - step);
+        }
+        return sum;
+    };
+    const double prior = support(current);
+    double score = -1., winner = current, evidence = 0.;
+    for (int bars = 1; bars <= 48; ++bars)
+    {
+        const auto span = 60. * bars * song.beatsPerBar;
+        const auto exact = span / seconds;
+        if (exact > 212.) break;
+        if (exact < 48.) continue;
+        const double whole = std::round(exact), tenth = std::round(exact*10.)*.1;
+        // Allow one 8 kHz sample of length rounding. An arbitrary truncation
+        // must not drag a solid rhythm to the nearest bar.
+        const bool integral = std::abs(seconds - span / whole) < .00014;
+        const bool decimal = std::abs(seconds - span / tenth) < .00014;
+        if (!decimal) continue;
+        const double bpm = integral ? whole : tenth;
+        const auto delta = std::abs(std::log2(bpm / current));
+        if ((drums || sustainedAtEnd) && delta > .006) continue;
+        if (!integral && delta > (confidence < .32 ? .07 : .006)) continue;
+        if (delta > .11 && !(sustained || (confidence < .34 && times.size() >= 8))) continue;
+        if (delta > .006 && !sustained && times.size() < 7) continue;
+        if (sustained && delta > .11 && (bpm < 66. || bpm > 145.)) continue;
+        const double fit = support(bpm);
+        if (delta <= .006)
+        {
+            if (fit < prior - .03 || fit < .31) continue;
+            // A whole BPM with both the measured pulse and the recorded
+            // duration in agreement outranks any alternative bar count.
+            if (integral)
+            {
+                score = fit;
+                winner = bpm;
+                evidence = fit;
+                break;
+            }
+        }
+        else if (fit < .37 || fit < prior - (sustained ? .13 : integral ? .08 : -.02)) continue;
+        const double weight = sustained ? .05 : .3*(.19 + confidence);
+        const double merit = fit + (integral ? .14 : 0.) - weight*std::min(delta,.6)
+                            - (sustained ? .24 : .04)*std::abs(std::log2(bpm / 106.));
+        if (merit > score)
+        {
+            score = merit;
+            winner = bpm;
+            evidence = fit;
+        }
+    }
+    if (score < 0. || std::abs(winner-current) < .0001) return;
+    const bool ambiguous = std::abs(std::log2(winner/current)) > .11;
+    song.tempo = winner;
+    song.beatSupport = ambiguous ? std::min(.22, evidence)
+        : std::max(confidence, std::min(.86, evidence));
+    describeArrangement(song, winner);
+}
+
 float dancePulse(const Arrangement& song,double tempo)
 {
     const auto cue=rhythm(song,tempo);
@@ -3389,6 +3532,16 @@ Arrangement match(const Signal& signal, const Analysis& a, const Selection& opti
     if(!result.lines.empty())
     {
         followChanges(result,options);
+        auto& first=result.lines.front();
+        if(first.drums && options.audition && (options.stem.empty() || options.stem=="drums"))
+        {
+            const auto pulse=recurrence::findPulse(signal.mid,first,result.tempo);
+            if(pulse.count>0 && !options.tempoLocked)
+            {
+                result.tempo=pulse.bpm;
+                result.beatSupport=std::max(result.beatSupport,pulse.support);
+            }
+        }
         describeStyle(result,result.tempo);
     }
     return result;

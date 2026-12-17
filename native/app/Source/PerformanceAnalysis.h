@@ -30,7 +30,9 @@ struct Signal
     Signal(double seconds, double sourceRate, bool stereo);
     void append(const float* left, const float* right, int first, int count);
     std::vector<float> mid, side;
-    std::vector<std::array<float,4>> fullBand;
+    // Mid, side, two high-frequency bands and the fraction of stereo
+    // power arriving in the first 10 ms of each analysis frame.
+    std::vector<std::array<float,5>> fullBand;
     double sourceRate;
 private:
     int radius;
@@ -89,7 +91,7 @@ struct Response
 {
     std::array<float, mixBands> energy{};
     std::array<float, 96> pitches{};
-    float rms = 0, side = 0;
+    float rms = 0, side = 0, firstHalf = .5f;
 };
 // Magnitudes at a shared bin centre preserve the relative phase between
 // channels. Compand to one byte per measurement after frame calibration.

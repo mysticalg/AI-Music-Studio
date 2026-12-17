@@ -106,6 +106,80 @@ inline void estimate(Window& window,const Response& a,const Response& b,float ro
     }
 }
 
+// Short notes in a dense accompaniment may never be exposed on their
+// own. Attribute a harmonic only while no other sounding note could be
+// responsible for the same peak. A moving chord supplies different
+// uncontested partials as its voicing changes.
+template<class Target,class Segments>
+Fit chordColour(const Line& line,const Target& reference,const std::vector<Response>& rendered,
+                const Segments& sections)
+{
+    Fit result;
+    if(line.notes.size()<8 || rendered.size()!=reference.target.size())return result;
+    std::array<float,ratios.size()> offsets{};
+    for(size_t h=0;h<offsets.size();++h)
+        offsets[h]=12.f*std::log2(ratios[h]*440.f/31.25f)-69.f;
+    Bands harmonicBands;
+    struct Tone {float pitch,weight;int owner;size_t index;};
+    std::vector<Tone> active;
+    size_t frame=0;
+    int chords=0;
+    for(auto section:sections)
+    {
+        size_t first=0;
+        for(int j=0;j<section.frames;++j,++frame)
+        {
+            const int now=(section.start+j)*20;
+            const auto& a=reference.target[frame];
+            const auto& b=rendered[frame];
+            const float x=rms(a),y=rms(b);
+            if(x<reference.peak*.037f || y<1.e-7f || reference.weights[frame]<.5f)continue;
+            while(first<line.notes.size() && line.notes[first].end<now-52)++first;
+            active.clear();
+            std::array<int,96> owner{};
+            int count=0;
+            for(size_t i=first;i<line.notes.size() && line.notes[i].start<=now+18;++i)
+            {
+                const auto& note=line.notes[i];
+                if(note.end<now-52)continue;
+                ++count;
+                const float weight=now>=note.start+16 && now<note.end && !note.slide ?
+                    note.confidence*std::min(1.f,note.velocity/85.f) : 0.f;
+                for(size_t h=0;h<ratios.size();++h)
+                {
+                    const float pitch=note.key+offsets[h]+std::clamp(note.tuning,-.3f,.3f);
+                    if(pitch<1.f || pitch>=94.9f)continue;
+                    const int bin=int(pitch);
+                    const int radius=bin<31?2:1;
+                    for(int k=std::max(0,bin-radius);k<=bin+radius;++k)
+                        owner[k]=!owner[k] || owner[k]==count?count:-1;
+                    if(weight>0)active.push_back({pitch,weight,count,h});
+                }
+            }
+            if(count>1)++chords;
+            for(const auto& tone:active)
+            {
+                if(owner[int(tone.pitch)]!=tone.owner)continue;
+                const float q=std::sqrt(energy(a,tone.pitch))/x;
+                const float r=std::sqrt(energy(b,tone.pitch))/y;
+                if(r<.021f || q+r<.071f)continue;
+                const float w=tone.weight*clip(4.f*(q+r))*clip(r*15.f)*std::sqrt(x/(reference.peak+1.e-8f));
+                const auto gain=20.f*std::log10((q+.013f)/(r+.013f));
+                harmonicBands[tone.index].measure(std::clamp(gain,-11.f,10.f),w);
+            }
+        }
+    }
+    if(chords<16)return {};
+    for(size_t h=0;h<harmonicBands.size();++h)
+    {
+        const auto& band=harmonicBands[h];
+        if(band.mass<2.8)continue;
+        const float correction=.84f*band.mean()*clip(float(band.mass)*.071f);
+        if(std::abs(correction)>.48f)result.params[control(h)]=level(correction);
+    }
+    return result;
+}
+
 // Use the uncovered register for each note. A second note in the same
 // chord may be the entire third harmonic of the lower one. Never learn
 // such a coincidence as a new, permanent timbre.

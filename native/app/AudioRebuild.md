@@ -4,6 +4,12 @@ Open **File → Audio To VST/Midi…**. Choose a mono or stereo recording, leave
 
 The result contains MIDI, instruments, automation, mixer settings and effects. Listen to individual tracks before changing the sound. Open **Show Activity Log Window** for the estimated style, tempo, separation method and per-track presets.
 
+## Checking the performance
+
+- For a short loop, compare the end of the last bar with the start of the next repeat. When the length and attacks agree, Mutagen can infer an exact bar count and fractional BPM. A manual BPM takes priority. Free playing and clipped excerpts can give ambiguous results.
+- On a steady separated drum track Mutagen checks for repeated attacks in different frequency bands. It can recover quiet hats under a snare and reject a tom mistaken for a kick. The check needs many matching hits. It leaves unconfirmed rhythms alone.
+- In a busy accompaniment Mutagen can compare a fast guitar line with the chord reading, try shorter releases on sounds with long echoes and test a separate bass voice under sustained chords. It compares the rendered dynamics and overtones with the recording. Solo each part to check the result. Doubled notes, unusual tunings and dense arrangements can still confuse the analysis.
+
 ## Editing imported clips
 
 All instruments share four-bar boundaries. **Bars 1–4** starts at bar 1 even if the first note comes in on the offbeat. A held note stays in the clip where it began and can ring into the next clip. Open the earlier clip to edit that note. A whole phrase with no new notes stays empty. The last clip may be shorter if the recording ends partway through a phrase.

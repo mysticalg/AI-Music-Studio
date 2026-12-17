@@ -667,6 +667,8 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             });
             selected.survey=&survey;
         }
+        const bool sustainedAtEnd = energy[n-2] + energy[n-3] + energy[n-4] > 1.68*rms;
+        performance::checkLoopTempo(arrangement, selected, result.seconds, sustainedAtEnd);
         if (!selected.tempoLocked && arrangement.beatSupport>0.)
         {
             result.bpm=selected.bpm=arrangement.tempo;

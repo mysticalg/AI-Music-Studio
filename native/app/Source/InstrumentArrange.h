@@ -85,6 +85,16 @@ struct SourceEffects
     std::vector<fingerprint::Frame> levels;
 };
 using StemEffects=std::map<std::string,SourceEffects>;
+inline performance::Insert readInsert(const var& effect)
+{
+    performance::Insert slot;
+    slot.id=effect["id"].toString().toStdString();
+    if(auto* values=effect["values"].getDynamicObject())
+        for(auto& item:values->getProperties())
+            slot.controls[item.name.toString().toStdString()]=float(double(item.value));
+    return slot;
+}
+
 inline void identifyEffects(Settings& settings,const fingerprint::Fingerprint& scene)
 {
     auto match=[](int& setting,int choice) {
@@ -229,15 +239,7 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
         else
             fingerprint::compress(extra,fx,result,track,local,role);
         chain.addArray(extra);
-        for(auto& effect:chain)
-        {
-            performance::Insert slot;
-            slot.id=effect["id"].toString().toStdString();
-            if(auto* values=effect["values"].getDynamicObject())
-                for(auto& item:values->getProperties())
-                    slot.controls[item.name.toString().toStdString()]=float(double(item.value));
-            part.inserts.push_back(std::move(slot));
-        }
+        for(auto& effect:chain)part.inserts.push_back(readInsert(effect));
         ops.add(object({{"op","fx"},{"track",track},{"chain",var(chain)}}));
         auto entry=object({{"track",track},{"instrument",instrument},{"preset",preset},
                           {"notes",int(line.notes.size())},{"support",limit(part.confidence)},

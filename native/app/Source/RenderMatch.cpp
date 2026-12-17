@@ -6,6 +6,7 @@
 #include "PersonalPads.h"
 #include "KickResponse.h"
 #include "DrumResponses.h"
+#include "DrumResonance.h"
 #include "PresetMatch.h"
 #include "AttackRecovery.h"
 #include "RecurringVoices.h"
@@ -111,7 +112,7 @@ struct Trial
     presets::ResponseMatch response;
     std::shared_ptr<const Line> performance;
     std::vector<Response> frames;
-    std::vector<float> wetPower;
+    std::vector<float> wetPower, firstHalf;
     std::vector<Octaves> wetBands;
     double wetSide=0;
     std::vector<float> envelope;
@@ -369,6 +370,7 @@ Trial playPreview(Preview& preview,const Line& part,const std::vector<Segment>& 
     if(wet)
     {
         trial.wetPower.reserve(size_t(frames));
+        trial.firstHalf.reserve(size_t(frames));
         trial.wetBands.reserve(size_t(frames));
     }
     trial.frames.reserve(size_t(frames/stride+1));
@@ -480,6 +482,7 @@ Trial playPreview(Preview& preview,const Line& part,const std::vector<Segment>& 
             if(wet)
             {
                 trial.wetPower.push_back(square(frame.rms)+square(frame.side));
+                trial.firstHalf.push_back(frame.firstHalf);
                 trial.wetBands.push_back(octavePower(frame));
                 trial.wetSide+=square(frame.side);
             }
@@ -1089,12 +1092,12 @@ void refineVelocity(Line& part, size_t index, const Objective& objective,
 // Approximate a measured envelope with editable breakpoints. Keep corners
 // and attack peaks. A long flat sustain should use just two points.
 void writeCurve(std::vector<std::pair<int,float>>& points,const std::vector<float>& values,
-                float tolerance,float origin,float multiplier,int offset=0)
+                float tolerance,float origin,float multiplier,int offset=0,int interval=20)
 {
     points.clear();
     if(values.size()<2)return;
     size_t start=0;
-    auto put=[&](size_t i){points.emplace_back(int(i)*20+offset,origin+multiplier*values[i]);};
+    auto put=[&](size_t i){points.emplace_back(int(i)*interval+offset,origin+multiplier*values[i]);};
     put(start);
     while(start+1<values.size())
     {
@@ -1218,6 +1221,66 @@ void octaveBalance(Arrangement& song,const Trials& wet,const Analysis& analysis,
     }
 }
 
+// Compare the two halves of each frame after the slower instrumental
+// contours have settled. Keep some smoothing even on a drum attack. At
+// bass frequencies a single cycle may last longer than this interval.
+void followAccents(Arrangement& song,const Trials& wet,const Analysis& a,
+                   const std::vector<std::vector<float>>& curves,float floor)
+{
+    const auto tracks=song.lines.size(),frames=a.spectrum.size();
+    if(tracks<2 || frames<3)return;
+    std::vector<float> actual(frames*2),target(frames*2),adjust(frames*2);
+    for(size_t t=0;t<frames;++t)
+    {
+        const auto& f=a.spectrum[t];
+        const float energy=2.f*(square(f.rms)+square(f.side));
+        target[2*t]=energy*f.firstHalf;
+        target[2*t+1]=energy*(1.f-f.firstHalf);
+        for(size_t i=0;i<tracks;++i)
+        {
+            const auto& trial=wet[i][0];
+            const float value=2.f*trial.wetPower[t]*square(song.lines[i].gain*curves[i][t]);
+            actual[2*t]+=value*trial.firstHalf[t];
+            actual[2*t+1]+=value*(1.f-trial.firstHalf[t]);
+        }
+    }
+    for(size_t j=0;j<actual.size();++j)
+    {
+        const float reference=.55f*target[j]+.45f*localPower(target,j,1);
+        const float rendered=.55f*actual[j]+.45f*localPower(actual,j,1);
+        const float delta=10.f*std::log10((reference+floor)/(rendered+floor));
+        adjust[j]=cap(delta,-5.5f,3.5f)*rendered/(rendered+floor);
+    }
+    std::vector<float> refined(frames*2);
+    for(size_t i=0;i<tracks;++i)
+    {
+        auto& part=song.lines[i];
+        const float amount=part.drums?.77f:part.stem=="bass"?.44f:.57f;
+        const auto& curve=curves[i];
+        const auto& power=wet[i][0].wetPower;
+        const float quiet=std::max(1.e-14f,*std::max_element(power.begin(),power.end())*1.e-5f);
+        double effort=0,weight=0;
+        for(size_t j=0;j<refined.size();++j)
+        {
+            const size_t t=j/2;
+            const size_t neighbour=j%2?std::min(t+1,frames-1):(t>0?t-1:0);
+            // Leave rests flat. Look either side of a boundary so an
+            // attack or a fading note keeps its full gain envelope.
+            if(power[t]<quiet && localPower(power,t,2)<quiet)
+            {
+                refined[j]=1.f;
+                continue;
+            }
+            const auto base=.84f*curve[t]+.16f*curve[neighbour];
+            refined[j]=cap(base*std::pow(10.f,.05f*amount*adjust[j]),.25f,2.f);
+            effort+=square(adjust[j]*amount)*power[t];
+            weight+=power[t];
+        }
+        if(!part.contour.empty() || effort>.135*(weight+1.e-12))
+            writeCurve(part.contour,refined,.032f,0.f,1.f,5,10);
+    }
+}
+
 void dynamics(Arrangement& song,const Trials& wet,const Analysis& a)
 {
     const size_t tracks=song.lines.size(),frames=a.spectrum.size();
@@ -1309,6 +1372,197 @@ void dynamics(Arrangement& song,const Trials& wet,const Analysis& a)
     for(auto& part:song.lines)part.gain=cap(part.gain*normalise,.00064f,12.f);
     song.width=cap(float(std::sqrt(side/(outputSide*square(normalise)+1.e-12))),0.f,1.85f);
     if(outputSide<1.e-10 && side<1.e-10)song.width=1.f;
+    followAccents(song,wet,a,curves,floor);
+    if(tracks>1)
+    {
+        const float average=decibels(float(std::sqrt(energy/frames)));
+        song.master=std::pow(10.f,.05f*cap((average+11.3f)*.22f,0.f,.86f));
+    }
+}
+
+// A recognisable pitch can linger through many following attacks in a
+// wet mix. Locate the first sustained drop of its *own* early partials,
+// then audition a shorter gate through the same instrument. A late echo
+// should not keep the oscillator at full sustain until the next note.
+std::shared_ptr<Line> releasedNotes(const Line& part,const Analysis& a)
+{
+    if(part.drums || part.notes.size()<10 || !part.bends.empty() ||
+       part.fingerprint.custom || !part.voicing.empty() || !part.presetInserts.empty())return {};
+    const auto family=part.family;
+    if(family!=lead && family!=virus && family!=pluck && family!=acid &&
+       family!=stringSynth && family!=organ && family!=guitar && family!=brass)return {};
+    auto gated=std::make_shared<Line>(part);
+    int shorter=0;
+    for(auto& e:gated->notes)
+    {
+        const auto start=(e.start+10)/20;
+        const auto frames=std::min({(e.end-e.start)/20,int(a.spectrum.size())-start,38});
+        if(e.key<43 || e.key>107 || frames<7 || e.slide || e.attack>119.f)continue;
+        constexpr int partials[]{0,12,19,24};
+        float peak[4]{},weight[4]{},sum=0;
+        const auto power=[&](int t,int p)
+        {
+            const int k=e.key-24+partials[p];
+            const auto& row=a.spectrum[size_t(start+t)].pitches;
+            if(k>=int(row.size())-2)return 0.f;
+            if(a.timbre.size()==a.spectrum.size())return a.timbre[size_t(start+t)][k+12][1];
+            return std::sqrt(square(row[k])+.48f*square(row[k+1])+.16f*square(row[k-1]));
+        };
+        for(int p=0;p<4;++p)
+        {
+            for(int t=1;t<=4;++t)peak[p]=std::max(peak[p],power(t,p));
+            const auto before=start>1?power(-2,p):0.f;
+            weight[p]=(p==0?1.f:.5f)*std::sqrt(peak[p])*
+                      cap(1.f-.95f*before/(peak[p]+floorLevel),.08f,1.f);
+            sum+=weight[p];
+        }
+        if(sum<.0001f)continue;
+        auto level=[&](int t)
+        {
+            float value=0;
+            for(int p=0;p<4;++p)
+                value+=weight[p]*std::min(1.2f,power(t,p)/(peak[p]+floorLevel));
+            return value/sum;
+        };
+        // Allow slow attacks and vibrato, and keep a held voice which
+        // merely dips briefly under another note.
+        float high=0;
+        for(int j=1;j<=4;++j)high=std::max(high,level(j));
+        if(high<.67f)continue;
+        for(int t=4;t+2<frames;++t)
+        {
+            const float now=level(t);
+            if(now>.64f*high || (now+level(t+1)+level(t+2))>1.69f*high)continue;
+            const int gate=std::max(62,t*20-18);
+            if(e.end-e.start>gate+36)
+            {
+                e.end=e.start+gate;
+                ++shorter;
+            }
+            break;
+        }
+    }
+    if(shorter<4 || shorter<.12f*part.notes.size())return {};
+    return gated;
+}
+
+// A fit to steady energy alone can favour a held chord over a line of
+// distinct plucks with the same pitches. Compare the relative strength
+// of each note's tail with the recording, independently of track gain.
+float articulationLoss(const Objective& target,const Trial& playback,const Line& old,const Line& gated,
+                       const std::vector<Segment>& segments)
+{
+    size_t offset=0;
+    double total=0,mass=0;
+    for(const auto& region:segments)
+    {
+        for(size_t i=0;i<old.notes.size();++i)
+        {
+            const auto& n=old.notes[i];
+            if(n.end==gated.notes[i].end)continue;
+            const int begin=(n.start+10)/20-region.start;
+            const int stop=std::min({(n.end-n.start)/20,26,region.frames-begin});
+            if(begin<0 || stop<7 || (region.start && begin==0 && n.start<region.start*20))continue;
+            const int key=n.key-24;
+            auto power=[&](const auto& spectrum,int t)
+            {
+                const auto& v=spectrum[offset+size_t(begin+t)].pitches;
+                return square(v[key])+.5f*square(v[key+1])+.2f*square(v[key-1]);
+            };
+            float ref=0,gen=0;
+            for(int t=1;t<=4;++t)
+            {
+                ref=std::max(ref,power(target.target,t));
+                gen=std::max(gen,power(playback.frames,t));
+            }
+            const auto level=std::sqrt(ref);
+            if(level<.018f*target.peak || gen<1.e-13f)continue;
+            const float weight=std::sqrt(level/(target.peak+floorLevel));
+            const auto first=std::max(5,(gated.notes[i].end-n.start)/20);
+            if(first>=stop)continue;
+            float loss=0;
+            for(int t=first;t<stop;++t)
+            {
+                const auto a=std::min(1.24f,std::sqrt(power(target.target,t)/(ref+1.e-14f)));
+                const auto b=std::min(1.24f,std::sqrt(power(playback.frames,t)/gen));
+                loss+=square(a-b);
+            }
+            total+=weight*loss/(stop-first);
+            mass+=weight;
+        }
+        offset+=size_t(region.frames);
+    }
+    return mass>1.?float(total/mass):0.f;
+}
+
+// Broad chords and a bass pedal can share a steady colour even when
+// their note changes are independent. Test a separate player for the
+// bottom register on the same passages before splitting a single line.
+Arrangement sustainedBass(const Arrangement& song,const Selection& options,const Analysis& analysis)
+{
+    if(song.lines.size()!=1 || song.individual || song.pureTone || options.solo || !options.harmony ||
+       options.instrument>=0 || !options.stem.empty() || options.requested.program>=0 ||
+       options.requested.custom || analysis.spectrum.size()<220)return {};
+    const auto& part=song.lines.front();
+    if(part.drums || part.notes.size()<12 || !part.voicing.empty() || part.fingerprint.custom ||
+       (part.family!=strings && part.family!=pad && part.family!=stringSynth &&
+        part.family!=choir && part.family!=violin))return {};
+    int deep=0,high=0;
+    double lower=0,upper=0,power=0,lowEnergy=0;
+    for(auto& n:part.notes)
+    {
+        if(n.key<=42 && n.end-n.start>=250){++deep;lower+=n.end-n.start;}
+        if(n.key>=57 && n.end-n.start>=180){++high;upper+=n.end-n.start;}
+    }
+    const double ms=20.*analysis.spectrum.size();
+    if(deep<3 || high<7 || lower<.32*ms || upper<1.18*ms)return {};
+    for(const auto& frame:analysis.spectrum)
+    {
+        power+=square(frame.rms)+square(frame.side);
+        for(int j=0;j<4;++j)lowEnergy+=square(frame.energy[j]);
+    }
+    if(lowEnergy<.075*power || lowEnergy>.78*power)return {};
+    Line bass,top;
+    top.chords=true;
+    for(auto& note:part.notes)
+        (note.key<=47?bass:top).notes.push_back(note);
+    // A smooth crossover into the upper voices may be one instrument
+    // spanning both ranges. Require multiple independent upper attacks.
+    size_t held=0;
+    int end=0;
+    auto it=bass.notes.begin();
+    for(auto& n:top.notes)
+    {
+        while(it!=bass.notes.end() && it->start+84<=n.start)
+        {
+            end=std::max(end,it->end);
+            ++it;
+        }
+        if(end>n.start+60)++held;
+    }
+    if(held<4 || held<.18*top.notes.size())return {};
+    auto prepare=[&](Line& group,int family,int alt,int other)
+    {
+        selectVoice(group,family,options);
+        if(group.choices.size()>2)group.choices.resize(2);
+        for(int choice:{alt,other})
+        {
+            Line second;
+            second.notes=group.notes;
+            selectVoice(second,choice,options);
+            if(!second.choices.empty())group.choices.push_back(second.choices.front());
+        }
+    };
+    prepare(bass,bassSynth,bassGuitar,uprightBass);
+    prepare(top,part.family,part.family==pad?strings:pad,part.family==choir?stringSynth:choir);
+    Arrangement split;
+    split.tempo=song.tempo;
+    split.beatSupport=song.beatSupport;
+    split.beatsPerBar=song.beatsPerBar;
+    split.layered=true;
+    split.lines.push_back(std::move(bass));
+    split.lines.push_back(std::move(top));
+    return split;
 }
 
 void addControls(Line& part)
@@ -1359,6 +1613,52 @@ Parameters sculpt(const Line& part,const Trial& voice,float amount)
 #include "RoomMatch.h"
 } // namespace
 
+// The dry preset search compares a whole passage at once. For fast
+// leads also compare the relative notes in each frame, after EQ and
+// measured echoes. A long sustain should not win by filling the gaps.
+float phraseFit(const Analysis& a,const Line& part,
+                const std::vector<Insert>& chain)
+{
+    // Include the quiet runs as well as the louder sections. Otherwise
+    // the ensemble entrance can occupy every comparison window.
+    std::vector<Segment> regions;
+    const int total=int(a.spectrum.size());
+    if(total==0 || part.notes.empty())return 0.f;
+    if(total<=2000)regions.push_back({0,total});
+    else for(int j=0;j<6;++j)regions.push_back({(total-200)*j/5,200});
+    const Objective objective(a,regions);
+    Comparisons comparison;
+    comparison.add(part,part.program,part.parameters,&chain);
+    const auto output=comparison.listen(regions);
+    if(output.empty())return 0.f;
+    const auto& rendered=output.front().frames;
+    if(rendered.size()!=objective.target.size())return 0.f;
+    double value=0,weight=0;
+    for(size_t t=0;t<rendered.size();++t)
+    {
+        const auto& x=objective.target[t];
+        const auto& y=rendered[t];
+        double xx=0,yy=0,xy=0;
+        std::array<float,12> xTone{},yTone{};
+        for(size_t j=0;j<x.pitches.size();++j)
+        {
+            xx+=square(x.pitches[j]);
+            yy+=square(y.pitches[j]);
+            xy+=x.pitches[j]*y.pitches[j];
+            xTone[j%12]+=square(x.pitches[j]);
+            yTone[j%12]+=square(y.pitches[j]);
+        }
+        // Group related overtones across octaves. Pickups and speaker
+        // cabinets can redistribute energy without changing the notes.
+        double tone=0;
+        for(size_t j=0;j<xTone.size();++j)tone+=std::sqrt(xTone[j]*yTone[j]);
+        const double w=objective.weights[t]*std::sqrt(std::sqrt(xx));
+        value+=w*(.52*xy+.48*tone)/std::sqrt(xx*yy+1.e-20);
+        weight+=w;
+    }
+    return float(value/(weight+1.e-10));
+}
+
 void refineAmbience(const Signal& pcm,const Analysis& a,Arrangement& song,
                     bool room,bool chorus,const Report& report)
 {
@@ -1369,6 +1669,19 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
             const Arrangement* passages)
 {
     if(song.lines.empty())return;
+    Arrangement fills;
+    auto compareFills=[&](const Arrangement& layout)
+    {
+        if(fills.lines.empty())return;
+        refine(pcm,a,options,fills,[&](double){if(report)report(.998);},&layout);
+        // The passage score sees only short excerpts and may omit the
+        // fills. Give repeated independent attacks a small advantage
+        // when both renders fit, while rejecting an audibly worse kit.
+        const auto& line=fills.lines.front();
+        const auto added=std::max(0,line.recovered-layout.lines.front().recovered);
+        const auto evidence=std::min(.018,.10*added/std::max<size_t>(1,line.notes.size()));
+        if(fills.similarity+evidence>song.similarity+.002f)song=std::move(fills);
+    };
     if(!passages && options.audition && options.drums && song.lines.size()==1 &&
        (song.lines.front().drums || (options.stem.empty() && !options.solo)) &&
        song.lines.front().voicing.empty() && (options.instrument<0 || options.instrument==pads) &&
@@ -1407,8 +1720,26 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
             }
         }
         auto proposed=personal::identify(pcm,song.lines.front(),[&](double p){if(report)report(.18*p);});
+        // Let sample identification see the untouched sequence. Keep its
+        // evidence when a known kit explains most of the energy. A partial
+        // match (for example, just the kick) still needs a timing check.
+        if(options.drumsOnly && kit.drums && proposed.waveformFit<.70f)
+        {
+            const auto pulse=recurrence::findPulse(pcm.mid,kit,options.bpm);
+            if(pulse.count>0)
+            {
+                for(int piece:{0,2,4})recurrence::repair(pcm.mid,pulse,song.lines.front(),piece);
+                auto resonant=recurrence::toms::candidate(pcm.mid,pulse,kit);
+                if(!resonant.notes.empty())
+                {
+                    fills=song;
+                    fills.lines.front()=std::move(resonant);
+                }
+            }
+        }
         if(!proposed.notes.empty())
         {
+            if(options.drumsOnly)recurrence::separateHats(pcm.mid,options.bpm,proposed);
             // Use identical passages and the same VST renderer. Keep the
             // original transcription when the private kit cannot improve it.
             auto alternative=song;
@@ -1447,6 +1778,7 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
             const auto secure=explained>.959f && alternative.similarity>.74f &&
                               alternative.similarity>song.similarity-.049f;
             if(secure || alternative.similarity>song.similarity+.0003f)song=std::move(alternative);
+            compareFills(layout);
             return;
         }
     }
@@ -1463,6 +1795,7 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
         addControls(part);
     }
     if(!options.audition)return;
+    if(!passages)bassChanges=sustainedBass(song,options,a);
     const auto count=trials.size();
     auto selection=options;
     // An unaccompanied instrument has a complete performance on which to
@@ -1646,6 +1979,42 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
                 candidate.response=suggested;
                 candidate.preference=(prune?.002:.00015)/count;
                 choices.push_back(std::move(candidate));
+            }
+        }
+        if(count==1 && part.family==guitar && part.voicing.empty() && !options.guided &&
+           !options.requested.custom && options.requested.program<0 && part.notes.size()>=12 &&
+           std::count_if(part.notes.begin(),part.notes.end(),[](const Played& n){
+               return n.end-n.start<=172;
+           })*3>=int(part.notes.size()))
+        {
+            // Short fretted notes need the previous string to damp
+            // before the next pick. Test a neck pickup and a brighter
+            // bridge through both the close mic and speaker models.
+            Comparisons attacks;
+            for(auto& patch:part.choices)
+            {
+                const auto program=patch.program;
+                if(programFamily(program)!=guitar)continue;
+                const auto controls=programControls(program);
+                const auto it=controls.find("Tone profile");
+                if(it==controls.end())continue;
+                const auto profile=it->second;
+                if(programIndex(program)==2 && profile==20.f)
+                    for(float cabinet:{10.f,94.f})
+                        attacks.add(part,program,{{"Tone profile",80.f},{"Drive",58.f},{"Cabinet",cabinet},
+                            {"Release",4.f},{"Legato",25.f},{"Strum",0.f},{"Sustain",84.f},{"Tone",42.f},{"Body",58.f}});
+                else if(profile==60.f || profile==100.f)
+                    for(float tone:{22.f,51.f})
+                        attacks.add(part,program,{{"Drive",32.f},{"Cabinet",97.f},{"Release",4.f},
+                            {"Legato",25.f},{"Strum",0.f},{"Sustain",86.f},{"Tone",tone},{"Body",70.f}});
+            }
+            for(auto& take:attacks.listen(segments,[&](double){if(report)report(.75);}))
+            {
+                objective.evaluate(take);
+                ++part.previews;
+                if(take.power<1.e-11)continue;
+                take.preference=.00061;
+                choices.push_back(std::move(take));
             }
         }
         if(selection.stem=="bass" && count==1 && part.voicing.empty() && !options.guided &&
@@ -2110,6 +2479,77 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
             }
         }
     }
+    if(!options.requested.custom && options.requested.program<0 && !options.stem.empty())
+    {
+        const auto initial=compare(objective,trials);
+        for(size_t i=0;i<count;++i)
+        {
+            auto& variants=trials[i];
+            const auto& chosen=variants[initial.indices[i]];
+            auto& part=song.lines[i];
+            if(chosen.response.recipe || chosen.response.hits>=3 || !chosen.controls.count("Amp Release"))continue;
+            const auto& initialLine=chosen.performance?*chosen.performance:part;
+            auto gated=releasedNotes(initialLine,a);
+            if(!gated)continue;
+            Comparisons batch;
+            batch.add(*gated,chosen.program,chosen.adjustments);
+            auto clipped=chosen.adjustments;
+            clipped["Amp Release"]=.58f;
+            clipped["Amp Attack"]=.032f;
+            clipped["Amp Sustain"]=74.f;
+            batch.add(*gated,chosen.program,clipped);
+            const double prior=chosen.preference+.00076/count;
+            const auto original=chosen.performance;
+            const auto& guide=original?*original:part;
+            auto variantsForGate=batch.listen(segments);
+            for(auto& take:variantsForGate)
+            {
+                ++part.previews;
+                objective.evaluate(take);
+                if(take.power<1.e-11)continue;
+                take.preference=prior;
+                take.performance=gated;
+                if(count==1)colour(take);
+                variants.push_back(std::move(take));
+            }
+            for(auto& v:variants)
+            {
+                const auto loss=articulationLoss(objective,v,guide,*gated,segments);
+                v.preference+=.46*loss/count;
+            }
+        }
+    }
+    if(exposed && !options.requested.custom && options.requested.program<0)
+    {
+        auto& part=song.lines.front();
+        auto& variants=trials.front();
+        const auto selected=compare(objective,trials).indices.front();
+        const auto& chosen=variants[selected];
+        const auto& line=chosen.performance?*chosen.performance:part;
+        if(part.voicing.empty() && part.presetInserts.empty() && !chosen.response.recipe &&
+           chosen.response.support<.45f && chosen.controls.count("Harmonic 1 Gain") &&
+           !chosen.adjustments.count("Harmonic 1 Gain") && line.motion.empty())
+        {
+            const auto change=overtones::chordColour(line,objective,chosen.frames,segments);
+            if(!change.params.empty())
+            {
+                auto values=chosen.adjustments;
+                values.insert(change.params.begin(),change.params.end());
+                auto take=audition(line,chosen.program,segments,values,false);
+                ++part.previews;
+                objective.evaluate(take);
+                if(take.power>1.e-11)
+                {
+                    take.preference=chosen.preference+.0008;
+                    take.performance=chosen.performance;
+                    take.response=chosen.response;
+                    take.profile=chosen.profile;
+                    colour(take);
+                    variants.push_back(std::move(take));
+                }
+            }
+        }
+    }
     // The unmodified preset remains eligible, so parameter changes must
     // actually improve the comparison before they enter the project.
     const auto mix=compare(objective,trials);
@@ -2139,6 +2579,7 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
     song.width=cap(float(width/count),0.f,1.8f);
     if(options.stem.empty())describeArrangement(song,options.bpm);
     song.similarity=cap(float(1.-mix.error));
+    compareFills(song);
     if(!bassChanges.lines.empty())
     {
         refine(pcm,a,options,bassChanges,[&](double){if(report)report(.995);},&song);
@@ -2449,7 +2890,7 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
                 const float overlap=float(confirmed)/std::max<size_t>(1,part.notes.size());
                 const float echoes=float(confirmed+octaves)/std::max<size_t>(1,part.notes.size());
                 if(overlap>.32f || (confirmed>=4 && echoes>.54f) ||
-                   (phrases && part.similarity<.31f && part.confidence<.29f))
+                   (phrases && part.confidence<.29f && part.similarity<.36f))
                 {
                     Trial silence;
                     silence.frames.resize(target.target.size());
@@ -2529,9 +2970,11 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
             // quiet parallel voice confirmed by a second verified phrase.
             bool paired=line.aligned>=8 && change>=.0005;
             size_t partials=0;
+            size_t unisons=0;
             if(change<.006 && line.stem=="mix" && !paired && !line.notes.empty())
             {
                 std::vector<bool> covered(line.notes.size());
+                std::vector<bool> repeated(line.notes.size());
                 for(size_t j=0;j<trials.size();++j)
                 {
                     if(i==j)continue;
@@ -2539,6 +2982,13 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
                     if(t.power<1.e-11)continue;
                     const auto& other=t.performance?*t.performance:song.lines[j];
                     if(other.drums || other.stem=="vocals")continue;
+                    // A weak extra synth can copy a sequence of exact
+                    // attacks from several already separated players.
+                    // Count each explained note just once.
+                    if(j<count && change<.0012 && other.stem!="mix")
+                        for(size_t k=0;k<line.notes.size();++k)
+                            if(repetition::played(other,line.notes[k].start,line.notes[k].key))
+                                repeated[k]=true;
                     const bool low=isBass(other.family) || other.stem=="bass";
                     const bool parallel=!low && other.responseVotes>=16 && other.aligned>=8;
                     if(!low && !parallel)continue;
@@ -2557,9 +3007,11 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
                     }
                 }
                 partials=std::count(covered.begin(),covered.end(),true);
+                unisons=std::count(repeated.begin(),repeated.end(),true);
             }
             const bool ghost=!paired && line.stem=="mix" &&
-                (change<.00057 || (change<.0038 && partials>.52*line.notes.size()));
+                (change<.00057 || (change<.0038 && partials>.52*line.notes.size()) ||
+                 (unisons>=8 && unisons>.48*line.notes.size()));
             if(ghost || (change<.00064 && line.responseVotes<22 && line.responseSupport<.73f))
             {
                 auto pick=mix.indices;

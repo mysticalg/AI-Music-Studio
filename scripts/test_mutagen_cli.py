@@ -108,6 +108,86 @@ class Studio(unittest.TestCase):
         self.assertEqual(p["midi_sections"][0]["length_ticks"], span + 12)
         self.assertEqual(p["tracks"][0]["notes"][0]["start_tick"], span + 1)
 
+    def test_import_meter_and_phrase_end(self):
+        # Six waltz bars at a fractional BPM. Keep the rolled downbeats,
+        # group four bars plus two, and honour an explicit alternate tempo.
+        bpm, bar = 117.5, 3 * 480
+        end = 6 * bar
+        notes = []
+        for i, bass in enumerate((38, 43, 36, 41, 34, 37)):
+            start = i * bar
+            key = bass + 24
+            notes.extend([[start + 17, 382, bass, 94], [start + 19, 318, key, 80],
+                          [start + 28, 361, key + 7, 90], [start + 498, 171, key + 2, 93],
+                          [start + 734, 164, key + 7, 71], [start + 978, 171, key + 4, 93],
+                          [start + 1214, 164, key + 5, 71]])
+        self.cli("create", "--ops", "-", "--out", "waltz.aims", ops=[
+            dict(op="tempo", numerator=3, bpm=118, points=[[0, bpm], [end, bpm]]),
+            dict(op="track", instrument="AI Piano", preset=0),
+            dict(op="pattern", track=0, id="A", notes=notes, length=end),
+            dict(op="range", start=0, end=end)])
+        self.cli("render", "waltz.aims", "--out", "input.wav", "--check-signal")
+        opts = ["rebuild", "input.wav", "--source", "solo", "--separation", "off", "--quick"]
+        meta = self.cli(*opts, "--out", "rebuilt.aims")
+        self.assertEqual(meta["time_signature"], "3/4")
+        self.assertAlmostEqual(meta["estimated_bpm"], bpm, places=2)
+        doc = self.cli("inspect", "rebuilt.aims", "--raw")["project"]
+        self.assertEqual(doc["right_locator_tick"], end)
+        self.assertEqual([(s["start_tick"], s["length_ticks"]) for s in doc["midi_sections"]],
+                         [(0, 4 * bar), (4 * bar, 2 * bar)])
+        self.assertGreater(doc["tracks"][0]["notes"][0]["start_tick"], 0)
+        forced = self.cli(*opts, "--bpm", "113.25", "--dry-run")
+        self.assertEqual(forced["estimated_bpm"], 113.25)
+
+    def test_separated_drum_intro(self):
+        # Alternate drum racks can hear new hits independently. Four
+        # seconds of very quiet leakage must stay empty in the final MIDI.
+        import array
+        import math
+        import random
+        rng = random.Random(83)
+        rate = 24000
+        step = rate // 8
+        kit = []
+        for i in range(2 * step):
+            t = i / rate
+            kick = 0.58 * math.sin(math.tau * (51 * t + 4 * (1 - math.exp(-57 * t)))) * math.exp(-15 * t)
+            kick += 0.1 * math.sin(19100 * t) * math.exp(-185 * t)
+            snare = (0.15 * math.sin(1140 * t) + 0.2 * (2 * rng.random() - 1)) * math.exp(-24 * t)
+            hat = (2 * rng.random() - 1) * math.exp(-68 * t)
+            kit.append((kick, snare, hat))
+        out = [0] * (160 * step)
+        for tick in range(159):
+            strength = (0.002 if tick < 32 else 1.0) * (1 - rng.random() * 0.13)
+            for i, (kick, snare, hat) in enumerate(kit):
+                sample = kick if tick % 8 in (0, 3, 6) else snare if tick % 8 == 4 else 0
+                if tick % 2 == 0 or tick % 8 == 3:
+                    sample += 0.105 * hat
+                out[tick * step + i] += int(32767 * sample * strength)
+        pcm = array.array("h", out)
+        if sys.byteorder == "big":
+            pcm.byteswap()
+        parts = self.cwd / "parts"
+        parts.mkdir()
+        src = parts / "drums.wav"
+        with wave.open(str(src), "wb") as stream:
+            stream.setparams((1, 2, rate, 0, "NONE", ""))
+            stream.writeframes(pcm.tobytes())
+        before = src.read_bytes()
+        self.cli("rebuild", src, "--stem-folder", parts, "--skip-vocals",
+                 "--bpm", "120", "--out", "beat.aims")
+        doc = self.cli("inspect", "beat.aims", "--raw")["project"]
+        notes = [(n["start_tick"], n["pitch"]) for t in doc["tracks"] for n in t["notes"]]
+        self.assertTrue(notes)
+        self.assertGreaterEqual(min(t for t, _ in notes), 3840 - 48)
+        for keys, steps in [({36}, {0, 3, 6}), ({38, 40}, {4})]:
+            expected = [120 * i for i in range(32, 159) if i % 8 in steps]
+            heard = [t for t, pitch in notes if pitch in keys]
+            hits = sum(any(abs(t - onset) <= 42 for t in heard) for onset in expected)
+            self.assertGreaterEqual(hits, len(expected) - 1)
+            self.assertLessEqual(len(heard) - hits, 2)
+        self.assertEqual(src.read_bytes(), before)
+
     def test_audio_rebuild(self):
         import math
         import struct
