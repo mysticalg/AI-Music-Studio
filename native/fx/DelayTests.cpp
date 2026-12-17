@@ -57,6 +57,68 @@ void checkProfiles()
     checkBank(107,"AI Compressor",mutagenFX::dynamics);
 }
 
+// Keep the attack and recovery estimates in the analyser tied to actual
+// wet renders, including the slow release after a sustained signal.
+void checkDynamicsTiming()
+{
+    constexpr int rate = 44100, blockSize = 337, samples = rate * 5;
+    for (size_t m = 0; m < std::size(mutagenFX::dynamics); ++m)
+    {
+        const auto& preset = mutagenFX::dynamics[m];
+        const auto& expected = mutagenFX::measuredDynamics[m];
+        std::unique_ptr<AudioProcessor> fx(createStudioEffect(107, "AI Compressor"));
+        fx->setCurrentProgram(6 + (int)m);
+        auto set = [&](const String& key, float level)
+        {
+            auto& value = param(*fx, key);
+            value.setValueNotifyingHost(value.convertTo0to1(level));
+        };
+        set("Threshold", -22.f);
+        set("Ratio", 4.f);
+        set("FX Mix", 1.f);
+        set("Makeup Gain", 0.f);
+        fx->setRateAndBufferSizeDetails(rate, blockSize);
+        fx->prepareToPlay(rate, blockSize);
+        fx->reset();
+        std::vector<float> gain(samples);
+        AudioBuffer<float> block(2, blockSize);
+        MidiBuffer midi;
+        const int a = rate / 4, b = a + rate / 10, c = 3 * rate / 2, d = c + rate * 2;
+        for (int i = 0; i < samples; i += blockSize)
+        {
+            for (int j = 0; j < blockSize; ++j)
+            {
+                int t = i + j;
+                float amplitude = (t >= a && t < b) || (t >= c && t < d) ? .5f : .012f;
+                block.setSample(0, j, t % 2 ? -amplitude : amplitude);
+                block.setSample(1, j, t % 2 ? -.01f : .01f);
+            }
+            fx->processBlock(block, midi);
+            for (int j = 0; j < blockSize && i + j < samples; ++j)
+                gain[(size_t)(i + j)] = -Decibels::gainToDecibels(std::abs(block.getSample(1, j)) * 100.f);
+        }
+        fx->releaseResources();
+        const auto verify = [&](int start, float target, bool rising, double ms, const char* label)
+        {
+            int n = start;
+            while (n < samples && (rising ? gain[(size_t)n] < target : gain[(size_t)n] > target))
+                ++n;
+            const double observed = 1000. * (n - start) / rate;
+            // Allow for coefficient rounding in different libm implementations.
+            if (n == samples || std::abs(observed - ms) > .055)
+                throw std::runtime_error(std::string(preset.label) + " " + label + " measured "
+                    + std::to_string(observed) + " ms, expected " + std::to_string(ms));
+        };
+        const auto shortGr = gain[(size_t)(b - 45)], longGr = gain[(size_t)(d - 45)];
+        check(shortGr > 1.f && longGr > 1.f, "Step input must cause gain reduction");
+        verify(a, .63f * shortGr, true, expected.attack63, "attack");
+        verify(b, .5f * shortGr, false, expected.short50, "short half-recovery");
+        verify(d, .5f * longGr, false, expected.long50, "long half-recovery");
+        verify(d, .1f * longGr, false, expected.long90, "long tail");
+    }
+    std::cout << "PASS - 48 rendered dynamics timing measurements" << std::endl;
+}
+
 void bandIsolation()
 {
     std::unique_ptr<AudioProcessor> fx(createStudioEffect(107,"AI Compressor"));
@@ -323,6 +385,7 @@ int main(int argc, char** argv)
     try
     {
         checkProfiles();
+        checkDynamicsTiming();
         bandIsolation();
         test(44100,argc>1 ? juce::String(argv[1]) : juce::String{});
         test(48000,{});
