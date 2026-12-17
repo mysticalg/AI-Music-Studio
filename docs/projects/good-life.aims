@@ -87360,6 +87360,16 @@
     "category": "Fx",
     "host_supported": true,
     "host_error": ""
+   },
+   {
+    "name": "AI Gated Room",
+    "path": "@bundled/AI Gated Room.vst3",
+    "plugin_name": "AI Gated Room",
+    "is_instrument": false,
+    "is_effect": true,
+    "category": "Fx",
+    "host_supported": true,
+    "host_error": ""
    }
   ],
   "sample_assets": [],
