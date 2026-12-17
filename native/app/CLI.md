@@ -245,7 +245,7 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 `--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
 
 ```json
-{"schema":1,"ok":true,"data":{"version":"0.4.8","project_version":13}}
+{"schema":1,"ok":true,"data":{"version":"0.4.9","project_version":13}}
 ```
 
 ```json

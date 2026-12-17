@@ -16,9 +16,15 @@ Download an **.aims** file beside any song on the [demo player](https://mystical
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.8 · Chase the locator
+## Mutagen 0.4.9 · Audio To VST/Midi
 
-[0.4.8 source](https://github.com/mysticalg/AI-Music-Studio/tree/studio-v0.4.8) is ready. The downloads above stay on 0.4.6 while the new installers are tested.
+[0.4.9 source](https://github.com/mysticalg/AI-Music-Studio/tree/studio-v0.4.9) includes the importer. The downloads above stay on 0.4.6 while the new installers are tested.
+
+Have a recording but lost the sequence? Choose **File → Audio To VST/Midi...**, pick a WAV, FLAC, MP3 or AIFF file, then choose **Open in sequencer**. Solo a part, correct the notes and change its instrument. Choose **Save** to keep the result. You can also run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) offline.
+
+This first version estimates the parts and sound settings. Overlapping instruments can lead to missing or extra notes. It cannot recover the original session. The [cover projects](https://mysticalg.github.io/AI-Music-Studio/#covers) are separate arrangements.
+
+### Chase the locator
 
 Press **Chase** above the arrangement and hit Play. The beat stays in the middle as the song moves underneath it, even when the loop starts over. Open a clip to watch its notes and velocities pass the same line. Grab a note or paint a velocity change and scrolling pauses in that editor until you let go.
 
@@ -39,9 +45,9 @@ Press **F5** during playback to compare the spectrum of a track, a folder and th
 Group your drums, bass and synths with **New folder**. Mute or solo a whole folder, fold its lanes away, or press **Unsolo all** above the tracks to hear the full mix again. Choose **Follow** for page-by-page scrolling or **Chase** to keep the locator centred.
 
 - **VEC Drum Pads** lets you browse your own WAV one-shots on each pad. Try the four Orbit kicks with the [pad importer](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.6/docs/PersonalPads.md).
-- **Studio effects** have animated controls and 85 factory presets across 14 inserts. Drag a point, fine-tune it with the knobs and use **Save…** to add your own preset. Try **Staggered** delay and independent EQ cuts.
+- **Studio effects** have animated controls and 125 factory presets across 14 inserts. Drag a point, fine-tune it with the knobs and use **Save…** to add your own preset. Try **Staggered** delay and independent EQ cuts.
 - **Virus Synth** has [77 factory sounds](https://mysticalg.github.io/AI-Music-Studio/features.html?instrument=virus-synth&preset=20#instruments). The 40 revised Astral presets include 12 sounds from Flying Into a Star and 28 from Dancing Galaxy. Shape a held note with **Full note**, draw an envelope, or drag four resonances across the [Vocal display](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html#vocal).
-- **[Mutagen CLI](https://github.com/mysticalg/AI-Music-Studio/blob/studio-v0.4.8/native/app/CLI.md)** ships with every download. Create and inspect projects, edit groups, or render a mix and stems offline.
+- **[Mutagen CLI](https://github.com/mysticalg/AI-Music-Studio/blob/studio-v0.4.9/native/app/CLI.md)** ships with every download. Create and inspect projects, edit groups, or render a mix and stems offline.
 
 Mutagen opens older projects. Use **Save As** if you still need the original in a previous version. New saves use project format 13.
 
@@ -161,13 +167,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.8
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.9
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.8
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.9
 ```
 
 The Windows build ships with 19 instruments and 178 instrument programs, 14 effects and 84 effect presets, ten editable songs, ten modeled kits and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
@@ -225,7 +231,6 @@ Review activity logs and `ai-http-debug.log` for private project or request data
 
 - The native runtime path now prefers direct shared-engine exports over the older JSON command path.
 - Remaining generic host-command usage is limited to offline helper surfaces, not normal playback or editor interaction.
-- **[Audio To VST/Midi](GUIDE.md#audio-to-vstmidi)** is in the development source. Choose **File → Audio To VST/Midi...** or run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) to estimate parts, instruments and effects from a recording. The 0.4.8 installers do not include this preview. The [cover projects](https://mysticalg.github.io/AI-Music-Studio/#covers) are separate arrangements you can open today.
 - Temporary debug screenshots and scratch directories are ignored through [.gitignore](.gitignore).
 
 For day-to-day workflow details, use the repo guide: [GUIDE.md](GUIDE.md).
