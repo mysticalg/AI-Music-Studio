@@ -16,11 +16,13 @@ Download an **.aims** file beside any song on the [demo player](https://mystical
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.9 · Audio To VST/Midi
+## Mutagen 0.4.10 · Audio To VST/Midi
+
+This source tree includes the revised importer. The downloads above are for 0.4.9.
 
 Have a recording but lost the sequence? Choose **File → Audio To VST/Midi...**, pick a WAV, FLAC, MP3 or AIFF file, then choose **Open in sequencer**. Solo a part, correct the notes and change its instrument. Choose **Save** to keep the result. You can also run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) offline.
 
-This first version estimates the parts and sound settings. Overlapping instruments can lead to missing or extra notes. It cannot recover the original session. The [cover projects](https://mysticalg.github.io/AI-Music-Studio/#covers) are separate arrangements.
+Auto can separate a mix and compare the instruments on each part. It tries presets, filters, dynamics and effects against the recording. A library of 347 tone fingerprints includes multiple grands, upright pianos and church organs. Learn a new fingerprint from a solo performance or pick a specific voicing. The result is an estimate. Overlaps can produce missing or extra notes. See the [import guide and credits](native/app/AudioRebuild.md).
 
 ### Chase the locator
 
@@ -165,22 +167,22 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.9
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.10
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.9
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.10
 ```
 
-The Windows build ships with 19 instruments and 178 instrument programs, 14 effects and 84 effect presets, ten editable songs, ten modeled kits and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
+The Windows build includes 26 instruments, 213 programs, 41 recorded voices, 14 effects, ten editable songs, 12 embedded kit configurations and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
 
 ## GitHub release automation
 
-Pushing a version tag matching the app version triggers [Build Release](.github/workflows/release.yml). The Windows job builds an EXE and a portable ZIP. [Native desktop installers](.github/workflows/native-installers.yml) builds the Mac and Linux packages on their target systems. The [instrument jobs](.github/workflows/native-instruments.yml) compile three groups of six VST3s per platform and cache each group by source revision.
+Pushing a version tag matching the app version triggers [Build Release](.github/workflows/release.yml). The Windows job builds an EXE and a portable ZIP. [Native desktop installers](.github/workflows/native-installers.yml) builds the Mac and Linux packages on their target systems. The [instrument jobs](.github/workflows/native-instruments.yml) compile three groups of instruments and two groups for the effects and clean guitar. Each group is cached by source revision.
 
-On disposable Mac and Linux runners, the workflow installs the package, compares it with the portable files, runs `--verify-content` on the installed executable and opens Night Bus through the desktop interface. The offline check triggers all 19 instruments and all 230 embedded pad assignments plus the 23 Studio Kit pads, counts the available programs and renders each complete demo. It does not need an audio device. A manual run produces artifacts without publishing them.
+On disposable Mac and Linux runners, the workflow installs the package, compares it with the portable files, runs `--verify-content` on the installed executable and opens Night Bus through the desktop interface. The offline check triggers all 26 instruments, 41 recorded voices and 276 embedded pad assignments plus the 23 Studio Kit pads, counts the available programs and renders each complete demo. It needs no audio device. A manual run produces artifacts without publishing them.
 
 ## GitHub Pages
 

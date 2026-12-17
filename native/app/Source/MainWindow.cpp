@@ -16903,6 +16903,30 @@ namespace
 // small laptop displays. The form belongs to the modal dialog.
 constexpr auto audioToVstMidiTitle = "Audio To VST/Midi";
 
+static juce::File toneFolder()
+{
+    return mutagen::tone::libraryFolder();
+}
+
+static juce::Result saveLearnedTone(const rebuild::Estimate& analysis, const juce::String& name)
+{
+    if (analysis.instruments.size()!=1 || !analysis.instruments[0]["fingerprint"].isObject())
+        return juce::Result::fail("Choose a recording of a single pitched instrument.");
+    auto directory=toneFolder();
+    if(auto r=directory.createDirectory();r.failed())return r;
+    const auto target=directory.getNonexistentChildFile("Tone - "+juce::File::createLegalFileName(name),".json",true);
+    juce::TemporaryFile tmp(target);
+    auto data=analysis.instruments[0]["fingerprint"].clone();
+    data.getDynamicObject()->setProperty("name",name);
+    if(!tmp.getFile().replaceWithText(juce::JSON::toString(data,false,8)))
+        return juce::Result::fail("Unable to write a new tone file.");
+    try { (void)rebuild::readTone(tmp.getFile()); }
+    catch(const std::exception& e) { return juce::Result::fail(juce::String::fromUTF8(e.what())); }
+    if(target.exists() || !tmp.overwriteTargetFileWithTemporary())
+        return juce::Result::fail("Unable to save the new tone. Check folder permissions.");
+    return juce::Result::ok();
+}
+
 class ReverseAudioDialog final : public juce::AlertWindow
 {
     struct Form final : juce::Component
@@ -16910,10 +16934,16 @@ class ReverseAudioDialog final : public juce::AlertWindow
         std::array<juce::Label, 8> labels;
         std::array<juce::ComboBox, 7> choices;
         juce::TextEditor bpm;
+        juce::ComboBox tone;
+        juce::TextEditor learn;
+        juce::Label toneLabel, learnLabel, separationLabel;
+        juce::ComboBox separation;
+        juce::ToggleButton skipVocals { "Skip isolated vocal stem" };
+        std::vector<rebuild::Tone> personal;
         juce::Label caption, error;
         Form()
         {
-            setSize(510, 298);
+            setSize(510, 422);
             constexpr const char* titles[] {"Parts", "Tempo (BPM)", "Chorus", "Flanger", "Phaser", "Delay", "Reverb", "Dynamics"};
             for (int i=0;i<8;++i)
             {
@@ -16921,7 +16951,7 @@ class ReverseAudioDialog final : public juce::AlertWindow
                 label.setText(titles[i],juce::dontSendNotification);
                 label.setFont(juce::FontOptions(14.f));
                 addAndMakeVisible(label);
-                const int x=(i%2)*260, y=(i/2)*58+(i>=2?23:0);
+                const int x=(i%2)*260, y=(i/2)*58+(i>=2?148:0);
                 label.setBounds(x,y,248,21);
                 juce::Component& component=i==1?static_cast<juce::Component&>(bpm):
                     static_cast<juce::Component&>(choices[(size_t)(i==0?0:i-1)]);
@@ -16931,7 +16961,12 @@ class ReverseAudioDialog final : public juce::AlertWindow
             }
             bpm.setInputRestrictions(6,"0123456789.");
             bpm.setTextToShowWhenEmpty("Auto",juce::Colours::lightgrey);
-            choices[0].addItemList({"Full arrangement", "No drums", "Bass and melody", "Drums, bass and melody"},1);
+            choices[0].addItemList({"Auto / Full arrangement", "No drums", "Bass and melody", "Drums, bass and melody",
+                                    "Solo instrument / Auto", "Drums only"},1);
+            choices[0].addSeparator();
+            choices[0].addSectionHeading("Use a specific instrument");
+            auto names=rebuild::sourceNames();
+            for (int i=3;i<names.size();++i) choices[0].addItem(names[i],i+4);
             choices[1].addItemList(rebuild::fingerprint::names(mutagenFX::choruses),1);
             choices[2].addItemList(rebuild::fingerprint::names(mutagenFX::flangers),1);
             choices[3].addItemList(rebuild::fingerprint::names(mutagenFX::phasers),1);
@@ -16940,13 +16975,109 @@ class ReverseAudioDialog final : public juce::AlertWindow
             choices[6].addItemList(rebuild::fingerprint::names(mutagenFX::dynamics),1);
             for (auto& combo:choices)
                 combo.setSelectedId(1,juce::dontSendNotification);
-            caption.setText("Auto matches the recording. Choose a preset to override it.",juce::dontSendNotification);
-            caption.setBounds(0,58,510,22);
+            toneLabel.setText("Tone fingerprint",juce::dontSendNotification);
+            learnLabel.setText("Save solo tone as",juce::dontSendNotification);
+            toneLabel.setBounds(0,58,248,21);
+            learnLabel.setBounds(260,58,248,21);
+            tone.setBounds(4,80,242,30);
+            learn.setBounds(264,80,242,30);
+            learn.setInputRestrictions(80);
+            learn.setTextToShowWhenEmpty("Optional name",juce::Colours::lightgrey);
+            learn.setTooltip("Select a single pitched instrument in Parts to save its spectral response for future imports.");
+            tone.setTooltip("Choose a sound for one instrument or kit. Auto compares all applicable tones.");
+            addAndMakeVisible(toneLabel);addAndMakeVisible(learnLabel);
+            addAndMakeVisible(tone);addAndMakeVisible(learn);
+            tone.addItem("Auto / Compare tones",1);
+            using namespace rebuild::performance;
+            const auto& all=palette();
+            auto files=toneFolder().findChildFiles(juce::File::findFiles,false,"*.json");
+            files.sort();
+            for(auto& file:files)
+            {
+                if(personal.size()>=256)break;
+                try { personal.push_back(rebuild::readTone(file)); }
+                catch (const std::exception&) { /* Ignore unrelated files in this folder. */ }
+            }
+            if(!personal.empty())
+            {
+                juce::PopupMenu saved;
+                for(size_t i=0;i<personal.size();++i)
+                    saved.addItem(int(all.size()+i)+2,juce::String(personal[i].name)+" / "+
+                                  instrumentName(programFamily(personal[i].program)));
+                tone.getRootMenu()->addSubMenu("My tones",saved);
+            }
+            for(int i=0;i<pitchedFamilies+3;++i)
+            {
+                juce::PopupMenu menu;
+                bool firstReference=true;
+                for(size_t j=0;j<all.size();++j)
+                {
+                    if(programFamily(all[j].program)!=i)continue;
+                    if(!all[j].examples && firstReference)
+                    {
+                        menu.addSectionHeader("Modelled tones");
+                        firstReference=false;
+                    }
+                    menu.addItem(int(j)+2,juce::String(all[j].name));
+                }
+                tone.getRootMenu()->addSubMenu(instrumentName(i),menu);
+            }
+            tone.setSelectedId(1,juce::dontSendNotification);
+            choices[0].onChange=[this]{
+                tone.setSelectedId(1,juce::dontSendNotification);
+                updateLearning();
+            };
+            tone.onChange=[this]{
+                if(auto* selected=currentTone())
+                    choices[0].setSelectedId(7+programFamily(selected->program),juce::dontSendNotification);
+                updateLearning();
+            };
+            separationLabel.setText("Source separation",juce::dontSendNotification);
+            separationLabel.setBounds(0,114,150,31);
+            separation.setBounds(153,115,353,30);
+            separation.setName("Source separation");
+            separation.addItemList({"Auto / Separate full mixes", "Off / Analyse the mix directly",
+                                    "Built-in / Spectral separation", "Demucs / 4 stems", "Demucs / 6 stems"},1);
+            separation.setSelectedId(1,juce::dontSendNotification);
+            separation.setTooltip("Auto uses local Demucs if available, then built-in separation. Solo parts use direct analysis.");
+            addAndMakeVisible(separationLabel);
+            addAndMakeVisible(separation);
+            separation.onChange=[this]{updateLearning();};
+            skipVocals.setToggleState(true,juce::dontSendNotification);
+            skipVocals.setBounds(0,149,510,25);
+            skipVocals.setTooltip("Leave out a separate vocals stem when Demucs supplies one. The direct and built-in modes may still hear singing.");
+            addAndMakeVisible(skipVocals);
+            updateLearning();
+            caption.setBounds(0,178,510,24);
             caption.setFont(juce::FontOptions(14.f));
             addAndMakeVisible(caption);
-            error.setBounds(0,256,510,36);
+            error.setBounds(0,381,510,36);
             error.setFont(juce::FontOptions(13.f));
             addAndMakeVisible(error);
+        }
+        const rebuild::Tone* currentTone() const
+        {
+            const auto& all=rebuild::performance::palette();
+            auto i=tone.getSelectedId()-2;
+            if(i<0)return nullptr;
+            if(i<int(all.size()))return &all[size_t(i)];
+            i-=int(all.size());
+            return i<int(personal.size())?&personal[size_t(i)]:nullptr;
+        }
+        void updateLearning()
+        {
+            const auto id=choices[0].getSelectedId();
+            const bool canLearn=id>=7 && id<7+rebuild::performance::machine && currentTone()==nullptr;
+            separation.setEnabled(id<5);
+            separationLabel.setEnabled(id<5);
+            skipVocals.setEnabled(id<5 && (separation.getSelectedId()==1 || separation.getSelectedId()>=4));
+            learn.setEnabled(canLearn);
+            learnLabel.setEnabled(canLearn);
+            caption.setText(canLearn?"Name a solo recording to add its fingerprint to My tones.":
+                            currentTone()?"This fingerprint locks the import to one instrument or kit.":
+                            id>=5?"Direct analysis compares presets for this part.":
+                            "Each detected part gets its own instrument, MIDI and effects.",
+                            juce::dontSendNotification);
         }
         bool valid() const
         {
@@ -16958,8 +17089,14 @@ class ReverseAudioDialog final : public juce::AlertWindow
         {
             rebuild::Settings options;
             int parts=choices[0].getSelectedId();
-            options.drums=parts==1 || parts==4;
-            options.harmony=parts<=2;
+            options.source=parts>=5 ? parts-4 : 0;
+            if(!options.source)options.separation=static_cast<rebuild::stems::Mode>(separation.getSelectedId()-1);
+            options.skipVocals=skipVocals.isEnabled() && skipVocals.getToggleState();
+            options.library=personal;
+            if(auto* selected=currentTone())
+                rebuild::selectTone(options,*selected);
+            options.drums=parts==1 || parts==4 || parts>=6;
+            options.harmony=parts<=2 || parts>=5;
             options.bpm=bpm.getText().getDoubleValue();
             auto choice=[&](int index){return choices[(size_t)index].getSelectedItemIndex()-2;};
             options.chorus=choice(1);
@@ -16989,8 +17126,31 @@ public:
         form.bpm.onTextChange();
     }
     rebuild::Settings settings() const {return form.read();}
+    juce::String learnName() const {return form.learn.isEnabled()?form.learn.getText().trim():juce::String();}
 };
 
+
+static juce::String rebuildReport(const rebuild::Estimate& estimate)
+{
+    juce::String text;
+    text << estimate.tracks << (estimate.tracks == 1 ? " track, " : " tracks, ")
+         << estimate.notes << (estimate.notes == 1 ? " note at " : " notes at ")
+         << juce::String(estimate.bpm, 2) << " BPM\n"
+         << estimate.style << "  /  " << estimate.genre << "\n"
+         << "Separation  " << estimate.separation << "\n";
+    if (estimate.separationNote.isNotEmpty()) text << estimate.separationNote << "\n";
+    for (const auto& stem : estimate.stemInfo)
+        if (stem["status"].toString()=="disabled") text << "Skipped  " << stem["stem"].toString() << "\n";
+    for (const auto& part : estimate.instruments)
+    {
+        text << "\n" << part["stem"].toString() << "  /  " << part["instrument"].toString()
+             << "  /  " << part["preset"].toString();
+        auto variant=part["response_patch"].toString();
+        if(variant.isNotEmpty() && variant != part["preset"].toString()) text << " (" << variant << ")";
+        text << "  /  " << part["notes"].toString() << (int(part["notes"]) == 1 ? " note" : " notes");
+    }
+    return text;
+}
 
 class RebuildAudioJob final : public juce::ThreadWithProgressWindow
 {
@@ -16998,7 +17158,7 @@ public:
     std::function<void(const rebuild::Estimate&)> ready;
 
     RebuildAudioJob(juce::File source, rebuild::Settings options)
-        : ThreadWithProgressWindow(audioToVstMidiTitle, true, false),
+        : ThreadWithProgressWindow(audioToVstMidiTitle, true, true, 12000),
           input(std::move(source)), settings(options) {}
 
     void run() override
@@ -17038,6 +17198,58 @@ private:
 };
 }
 
+void verifyRebuild(const juce::File& source, const juce::File& destination, std::function<void(int)> completed)
+{
+    if (!source.existsAsFile() || destination.exists() || destination.createDirectory().failed())
+        return completed(2);
+
+    ReverseAudioDialog dialog(source.getFileName());
+    const auto image = dialog.createComponentSnapshot(dialog.getLocalBounds(), true);
+    {
+        juce::FileOutputStream png(destination.getChildFile("dialog.png"));
+        if (!png.openedOk() || !image.isValid() || !juce::PNGImageFormat().writeImageToStream(image, png))
+            return completed(3);
+    }
+    auto settings = dialog.settings();
+    if (settings.source || !settings.drums || !settings.harmony || !settings.audition ||
+        settings.separation != rebuild::stems::Mode::automatic) return completed(4);
+
+    // Opening a new session and instantiating its VSTs must run on the
+    // dispatch thread, as in the Open in sequencer action. Write only
+    // into the new QA directory and leave the user's preferences alone.
+    const auto task = [source, destination, settings, completed]
+    {
+        auto analysis = std::make_shared<rebuild::Estimate>();
+        juce::String error;
+        try { *analysis = rebuild::analyse(source, settings); }
+        catch (const std::exception& e) { error = juce::String::fromUTF8(e.what()); }
+        juce::MessageManager::callAsync([destination, analysis, error, completed]
+        {
+            auto fail = [&](const juce::String& message)
+            {
+                destination.getChildFile("error.txt").replaceWithText(message);
+                completed(5);
+            };
+            if (error.isNotEmpty()) return fail(error);
+            ProjectFileData project, reloaded;
+            auto result = rebuild::makeSession(analysis->operations, project);
+            if (result.failed()) return fail(result.getErrorMessage());
+            auto file = destination.getChildFile("rebuilt.aims");
+            result = saveProjectFile(file, project);
+            if (result.failed()) return fail(result.getErrorMessage());
+            result = loadProjectFile(file, reloaded);
+            if (result.failed()) return fail(result.getErrorMessage());
+            if (!reloaded.project.sampleClips.empty() || reloaded.project.tracks.empty() ||
+                reloaded.project.tracks.size() != project.project.tracks.size())
+                return fail("Unexpected rebuilt tracks or audio clips.");
+            if (!destination.getChildFile("report.txt").replaceWithText(rebuildReport(*analysis)))
+                return fail("Cannot save the import report.");
+            completed(0);
+        });
+    };
+    if (!juce::Thread::launch(task)) completed(6);
+}
+
 void StudioShellComponent::promptRebuildAudio()
 {
     using Picker = juce::FileBrowserComponent;
@@ -17056,7 +17268,7 @@ void StudioShellComponent::promptRebuildAudio()
         {
             if (!safe || !box || answer != 1) return;
             auto* job = new RebuildAudioJob(source, box->settings());
-            job->ready = [safe, name = source.getFileNameWithoutExtension()](const rebuild::Estimate& analysis)
+            job->ready = [safe, name = source.getFileNameWithoutExtension(), learnName=box->learnName()](const rebuild::Estimate& analysis)
             {
                 if (!safe) return;
                 auto rebuilt = std::make_shared<ProjectFileData>();
@@ -17067,24 +17279,34 @@ void StudioShellComponent::promptRebuildAudio()
                                                            "Audio import failed", result.getErrorMessage());
                     return;
                 }
-                safe->replaceWithRebuild(std::move(rebuilt), name + " - Rebuilt");
+                if(learnName.isNotEmpty())
+                    if(auto saved=saveLearnedTone(analysis,learnName); saved.failed())
+                        juce::AlertWindow::showMessageBoxAsync(juce::MessageBoxIconType::WarningIcon,
+                            "Project built, tone not saved",saved.getErrorMessage());
+                safe->replaceWithRebuild(std::move(rebuilt), name + " - Rebuilt", rebuildReport(analysis));
             };
             job->launchThread(juce::Thread::Priority::low);
         }), true);
     });
 }
 
-void StudioShellComponent::replaceWithRebuild(std::shared_ptr<ProjectFileData> rebuilt, juce::String name)
+void StudioShellComponent::replaceWithRebuild(std::shared_ptr<ProjectFileData> rebuilt, juce::String name,
+                                              juce::String report)
 {
     // Include any last edits still held by a plug-in editor. Keep the old
     // document active until a complete, validated replacement is ready.
     syncInsertEditors();
     syncOpenRackEditorSessions(false);
     const auto safe = juce::Component::SafePointer<StudioShellComponent>(this);
-    const auto replace = [safe, rebuilt = std::move(rebuilt), name]
+    const auto replace = [safe, rebuilt = std::move(rebuilt), name, report]
     {
         if (safe)
+        {
             safe->activateProject(std::move(*rebuilt), juce::File(), name);
+            safe->appendActivityLog(audioToVstMidiTitle,report);
+            safe->statusLabel.setText("Rebuilt. See the Activity Log for instruments and presets.",
+                                      juce::dontSendNotification);
+        }
     };
     if (!dirty)
     {

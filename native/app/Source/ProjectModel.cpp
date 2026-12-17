@@ -1772,6 +1772,13 @@ int defaultInstrumentIndex(const ProjectState& project)
         "AI Flute",
         "AI Saxophone",
         "AI Violin",
+        "AI Brass",
+        "AI Mallets",
+        "AI Choir",
+        "AI Reeds",
+        "AI Harp",
+        "AI Electric Piano",
+        "AI Upright Bass",
         "AI Bass Synth",
         "AI Lead Synth",
         "AI Pad Synth",
@@ -1820,10 +1827,56 @@ int suggestedNativeInstrumentIndexForTrack(const ProjectState& project, const Tr
     {
         preferredNames.add("AI Drum Machine");
     }
+    else if (instrumentName.contains("clarinet") || instrumentName.contains("oboe")
+             || instrumentName.contains("english horn") || instrumentName.contains("cor anglais")
+             || instrumentName.contains("bassoon") || (midiProgram >= 68 && midiProgram <= 71))
+    {
+        preferredNames.addArray(juce::StringArray{ "AI Reeds", "AI Saxophone", "AI Flute" });
+    }
+    else if (instrumentName.contains("upright bass") || instrumentName.contains("double bass")
+             || instrumentName.contains("contrabass") || midiProgram == 32 || midiProgram == 43)
+    {
+        preferredNames.addArray(juce::StringArray{ "AI Upright Bass", "AI Bass Guitar", "AI Strings" });
+    }
+    else if (instrumentName.containsWholeWord("harp") || midiProgram == 46)
+    {
+        preferredNames.addArray(juce::StringArray{ "AI Harp", "AI Pluck Synth", "AI Piano" });
+    }
+    else if (family == "e_piano" || instrumentName.contains("electric piano") || instrumentName.contains("rhodes")
+             || instrumentName.contains("wurlitzer") || midiProgram == 4 || midiProgram == 5)
+    {
+        preferredNames.addArray(juce::StringArray{ "AI Electric Piano", "AI Piano", "AI Pluck Synth" });
+    }
     else if (family == "bass" || family == "sub_bass"
              || (midiProgram >= 32 && midiProgram <= 39) || instrumentName.contains("bass"))
     {
         preferredNames.addArray(juce::StringArray{ "AI Bass Guitar", "AI Bass Synth", "AI Lead Synth" });
+    }
+    else if (family == "horn" || family == "brass" || family == "brass_stack"
+             || instrumentName.contains("horn") || instrumentName.contains("brass")
+             || instrumentName.contains("trumpet") || instrumentName.contains("trombone")
+             || (midiProgram >= 56 && midiProgram <= 61))
+    {
+        preferredNames.addArray(juce::StringArray{ "AI Brass", "AI Saxophone", "AI Lead Synth" });
+    }
+    else if (instrumentName.contains("mallet") || instrumentName.contains("marimba")
+             || instrumentName.contains("xylophone") || instrumentName.contains("vibraphone")
+             || (midiProgram >= 8 && midiProgram <= 14))
+    {
+        preferredNames.addArray(juce::StringArray{ "AI Mallets", "AI Pluck Synth", "AI Piano" });
+    }
+    else if (instrumentName.contains("vocal") || instrumentName.contains("choir")
+             || (midiProgram >= 52 && midiProgram <= 54))
+    {
+        preferredNames.addArray(juce::StringArray{ "AI Choir", "AI Pad Synth", "AI Strings" });
+    }
+    else if (family == "organ" || instrumentName.contains("organ") || (midiProgram >= 16 && midiProgram <= 20))
+    {
+        preferredNames.addArray(juce::StringArray{ "AI Organ", "AI Piano", "AI Pad Synth" });
+    }
+    else if (instrumentName.contains("flute") || (midiProgram >= 72 && midiProgram <= 79))
+    {
+        preferredNames.addArray(juce::StringArray{ "AI Flute", "AI Saxophone", "AI Lead Synth" });
     }
     else if (family == "strings" || family == "saw_pad"
              || instrumentName.contains("string") || instrumentName.contains("violin")
@@ -1832,22 +1885,19 @@ int suggestedNativeInstrumentIndexForTrack(const ProjectState& project, const Tr
         preferredNames.addArray(juce::StringArray{ "AI Strings", "AI Violin", "AI String Synth", "AI Pad Synth" });
     }
     else if (family == "guitar" || family == "pluck"
-             || instrumentName.contains("guitar") || instrumentName.contains("pluck")
-             || instrumentName.contains("harp") || instrumentName.contains("mallet"))
+             || instrumentName.contains("guitar") || instrumentName.contains("pluck"))
     {
-        preferredNames.addArray(juce::StringArray{ "AI Guitar", "AI Harp", "AI Pluck Synth", "AI Lead Synth" });
+        if (family == "guitar" || instrumentName.contains("guitar"))
+            preferredNames.add("AI Clean Guitar");
+        preferredNames.addArray(juce::StringArray{ "AI Guitar", "AI Pluck Synth", "AI Harp", "AI Lead Synth" });
     }
-    else if (family == "piano" || family == "organ" || family == "e_piano"
+    else if (family == "piano"
              || instrumentName.contains("piano") || instrumentName.contains("keys")
-             || instrumentName.contains("organ") || instrumentName.contains("ep"))
+             || instrumentName.contains("ep"))
     {
         preferredNames.addArray(juce::StringArray{ "AI Piano", "AI Organ", "AI Pluck Synth", "AI Pad Synth", "AI Lead Synth" });
     }
-    else if (family == "horn" || family == "brass" || family == "woodwind"
-             || family == "brass_stack" || family == "reed_breath"
-             || instrumentName.contains("horn") || instrumentName.contains("brass")
-             || instrumentName.contains("trumpet") || instrumentName.contains("trombone")
-             || instrumentName.contains("sax") || instrumentName.contains("flute")
+    else if (family == "woodwind" || family == "reed_breath" || instrumentName.contains("sax")
              || instrumentName.contains("lead"))
     {
         preferredNames.addArray(juce::StringArray{ "AI Saxophone", "AI Flute", "AI Lead Synth", "AI String Synth" });

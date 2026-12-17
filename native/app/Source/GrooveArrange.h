@@ -1,4 +1,5 @@
 #pragma once
+#include "ProjectModel.h"
 #include "GrooveLines.h"
 #include "GroovePercussion.h"
 #include "ControlCurves.h"
@@ -6,7 +7,7 @@
 
 namespace aims::rebuild::groove
 {
-inline void Parts::funkParts()
+inline void Parts::funkParts(bool rhythmOnly)
 {
     if (drums)
     {
@@ -55,6 +56,7 @@ inline void Parts::funkParts()
         for (auto &h : accents(scan, art::f_wire, .61, 3, 139))
             wire.event(h, 43, 96);
     }
+    if(rhythmOnly)return;
     auto &bass = line(fn21, Role::bass);
     auto &bite = line(fn22, Role::bass);
     for (auto &h : attacks(scan, f_bass, .47, 4, 162, 28))
@@ -153,7 +155,7 @@ inline int tonic(const Scan &scan)
     }
     return 26 + int(std::max_element(evidence.begin(), evidence.end()) - evidence.begin());
 }
-inline void Parts::breaksParts(const Audio &pcm)
+inline void Parts::breaksParts(const Audio &pcm,bool rhythmOnly)
 {
     if (drums)
     {
@@ -191,6 +193,7 @@ inline void Parts::breaksParts(const Audio &pcm)
             crash.event(h, reverse ? 46 : 45, 91, reverse ? .42 : 1.);
         }
     }
+    if(rhythmOnly)return;
     const int root = tonic(scan);
     Tracker tracker{pcm};
     Controls controls(scan);
@@ -458,15 +461,22 @@ inline Array<var> chainFor(Estimate &result, int idx, const Line &line, const Se
 inline void patterns(Estimate &result, const Part &line, int track, int length)
 {
     int section = 0;
+    const int span = 4 * result.beatsPerBar * 480;
     for (size_t i = 0; i < line.notes.size();)
     {
-        int start = line.notes[i].start, stop = std::min(length, (start / 7680 + 1) * 7680);
+        // A pickup just before a section boundary (including the very last
+        // hit) can be shorter than the sequencer's minimum clip length. Pad
+        // the container, keeping the original note and export range intact.
+        int start = std::min(line.notes[i].start, length - kMinSequenceSnapTicks);
+        int stop = std::max(start + kMinSequenceSnapTicks, std::min(length, (start / span + 1) * span));
         Array<var> notes;
         do
         {
             auto &q = line.notes[i++];
             notes.add(array({q.start - start, q.duration, q.key, q.velocity}));
             stop = std::max(stop, q.start + q.duration);
+            if (length - stop < kMinSequenceSnapTicks)
+                stop = length;
         } while (i < line.notes.size() && line.notes[i].start < stop);
         result.notes += notes.size();
         result.operations.add(object({{"op", "pattern"},
@@ -506,6 +516,8 @@ inline bool arrange(Estimate &result, const Settings &settings, const Audio &pcm
     if (pitchedNotes < std::max(1, int(result.seconds * .20)))
         return false;
     result.style = funk ? "Synth funk" : "Electronic breakbeat";
+    result.genre = result.style;
+    result.genreSupport = limit(scan.confidence);
     auto &ops = result.operations;
     ops.add(object({{"op", "tempo"},
                     {"bpm", int(std::round(result.bpm))},

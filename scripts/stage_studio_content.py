@@ -18,7 +18,7 @@ def check_windows_plugins(repo: Path, bundles: Path) -> None:
                 for entry in ("Resources/moduleinfo.json", f"x86_64-win/{name}.vst3")}
     actual = {file.relative_to(bundles).as_posix() for file in bundles.rglob("*") if file.is_file()}
     if actual != expected:
-        raise ValueError(f"Expected only 33 clean x64 plug-ins: {len(expected - actual)} missing files, "
+        raise ValueError(f"Expected only 40 clean x64 plug-ins: {len(expected - actual)} missing files, "
                          f"{len(actual - expected)} unexpected files")
 
 
@@ -50,6 +50,8 @@ def stage_tools(repo: Path, data: Path, binary_dir: Path, cli: Path) -> None:
     plugin = repo / "plugins/AdvancedVSTi"
     files = [
         (repo / "native/app/CLI.md", "Mutagen-CLI.md"),
+        (repo / "native/app/AudioRebuild.md", "docs/AudioRebuild.md"),
+        (plugin / "tools/Recitals.md", "docs/Recitals.md"),
         (repo / "native/app/skills/mutagen-cli/SKILL.md", "skills/mutagen-cli/SKILL.md"),
         (repo / "native/app/skills/mutagen-cli/agents/openai.yaml", "skills/mutagen-cli/agents/openai.yaml"),
     ]
@@ -63,6 +65,9 @@ def stage_tools(repo: Path, data: Path, binary_dir: Path, cli: Path) -> None:
         destination = data / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, destination)
+        if relative == "Mutagen-CLI.md":
+            text = destination.read_text(encoding="utf-8")
+            destination.write_text(text.replace("](AudioRebuild.md)", "](docs/AudioRebuild.md)"), encoding="utf-8")
 
 
 def stage_studio_content(repo: Path, stage: Path, cli: Path, *, mac_app: bool = False) -> None:
@@ -72,8 +77,8 @@ def stage_studio_content(repo: Path, stage: Path, cli: Path, *, mac_app: bool = 
     if len(songs) != 10 or len(sounds) != 59:
         raise ValueError("Incomplete Studio demo content")
     vsti = stage / "Contents/PlugIns" if mac_app else stage / "vsti"
-    if len(list(vsti.glob("*.vst3"))) != 33:
-        raise ValueError("The studio requires 19 instruments and 14 effects")
+    if len(list(vsti.glob("*.vst3"))) != 40:
+        raise ValueError("The studio requires 26 instruments and 14 effects")
     if sys.platform == "win32":
         stage_runtime(repo, stage)
     resources = vsti / "AI VEC1 Drum Pads.vst3" / "Contents" / "Resources"

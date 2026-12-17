@@ -1,4 +1,5 @@
 #pragma once
+#include "PersonalPads.h"
 namespace aims::rebuild
 {
 // A Library value is an installation-specific slot. Resolve the catalogue
@@ -41,39 +42,11 @@ class PadMap
   public:
     PadMap()
     {
-        auto configured = juce::SystemStats::getEnvironmentVariable("MUTAGEN_PAD_LIBRARY", {});
-        auto local = juce::SystemStats::getEnvironmentVariable("LOCALAPPDATA", {});
-        auto appData = juce::File::isAbsolutePath(local)
-                           ? juce::File(local)
-                           : juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
-        auto root = juce::File::isAbsolutePath(configured)
-                        ? juce::File(configured)
-                        : appData.getChildFile("Mutagen Music Studio/Pad Library");
-        auto index = root.getChildFile("index.tsv");
-        if (index.getSize() <= 0 || index.getSize() > 32 * 1024 * 1024)
-            return;
-        juce::MemoryBlock bytes;
-        if (!index.loadFileAsData(bytes))
-            return;
-        juce::MemoryInputStream stream(bytes, false);
-        std::array<int, 23> order{};
-        while (!stream.isExhausted())
-        {
-            auto row = juce::StringArray::fromTokens(stream.readNextLine(), "\t", "");
-            if (row.size() != 5 || !row[0].containsOnly("0123456789") || !row[1].containsOnly("0123456789") ||
-                row[0].length() != 2 || row[1].length() > 4 || row[2].length() != 64 ||
-                !row[2].containsOnly("0123456789abcdef") || row[3].isEmpty() || row[4].isEmpty() ||
-                row[3].length() > 120 || row[4].length() > 120)
-                continue;
-            const int key = row[0].getIntValue(), slot = row[1].getIntValue();
-            if (key < 36 || key > 58 || slot > 4095 || slot != order[size_t(key - 36)] + 1)
-                continue;
-            ++order[size_t(key - 36)];
-            for (size_t j = 0; j < std::size(entries); ++j)
-                if (key == entries[j].key && row[2] == entries[j].digest &&
-                    root.getChildFile("Audio").getChildFile(row[2] + ".wav").existsAsFile())
-                    slots[j] = slot;
-        }
+        const personal::Catalogue library;
+        for(const auto& row:library.entries)
+            for(size_t j=0;j<std::size(entries);++j)
+                if(entries[j].key==row.key && row.digest==entries[j].digest && library.audio(row).existsAsFile())
+                    slots[j]=row.slot;
     }
     void resolve(var &values, Estimate &result) const
     {

@@ -13,7 +13,7 @@ constexpr auto operations = R"(Pass a UTF-8 JSON array via --ops FILE or --ops -
   {"op":"params","track":0,"values":{"Pickup":65}},
   {"op":"automation","track":0,"target":"pan","points":[[0,-0.2],[3840,0.3]]},
   {"op":"fx","track":0,"chain":[{"id":"AI Delay","values":{"FX Mix":18},"bypass":false}]},
-  {"op":"tempo","bpm":120,"points":[[0,120],[3840,128]],"swing":10},
+  {"op":"tempo","bpm":120,"points":[[0,120],[3840,128]],"swing":10,"numerator":4,"denominator":4},
   {"op":"master","volume":0.9,"ceiling_db":-1,"stereo_width":1.25},
   {"op":"range","start":0,"end":3840}
 ]
@@ -153,9 +153,18 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
     }
     if (action == "tempo")
     {
-        keys(op, "bpm points swing");
-        require(op.hasProperty("bpm") || op.hasProperty("points") || op.hasProperty("swing"),
-                "Supply bpm, points or swing");
+        keys(op, "bpm points swing numerator denominator");
+        require(op.hasProperty("bpm") || op.hasProperty("points") || op.hasProperty("swing") ||
+                op.hasProperty("numerator") || op.hasProperty("denominator"),
+                "Supply bpm, points, swing or a time signature");
+        if (op.hasProperty("numerator"))
+            p.timeSigNumerator = integer(op["numerator"], "numerator", 1, 32);
+        if (op.hasProperty("denominator"))
+        {
+            const int d = integer(op["denominator"], "denominator", 1, 32);
+            require(d == normaliseTimeSignatureDenominator(d), "Time signature denominator must be a power of two");
+            p.timeSigDenominator = d;
+        }
         if (op.hasProperty("bpm"))
         {
             p.bpm = integer(op["bpm"], "bpm", 20, 300);
@@ -356,7 +365,8 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
         // playing-style overrides just as the instrument's preset menu does.
         juce::NamedValueSet playing;
         if (id == "AI Clean Guitar")
-            for (auto key : { "Tone profile", "Technique", "Variation", "Legato", "Slide time", "Cabinet", "Strum" })
+            for (auto key : { "Tone profile", "Technique", "Variation", "Legato", "Slide time", "Cabinet", "Strum",
+                              "Pitch Offset", "Recorded Voice", "Recorded Mix" })
                 if (t.vstiParameters.contains(key))
                     playing.set(key, t.vstiParameters[key]);
         t.vstiParameters = std::move(playing);

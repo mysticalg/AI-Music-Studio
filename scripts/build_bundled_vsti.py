@@ -25,6 +25,14 @@ def ensure_juce_clone(juce_dir: Path) -> None:
     )
 
 
+def studio_options(source: Path) -> list[str]:
+    # A cached standalone catalog build uses different processors under
+    # overlapping VST3 IDs. Always select the Studio set for the workstation.
+    if source.name == "AdvancedVSTi":
+        return ["-DAIMS_CLASSIC_PACK=OFF", "-DAIMS_BUILD_STANDALONE=OFF"]
+    return []
+
+
 def _remove_readonly(func, path, excinfo) -> None:
     os.chmod(path, stat.S_IWRITE)
     func(path)
@@ -81,7 +89,7 @@ def build_set(source: Path, build: Path, repo: Path, juce: Path, count: int) -> 
     if len(products) != count or len({name for _, name in products}) != count:
         raise ValueError(f"Review release plug-in roster for {source}")
     run(["cmake", "-S", str(source), "-B", str(build), f"-DJUCE_DIR={juce}",
-         "-DCMAKE_BUILD_TYPE=Release"], cwd=repo)
+         "-DCMAKE_BUILD_TYPE=Release", *studio_options(source)], cwd=repo)
     run(["cmake", "--build", str(build), "--config", "Release", "--parallel", "3",
          "--target", *(target + "_VST3" for target, _ in products)], cwd=repo)
     bundles = []
@@ -110,7 +118,7 @@ def main() -> int:
 
     ensure_juce_clone(juce_dir)
 
-    plugin_bundles = build_set(plugin_root, build_dir, repo_root, juce_dir, 18)
+    plugin_bundles = build_set(plugin_root, build_dir, repo_root, juce_dir, 25)
     plugin_bundles += build_set(repo_root / "native/fx", repo_root / "build/fx", repo_root, juce_dir, 15)
     for bundle in plugin_bundles:
         check_bundle_tree(bundle)

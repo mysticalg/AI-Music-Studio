@@ -184,11 +184,33 @@ void panel(AudioProcessor& fx,const File& folder)
                 ++count;
             }
         }
-        require(count==28,"Guitar knobs and selectors");
+        require(count==31,"Guitar knobs and selectors");
         auto shot=editor->createComponentSnapshot(editor->getLocalBounds());
         MemoryOutputStream data;
         require(PNGImageFormat{}.writeImageToStream(shot,data),"PNG");
         require(folder.getChildFile("guitar-"+String(width)+".png").replaceWithData(data.getData(),data.getDataSize()),"Save preview");
+        TextButton* show=nullptr;Component* panel=nullptr;
+        for(auto* child:editor->getChildren())
+        {
+            if(auto* button=dynamic_cast<TextButton*>(child))
+                if(button->getButtonText()=="Harmonics")show=button;
+            if(child->getName()=="Harmonic EQ")panel=child;
+        }
+        require(show && panel && !panel->isVisible(),"Guitar EQ shortcut");
+        show->setToggleState(true,dontSendNotification);show->onClick();
+        require(panel->isVisible(),"Guitar EQ panel");
+        int eqCount=0;
+        for(auto* child:panel->getChildren())if(dynamic_cast<Slider*>(child))
+        {
+            ++eqCount;
+            require(child->isVisible() && panel->getLocalBounds().contains(child->getBounds()),"EQ slider clipped");
+        }
+        require(eqCount==16,"EQ controls");
+        auto eqShot=editor->createComponentSnapshot(editor->getLocalBounds());
+        MemoryOutputStream image;
+        require(PNGImageFormat{}.writeImageToStream(eqShot,image),"PNG");
+        require(folder.getChildFile("harmonics-"+String(width)+".png").replaceWithData(image.getData(),image.getDataSize()),"Save EQ screenshot");
+        show->setToggleState(false,dontSendNotification);show->onClick();
     }
     ComboBox* profile=nullptr;ComboBox* move=nullptr;
     for(auto* c:editor->getChildren())if(auto* menu=dynamic_cast<ComboBox*>(c))
@@ -199,6 +221,13 @@ void panel(AudioProcessor& fx,const File& folder)
     require(profile && move,"Guitar selectors");
     profile->setSelectedItemIndex(gt::original,sendNotificationSync);
     require(parameter(fx,"Tone profile")==0.f,"Select Original");
+    Slider* bend=nullptr;
+    for(auto* c:editor->getChildren())
+        if(c->getName()=="Pitch Offset")bend=dynamic_cast<Slider*>(c);
+    require(bend && bend->isEnabled() && bend->isVisible(),"Pitch Offset must work on Original");
+    bend->setValue(2.5,sendNotificationSync);
+    require(std::abs(parameter(fx,"Pitch Offset")-(.5f+2.5f/24))<.0001f,"Set pitch by semitone");
+    bend->setValue(0.,sendNotificationSync);
     profile->setSelectedItemIndex(gt::lead,sendNotificationSync);
     move->setSelectedItemIndex(gt::slide,sendNotificationSync);
     require(parameter(fx,"Tone profile")==1.f && std::abs(parameter(fx,"Technique")-5.f/7)<1.e-6f,"Select a slide");
@@ -264,26 +293,71 @@ void fullTest(const File& folder)
     auto& g=*fx;
     auto& ps=g.getParameters();
     require(g.getNumPrograms()==10,"Preserve old program indices");
-    require(ps.size()==29 && ps[21]->getName(128)=="Automation Bypass" &&
-            ps[22]->getName(128)=="Tone profile","Stable parameter indices");
+    require(ps.size()==48 && ps[21]->getName(128)=="Automation Bypass" &&
+            ps[22]->getName(128)=="Tone profile" && ps[29]->getName(128)=="Pitch Offset" &&
+            ps[30]->getName(128)=="Recorded Voice" && ps[31]->getName(128)=="Recorded Mix",
+            "Stable parameter indices");
     g.setCurrentProgram(6);
     MemoryBlock old;
     g.getStateInformation(old);
     auto xml=AudioProcessor::getXmlFromBinary(old.getData(),(int)old.getSize());
     require(xml && xml->hasTagName("ELECTRIC"),"State header");
-    for(const auto* id:{"PROFILE","GESTURE","VARIATION","LEGATO","SLIDETIME","CABINET","STRUM"})
+    for(const auto* id:{"PROFILE","GESTURE","VARIATION","LEGATO","SLIDETIME","CABINET","STRUM","PITCHOFFSET","RECVOICE","RECMIX"})
     {
         auto* child=xml->getChildByAttribute("id",id);
         require(child!=nullptr,"Missing new guitar control");
         xml->removeChildElement(child,true);
     }
     MemoryBlock legacy;
+    for(const auto& setting:mutagen::harmonic::controls)
+    {
+        auto* child=xml->getChildByAttribute("id",setting.id);
+        require(child!=nullptr,"Missing EQ control");
+        xml->removeChildElement(child,true);
+    }
     AudioProcessor::copyXmlToBinary(*xml,legacy);
     auto basis=render(g,48000,257);
+    for(int model:{gt::original,gt::nylon})
+    {
+        value(g,"Tone profile",(float)model);
+        auto clean=render(g,48000,157,56);
+        std::vector<float> last;
+        for(int voice:{1,2,3})
+        {
+            value(g,"Recorded Voice",(float)voice);
+            value(g,"Recorded Mix",0);
+            require(render(g,48000,157,56)==clean,"Model mix at zero");
+            value(g,"Recorded Mix",100);
+            auto take=render(g,48000,157,56);
+            require(take!=clean && take!=last && rms(take,50,8400)>.001,"Guitar recording or layer missing");
+            require(take==render(g,48000,512,56),"Recording must play independently of block size");
+            value(g,"Harmonic 1 Gain",-7);
+            auto filtered=render(g,48000,157,56);
+            require(take!=filtered && filtered==render(g,48000,512,56),"Harmonic EQ per voice");
+            value(g,"Harmonic 1 Gain",0);
+            require(rms(take,46400,48000)<rms(take,300,3000)*.12,"Released string stuck");
+            MemoryBlock recorded;
+            g.getStateInformation(recorded);
+            value(g,"Recorded Voice",0);
+            g.setStateInformation(recorded.getData(),(int)recorded.getSize());
+            require(take==render(g,48000,157,56),"Recover recording with host state");
+            last=take;
+        }
+        value(g,"Recorded Voice",0);
+    }
+    value(g,"Tone profile",gt::original);
+    value(g,"Pitch Offset",2.f);
+    require(render(g,48000,257)!=basis,"Bend the Original voice");
     value(g,"Tone profile",gt::stack);
     value(g,"Technique",gt::pull);
+    value(g,"Recorded Voice",1.f);
+    value(g,"Recorded Mix",38.f);
+    value(g,"Harmonic 1 Gain",12.f);
     g.setStateInformation(legacy.getData(),(int)legacy.getSize());
+    require(std::abs(parameter(g,"Harmonic 1 Gain")-.5f)<.001f,"Reset EQ for old recordings");
+    require(parameter(g,"Recorded Voice")==0 && parameter(g,"Recorded Mix")==1.f,"Reset recordings for legacy state");
     require(parameter(g,"Tone profile")==0 && parameter(g,"Technique")==0,"Missing controls must restore Original");
+    require(parameter(g,"Pitch Offset")==.5f,"A legacy project must centre Pitch Offset");
     auto again=render(g,48000,257);
     require(basis==again,"Legacy guitar recall");
     std::cout<<"Legacy program, parameter order and old state matched exactly\n";
@@ -296,6 +370,10 @@ void fullTest(const File& folder)
         value(g,"Variation",64.f);
         value(g,"Palm mute",5.f);
         const auto y=render(g,48000,113),z=render(g,48000,512),soft=render(g,48000,197,45,39);
+        value(g,"Pitch Offset",-2.25f);
+        const auto bent=render(g,48000,113);
+        require(bent!=y && bent==render(g,48000,512),"Expression must be independent of block size");
+        value(g,"Pitch Offset",0.f);
         double high=rms(y,384,6000),quiet=rms(soft,384,6000);
         require(y==z,"Dependence on host buffer size");
         require(high>.002 && quiet<high,"Velocity dynamics");

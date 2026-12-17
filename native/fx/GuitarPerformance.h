@@ -1,8 +1,9 @@
 #pragma once
 
-// Six-string performance model for AI Clean Guitar. No samples, impulse
-// responses or file access. All frequencies and time constants are in Hz
-// and seconds unless marked otherwise.
+// Six-string performance model for AI Clean Guitar. Optional embedded
+// strings follow the same fretting, vibrato, pedal and release envelopes.
+#include "Recital.h"
+#include "HarmonicEQ.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -26,6 +27,9 @@ struct Touch
     float variation=.64f, legato=.62f, slideMs=76.f, cabinet=.88f, strumMs=5.6f;
     float point=.25f, hard=.64f, mute=0, wear=.22f, sustain=.78f, release=.3f, fret=.21f;
     float width=.26f, bridge=.67f, tone=.7f, body=.46f, drive=.23f;
+    const recital::Bank* bank=nullptr;
+    int recording=0;
+    float recordedMix=1;
 };
 
 inline float unit(float x) noexcept { return std::clamp(x,0.f,1.f); }
@@ -69,6 +73,10 @@ struct String
     float bridge=0, lastWire=0, buzz=0, buzzLoss=0, wirePole=0;
     float fretOsc=0,fretSpeed=0,scratchMod=0,scratchTime=0;
     float pitchHand=0, pitchSpeed=0, pitchRamp=0, pitchShift=0;
+    recital::Voice recording;
+    harmonic::Voice equalizer;
+    float recordedHz=440, recordedDamp=1, recordedLevel=1;
+    int source=0;
 
     // A second, travelling wave carries the part of the pick attack
     // that is not periodic. Each reflection passes under the pickup,
@@ -108,6 +116,7 @@ struct String
     void tune(float pitch) noexcept
     {
         const float fundamental=std::min(.45f*rate,440.f*std::exp2((pitch-69.f)/12.f));
+        recordedHz=fundamental;
         const float theta=twoPi*fundamental/rate;
         // Subtract the group delay of the bridge low-pass from the
         // round trip, so the short wave and the modes agree in pitch.
@@ -157,6 +166,7 @@ struct String
         damp=gain60(ghost?.036f:rel*(1.f-.22f*mute),sr);
         endDamp=damp;
         rate=sr;course=string;channel=ch;gesture=move;
+        if(!connected)equalizer.start();
         fromPitch=connected?oldPitch:float(next);
         basePitch=fromPitch;
         travel=connected?float(next)-fromPitch:0;
@@ -175,6 +185,17 @@ struct String
         const float fraction=!connected?0.f:move==slide?.946f:move==pull?.78f:.76f;
         const float newAmp=(.08f+.28f*velocity)*std::sqrt(velocity);
         amp=connected?(.68f*amp+.32f*newAmp):newAmp;
+        // A slide or hammer-on should move the playing string, without
+        // introducing another pick. Harmonics and dead strokes are modelled.
+        const int wanted=(p.bank && !ghost && move!=harmonic)?p.recording:0;
+        if(!connected || source!=wanted)
+        {
+            source=wanted;
+            if(source)recording.start(*p.bank,source,next,velocity,p.recordedMix,sr);
+            else recording.enabled=false;
+            recordedLevel=2.8f;
+        }
+        recordedDamp=gain60(t60*2.f,sr);
         const float pitchMax=std::max(float(next),fromPitch)+std::abs(bend)*.01f+.16f;
         const float maxHz=440.f*std::exp2((pitchMax-69.f)/12.f);
         nModes=std::clamp(int(.478f*sr/maxHz),1,partials);
@@ -275,7 +296,8 @@ struct String
         looping=.74f*mixWire;
     }
 
-    float next(float cents,float amount,float phase) noexcept
+    float next(float cents,float amount,float phase,float recordedMix=1.f,
+               const harmonic::Bank* response=nullptr) noexcept
     {
         if(wait>0){--wait;return 0;}
         if(tick==0)
@@ -363,6 +385,12 @@ struct String
         else {envelope*=endDamp;++released;}
         carry*=.956f;
         touchEnergy=velocity*(held?1.f:std::sqrt(envelope));
+        if(recording.enabled)
+        {
+            x=recording.render(x,recordedHz,recordedMix,recordedLevel);
+            recordedLevel*=recordedDamp;
+        }
+        if(response)x=equalizer.apply(*response,x,recordedHz);
         const auto out=x*amp*envelope+carry;
         previous=out;
         if(envelope<.0001f && !held)clear();

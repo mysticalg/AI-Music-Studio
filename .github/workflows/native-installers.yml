@@ -46,7 +46,7 @@ jobs:
       - uses: actions/cache@v5
         id: app
         with:
-          key: studio-cli-v3-${{ matrix.os }}-${{ runner.arch }}-juce-8.0.15-${{ hashFiles('native/PerformanceMap.h', 'native/analysis/**', 'native/app/**', 'native/vst3host/**', 'native/fx/CMakeLists.txt', 'native/fx/MixProfiles.h', 'plugins/AdvancedVSTi/CMakeLists.txt', 'plugins/AdvancedVSTi/Source/Hardware.png', 'plugins/AdvancedVSTi/Source/ConsoleHardware.h', 'plugins/AdvancedVSTi/Source/StudioIcons.h', 'plugins/AdvancedVSTi/Source/FrameClock.h') }}
+          key: studio-cli-v3-${{ matrix.os }}-${{ runner.arch }}-juce-8.0.15-${{ hashFiles('native/PerformanceMap.h', 'native/analysis/**', 'native/app/**', 'scripts/rebuild/separate.py', 'native/vst3host/**', 'native/fx/CMakeLists.txt', 'native/fx/MixProfiles.h', 'plugins/AdvancedVSTi/CMakeLists.txt', 'plugins/AdvancedVSTi/Source/Hardware.png', 'plugins/AdvancedVSTi/Source/ConsoleHardware.h', 'plugins/AdvancedVSTi/Source/StudioIcons.h', 'plugins/AdvancedVSTi/Source/FrameClock.h') }}
           path: host.tar.gz
       - name: Install Linux build dependencies
         if: runner.os == 'Linux' && steps.app.outputs.cache-hit != 'true'

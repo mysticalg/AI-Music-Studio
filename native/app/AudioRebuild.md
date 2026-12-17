@@ -1,0 +1,74 @@
+# Audio To VST/Midi
+
+Open **File → Audio To VST/Midi…**. Choose a mono or stereo recording, leave **Parts** on **Auto / Full arrangement** and press **Open in sequencer**. Save the new project to keep it. Mutagen asks before replacing any unsaved edits. The source file stays untouched.
+
+The result contains MIDI, instruments, automation, mixer settings and effects. Listen to individual tracks before changing the sound. Open **Show Activity Log Window** for the estimated style, tempo, separation method and per-track presets.
+
+## Choose what to analyse
+
+| Input | Starting point | Next check |
+| --- | --- | --- |
+| Song or layered loop | Auto / Full arrangement | Inspect drums, bass and other parts separately. Keep **Skip isolated vocal stem** selected for an instrumental rebuild. |
+| Solo piano, organ or guitar | Solo instrument / Auto | Check the register, chords and note lengths. Pick the instrument if you know the family. |
+| A beat | Drums only | Check ghost notes and open hats. Choose a specific kit in **Tone fingerprint** if needed. |
+| A synth line | Solo instrument / Auto | Inspect filter and pitch automation as well as the initial patch. |
+| A specific keyboard or bass sound | Choose a named fingerprint | This locks the part to one voicing. Other instruments in the recording can confuse the estimate. |
+
+Auto measures exposed parts directly. It can isolate distinct stereo positions, use local Demucs or use the built-in spectral separator for layered material. **Off** analyses the whole signal directly. To require a particular Demucs model, choose it explicitly. The six-source model can supply separate piano and guitar stems. An unavailable explicit model produces a diagnostic.
+
+**Skip isolated vocal stem** acts when a vocals stem is available. A voice mixed into another stem can still affect the result. If a lead instrument disappeared into that stem, clear the option and retry. The command line offers the same option with `--skip-vocals`.
+
+Leave the tempo blank to measure the performance or supply a known value from 40 to 240 BPM. The analysis estimates a single tempo. It preserves note times relative to the start of the performance, including rests and timing variations. Check half-time interpretations and music with changing tempo. Quantizing can remove intentional swing.
+
+## Find a closer sound
+
+The **347 selectable fingerprints** include 281 measured instrument and kit responses and 66 modelled tones. Some entries select a recorded voice or specific controls within a program. This gives the fingerprint library more choices than the program menus.
+
+Compare the recorded Studio Grand and Close Grand with the upright on the same piano part. On organ, compare Church Diapason with Quiet Chapel, then adjust the registration. The recorded voices guide lists all 41 voices, recording credits and instrument controls.
+
+To keep your own reference, use a recording with several solo notes across the range and changes of touch. Choose its instrument in **Parts**, keep **Tone fingerprint** on Auto and enter a name in **Save solo tone as**. After import, find the measurement under **My tones**. The JSON stores numerical response settings and the selected Mutagen program. It contains no audio or MIDI sequence. Look in the **Mutagen/Tone Fingerprints** folder in your application data directory.
+
+In an instrument editor, **Match → Load fingerprint** applies a tone layer to a loaded sound. **Response** adjusts dynamics and additional resonances. **Harmonics** changes frequency bands that follow each played note. Save automation and inserts together with the instrument to preserve the complete sound.
+
+## What happens during import
+
+1. The first pass measures onset timing, likely notes, transients, stereo positions and effects. It compares pitch, harmonics, other resonances, attack, decay and register. A genre hint helps with ambiguous choices.
+2. Each separated stem gets a fresh analysis on the same clock. The importer checks simultaneous notes, quiet layers, repetitions and the difference between a new attack and an echo or release. Drum hits can be distributed across different editable tracks.
+3. Mutagen plays the proposed notes through candidate VST3s. It can audition recorded voices, adjusted envelopes, partial levels, pitch bends, filter movement, inserts and room sound. Another comparison checks how the parts work together. Long files use selected passages for expensive comparisons.
+4. Temporary analysis audio is discarded. Personal percussion may reference a sound in your local pad library. On another machine the same library is needed to reproduce those particular hits.
+
+Many combinations of notes, patches, equipment and effects can produce similar spectra. Expect approximations, particularly when parts overlap, when a phrase is sampled or when there is heavy distortion or reverb. Automatic genre, preset and fit estimates cannot establish which instrument was used in the original session.
+
+## Command line
+
+```sh
+mutagen-cli --json fingerprints --source "AI Organ"
+mutagen-cli --json fingerprints --search grand
+mutagen-cli learn-tone "upright.wav" --source "AI Piano" --name "Front room" --out "Front room.json"
+mutagen-cli rebuild "solo.wav" --fingerprint "Front room.json" --out "Piano.aims"
+mutagen-cli rebuild "organ.wav" --fingerprint "AI Organ / Church Organ" --out "Organ.aims"
+mutagen-cli --json rebuild "mix.flac" --progress --skip-vocals --out "Instrumental.aims"
+mutagen-cli rebuild "song.wav" --stem-folder "parts" --skip-vocals --out "From parts.aims"
+mutagen-cli validate "Instrumental.aims"
+mutagen-cli render "Instrumental.aims" --out "Playback.wav" --check-signal
+```
+
+Use new output paths. A folder of existing stems may contain **drums**, **bass**, **piano**, **guitar**, **other** and **vocals** in WAV or FLAC format. Use the same start and duration as the input, including silence. Use `--tone-library DIR` for additional candidate files or `--fingerprint` for a fixed sound. The regular mode includes more comparisons than `--quick`.
+
+The JSON report includes source parts, tempo and style estimates, instrument matches, preset alternatives, applied adjustments, automation sizes and estimated effects. Fit scores measure agreement with the analysis. They do not give the percentage of a sound recovered.
+
+## Optional local separation
+
+The built-in separator and instrument matching work offline without Python. Enhanced separation can use a local environment with Demucs, PyTorch, torchaudio, NumPy and SoundFile. Set `MUTAGEN_PYTHON` to the absolute path of the interpreter or place a compatible environment in the application's `separation` directory. The worker starts the interpreter in isolated mode. It can use a compatible CUDA device or run on the CPU.
+
+The worker reads the htdemucs or htdemucs_6s checkpoints from the Torch hub checkpoints directory. It verifies the full SHA-256 hashes in `scripts/rebuild/separate.py` before loading. It does not download models on import. The portable studio excludes the Python environment, checkpoints and private pads.
+
+## Analysis credits
+
+The offline analysis uses new performances rendered through Mutagen, generated note and rhythm studies and measurements from the following sources. Source recordings from these research datasets are excluded from the application.
+
+* [NSynth](https://magenta.tensorflow.org/datasets/nsynth), Google Inc., Jesse Engel and collaborators, 2017, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected notes were trimmed and resampled for spectral measurements, instrument classification and augmented mixtures.
+* [TinySOL 3.0](https://zenodo.org/records/3633012), Carmine-Emanuele Cella, Daniele Ghisi, Vincent Lostanlen, Fabien Lévy, Joshua Fineberg and Yan Maresz, IRCAM Studio On Line, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected isolated note measurements were used for timbre analysis and model fitting.
+* [University of Iowa Musical Instrument Samples](https://theremin.music.uiowa.edu/MIS.html), Lawrence Fritts and performers, provided independent test recordings for evaluation.
+
+For embedded performance credits see `tools/Recitals.md` in the instrument source or `docs/Recitals.md` in the release. Optional separation uses [Demucs](https://github.com/facebookresearch/demucs) by Meta and contributors. Personal music and pad recordings are kept outside the distributed analysis assets.

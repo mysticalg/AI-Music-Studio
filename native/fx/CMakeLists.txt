@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(MutagenEffects VERSION 0.4.7 LANGUAGES C CXX)
+project(MutagenEffects VERSION 0.4.10 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -64,13 +64,15 @@ add_ai_music_fx_vst3(AIParametricEQ "AI Parametric EQ" APEq 112 com.aimusicstudi
 
 add_ai_music_fx_vst3(AIGatedRoom "AI Gated Room" AGRm 113 com.aimusicstudio.aigatedroom)
 # Link only the required JUCE objects from the existing static module.
+juce_add_binary_data(GuitarRecitals HEADER_NAME MutagenRecitals.h NAMESPACE MutagenRecitals
+                     SOURCES "${STUDIO_PANEL}/Recitals/AICleanGuitar/Recital.mtg")
 add_library(SessionVoices STATIC SessionVoices.cpp)
 set_target_properties(SessionVoices PROPERTIES
     C_VISIBILITY_PRESET hidden CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
 target_compile_options(SessionVoices PRIVATE
     "$<$<AND:$<PLATFORM_ID:Linux>,$<COMPILE_LANG_AND_ID:CXX,GNU>>:-fno-gnu-unique>")
-target_include_directories(SessionVoices PRIVATE "${STUDIO_PANEL}")
-target_link_libraries(SessionVoices PRIVATE StudioSurface PUBLIC StudioEffectCore)
+target_include_directories(SessionVoices PUBLIC "${STUDIO_PANEL}")
+target_link_libraries(SessionVoices PRIVATE StudioSurface PUBLIC StudioEffectCore GuitarRecitals)
 juce_add_plugin(AICleanGuitar
     COMPANY_NAME "AI Music Studio" BUNDLE_ID "com.aimusicstudio.aicleanguitar"
     IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE NEEDS_MIDI_OUTPUT FALSE IS_MIDI_EFFECT FALSE
@@ -80,7 +82,7 @@ target_sources(AICleanGuitar PRIVATE GuitarEntry.cpp)
 target_link_libraries(AICleanGuitar PRIVATE SessionVoices)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(AICleanGuitar_VST3 PRIVATE
-        "LINKER:--exclude-libs,libSessionVoices.a:libStudioEffectCore.a:libStudioSurface.a")
+        "LINKER:--exclude-libs,libSessionVoices.a:libStudioEffectCore.a:libStudioSurface.a:libGuitarRecitals.a")
 endif()
 add_dependencies(StudioEffects AICleanGuitar_VST3)
 

@@ -1,8 +1,10 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.9
+MUTAGEN MUSIC STUDIO    /    Version 0.4.10
 
 Choose File > Audio To VST/Midi... and select a recording. Use Open in sequencer
 to edit the estimated parts. Save a new .aims file to keep the result.
 Listen for missing or extra notes, especially with dense recordings.
+Auto can separate a mix into parts and audition instrument settings for each.
+See docs/AudioRebuild.md and docs/Recitals.md for the controls and credits.
 
 Choose File > Demo Songs. Use Save As to keep your own copy.
 Windows x64    Launch Mutagen.exe. Keep Demos and vsti beside the executable.

@@ -277,6 +277,69 @@ class Studio(unittest.TestCase):
         self.assertTrue(all(t["instrument"] == "Virus Synth" and not t["rendered_audio_path"] for t in tracks))
         self.cli("render", dest, "--out", "Voices.wav", "--check-signal")
 
+    def test_fingerprint_bank(self):
+        self.assertEqual(self.cli("fingerprints")["total"], 347)
+        for source, expected in (
+            ("AI Organ", {"Church Organ", "Recorded Church Diapason", "Recorded Quiet Chapel"}),
+            ("AI Piano", {"Grand Piano", "Recorded Studio Grand", "Recorded Close Grand", "Recorded Upright"}),
+            ("AI Clean Guitar", {"Recorded Nylon strings", "Recorded Steel strings"}),
+            ("AI Bass Guitar", {"Recorded Fingered electric", "Recorded Picked electric"}),
+        ):
+            rows = self.cli("fingerprints", "--source", source)["items"]
+            self.assertTrue(expected.issubset({x["name"] for x in rows}))
+            for item in rows:
+                self.assertEqual(item["instrument"], source)
+                if item["origin"] == "measured":
+                    self.assertEqual([x["requested_key"] for x in item["registers"]], [36, 60, 84])
+                    self.assertGreater(item["notes"], 0)
+        self.cli("fingerprints", "--source", "Unknown instrument", code=2)
+
+    def test_learn_and_replay_piano_tone(self):
+        keys = [60, 64, 67, 72, 69, 65, 62, 60]
+        self.cli("create", "--bpm", 120, "--ops", "-", "--out", "source.aims", ops=[
+            dict(op="track", name="A", instrument="AI Piano", preset=0),
+            dict(op="pattern", track=0, id="A", length=3840,
+                 notes=[[24 + i * 480, 330, key, 74 + i * 5] for i, key in enumerate(keys)]),
+            dict(op="range", start=0, end=3840)])
+        self.cli("render", "source.aims", "--check-signal", "--out", "source.wav")
+        self.cli("learn-tone", "source.wav", "--source", "AI Piano", "--name", "Study", "--out", "p.json")
+        tone = json.loads((self.cwd / "p.json").read_text(encoding="utf-8-sig"))
+        self.assertEqual((tone["format"], tone["name"], tone["instrument"]), ("Mutagen tone 1", "Study", "AI Piano"))
+        self.assertEqual(len(tone["partials"]), 15)
+        self.assertNotIn("source.wav", json.dumps(tone))
+        self.assertNotIn("operations", tone)
+        self.cli("rebuild", "source.wav", "--fingerprint", "p.json", "--out", "keys.aims")
+        self.cli("validate", "keys.aims")
+        project = json.loads((self.cwd / "keys.aims").read_text(encoding="utf-8-sig"))["project"]
+        self.assertFalse(project["sample_assets"] or project["sample_clips"])
+        self.assertEqual([t["instrument"] for t in project["tracks"]], ["AI Piano"])
+        self.assertEqual([n["pitch"] for n in project["tracks"][0]["notes"]], keys)
+        self.cli("render", "keys.aims", "--check-signal", "--out", "rebuilt.wav")
+        tone["partials"][0] = -20
+        (self.cwd / "bad.json").write_text(json.dumps(tone))
+        self.cli("rebuild", "source.wav", "--fingerprint", "bad.json", "--out", "bad.aims", code=2)
+        self.assertFalse((self.cwd / "bad.aims").exists())
+
+    def test_instrumental_stems(self):
+        import shutil
+        self.cli("create", "--bpm", 120, "--ops", "-", "--out", "input.aims", ops=[
+            dict(op="track", name="X", instrument="AI Bass Guitar", preset=0),
+            dict(op="pattern", track=0, id="X", length=3840,
+                 notes=[[10 + i * 480, 320, key, 92] for i, key in enumerate([38, 38, 45, 41, 34, 34, 41, 38])]),
+            dict(op="range", start=0, end=3840)])
+        self.cli("render", "input.aims", "--check-signal", "--out", "mix.wav")
+        parts = self.cwd / "parts"
+        parts.mkdir()
+        for filename in ("bass.wav", "vocals.wav"):
+            shutil.copyfile(self.cwd / "mix.wav", parts / filename)
+        data = self.cli("rebuild", "mix.wav", "--stem-folder", "parts", "--skip-vocals", "--out", "bass.aims")
+        self.assertEqual(data["separation"], "provided")
+        self.assertEqual({x["stem"]: x["status"] for x in data["source_parts"]},
+                         {"bass": "analysed", "vocals": "disabled"})
+        self.assertTrue(data["instrument_matches"])
+        self.assertEqual({x["stem"] for x in data["instrument_matches"]}, {"bass"})
+        self.assertEqual((parts / "bass.wav").read_bytes(), (self.cwd / "mix.wav").read_bytes())
+
     def test_discovery(self):
         help_text = self.cli("--help")["help"]
         self.assertIn("stems", help_text)
@@ -285,8 +348,10 @@ class Studio(unittest.TestCase):
         self.assertTrue(self.cli("doctor")["offline"])
         items = self.cli("plugins")["items"]
         instruments = [i["id"] for i in items if i["kind"] == "instrument"]
-        self.assertEqual((len(items), len(instruments)), (33, 19))
-        self.assertEqual(sum(max(1, self.cli("presets", name)["total"]) for name in instruments), 178)
+        self.assertEqual((len(items), len(instruments)), (40, 26))
+        self.assertEqual(sum(max(1, self.cli("presets", name)["total"]) for name in instruments), 213)
+        for part in ("Brass", "Choir", "Electric Piano", "Harp", "Mallets", "Reeds", "Upright Bass"):
+            self.assertIn("AI " + part, instruments)
         voices = self.cli("presets", "Virus Synth")
         self.assertEqual(voices["total"], 77)
         self.assertEqual(voices["items"][20]["name"], "Prodigy Sub Kick")

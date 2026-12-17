@@ -4,7 +4,7 @@ import re
 import tarfile
 from pathlib import Path
 
-from build_bundled_vsti import ensure_juce_clone, run
+from build_bundled_vsti import ensure_juce_clone, run, studio_options
 
 
 def group_targets(cmake: Path, group: int) -> list[tuple[str, str]]:
@@ -17,7 +17,7 @@ def group_targets(cmake: Path, group: int) -> list[tuple[str, str]]:
         definitions.append(("AICleanGuitar", "AI Clean Guitar"))
         return definitions[group - 4::2]
     definitions = re.findall(r'^add_ai_music_vst3\((\w+)\s+"([^"]+)"', cmake.read_text(), re.M)
-    if len(definitions) != 18 or len({name for _, name in definitions}) != 18:
+    if len(definitions) != 25 or len({name for _, name in definitions}) != 25:
         raise ValueError("Review the instrument groups after changing the studio roster")
     return definitions[group - 1::3]
 
@@ -34,7 +34,8 @@ def main() -> None:
     build = repo / "build" / f"instruments-{group}"
     juce = repo / ".cache/JUCE"
     ensure_juce_clone(juce)
-    run(["cmake", "-S", str(source), "-B", str(build), "-DCMAKE_BUILD_TYPE=Release", f"-DJUCE_DIR={juce}"], repo)
+    run(["cmake", "-S", str(source), "-B", str(build), "-DCMAKE_BUILD_TYPE=Release",
+         f"-DJUCE_DIR={juce}", *studio_options(source)], repo)
     run(["cmake", "--build", str(build), "--parallel", "3", "--config", "Release",
          "--target", *(name + "_VST3" for name, _ in targets)], repo)
     with tarfile.open(repo / f"vst3-{group}.tar.gz", "w:gz", compresslevel=4) as archive:

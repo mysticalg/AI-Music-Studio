@@ -238,6 +238,26 @@ public:
         lookAndFeel.setDefaultSansSerifTypefaceName(chooseMutagenUiFont());
         juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
 
+        if (!args.isEmpty() && args[0] == "--verify-rebuild")
+        {
+            if (args.size() != 3)
+            {
+                setApplicationReturnValue(2);
+                quit();
+                return;
+            }
+            verifying = true;
+            const auto cwd = juce::File::getCurrentWorkingDirectory();
+            aims::verifyRebuild(cwd.getChildFile(args[1].unquoted()), cwd.getChildFile(args[2].unquoted()),
+                                [this](int status)
+                                {
+                                    verifying = false;
+                                    setApplicationReturnValue(status);
+                                    quit();
+                                });
+            return;
+        }
+
         const auto startupProject = parseStartupProject();
         startupSequenceToken = std::make_shared<int>(1);
         splashWindow = std::make_unique<StartupSplashWindow>(getApplicationVersion());
@@ -297,7 +317,7 @@ public:
 
     void systemRequestedQuit() override
     {
-        quit();
+        if (!verifying) quit();
     }
 
 private:
@@ -326,6 +346,7 @@ private:
     }
 
     StudioLookAndFeel lookAndFeel { juce::LookAndFeel_V4::getDarkColourScheme() };
+    bool verifying = false;
     std::shared_ptr<int> startupSequenceToken;
     std::unique_ptr<StartupSplashWindow> splashWindow;
     std::unique_ptr<aims::MainWindow> mainWindow;

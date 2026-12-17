@@ -69,6 +69,12 @@ The same analysis is available offline from the command line.
 ```sh
 mutagen-cli --json rebuild "recording.mp3" --dry-run
 mutagen-cli rebuild "recording.mp3" --out "Rebuilt.aims"
+mutagen-cli --json rebuild "mix.wav" --skip-vocals --progress --out "Instruments.aims"
+mutagen-cli rebuild "drums.wav" --source drums --out "Beat.aims"
+mutagen-cli --json fingerprints --source "AI Organ"
+mutagen-cli rebuild "organ.wav" --fingerprint "AI Organ / Church Organ" --out "Organ.aims"
+mutagen-cli learn-tone "solo.wav" --source "AI Piano" --name "Studio" --out "Studio.json"
+mutagen-cli rebuild "keys.wav" --fingerprint "Studio.json" --out "Keys.aims"
 mutagen-cli rebuild "song.wav" --delay korg --chorus juno-i --flanger off --phaser phase-90 --reverb lex-224 --dynamics ssl-g --out "My mix.aims"
 mutagen-cli rebuild "piano.aiff" --bpm 112.5 --no-drums --no-harmony --out "Notes.aims"
 mutagen-cli validate "Rebuilt.aims"
@@ -78,9 +84,15 @@ Choose mono or stereo MP3, WAV, FLAC or AIFF, from 0.5 seconds to 30 minutes at 
 
 ### Notes and instruments
 
+Auto checks for exposed instruments and separates layered arrangements before analysing the parts individually. Use `--source solo` or `--source drums` for a single part. Pass an exact instrument ID to fix the instrument family. A tone selected by `--fingerprint` fixes the voicing. Supply `--tone-library DIR` to add up to 256 JSON tones as candidates. Use `fingerprint-pads` after changing a personal pad collection to regenerate its local response index.
+
+The `--separation` options are `auto`, `native`, `demucs-4`, `demucs-6` and `off`. A separate source requires Auto in Parts. Use `--stem-folder DIR` to supply aligned WAV or FLAC stems called drums, bass, piano, guitar, other or vocals. `--skip-vocals` omits the isolated vocals stem when available. `--quick` skips automatic separation and the more expensive auditions. `--progress` reports elapsed time and stage to stderr.
+
+Read `genre_hint`, `separation`, `separation_detail`, `source_parts` and `instrument_matches` in the JSON result to inspect choices, competing presets, measured partials, adjustments, audition results and automation. See the [import guide](AudioRebuild.md) for setup, interpretation and credits.
+
 A rhythmic pass follows repeated kicks and sixteenth-note gates, where present. It checks pitches against harmonics and compares earlier and later repetitions. A continuous transcription pass handles shorter or less regular material. Virus Synth profiles and note-level estimates guide the choice of oscillators, envelopes and filters. Automation can move the filters and effects. Quieter echoes may be omitted from the MIDI when a delayed repeat fits the recording.
 
-A full stereo arrangement can also use dedicated breakbeat or synth-funk models when the mix strongly supports one of them. These separate overlapping drums, bass notes, chords, accents and lead phrases. The parts include editable patches, patterns and automation. Some parts use additional studio instruments such as AI Organ and AI String Synth. The breakbeat arrangement can approximate a vocal line with pitch and moving formants on Virus Synth. It cannot recover words or a singer's voice. Use the simpler bass and melody mode to skip the layered arrangement models.
+The importer can use additional breakbeat or synth-funk models when the mix supports them. It estimates overlapping drums, bass, chords, accents and lead phrases. The parts include editable patches, patterns and automation.
 
 The imported project stores no source audio or stems. It uses bundled instruments and may reference matching sounds in the local VEC pad library. Missing pad matches fall back to the bundled kit. Review the sound after moving a project to another computer. The imported mix may have an adjusted stereo width. In a master operation, `stereo_width` accepts 0 to 2, with 0 for mono and 1 for the original width.
 
@@ -245,7 +257,7 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 `--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
 
 ```json
-{"schema":1,"ok":true,"data":{"version":"0.4.9","project_version":13}}
+{"schema":1,"ok":true,"data":{"version":"0.4.10","project_version":13}}
 ```
 
 ```json
