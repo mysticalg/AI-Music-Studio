@@ -166,6 +166,10 @@ private:
     void promptOpenProject();
     void saveProject();
     void saveProjectAs();
+    bool saveProjectTo(const juce::File& destination);
+    void saveProjectAsThen(std::function<void()> afterSave);
+    void activateProject(ProjectFileData&& loaded, const juce::File& file, const juce::String& unsavedName);
+    void replaceWithRebuild(std::shared_ptr<ProjectFileData> rebuilt, juce::String name);
     void jumpPlayheadToStart();
     void editLoop(int left, int right, const juce::String& name);
     void applyMarkers(int left, int right, int cursor);
@@ -198,6 +202,7 @@ private:
     void handlePianoRollRowHeightChanged();
     void promptImportJson();
     void promptImportMidi();
+    void promptRebuildAudio();
     void promptExportJson();
     void promptExportMidi();
     void promptExportMp3();
@@ -450,6 +455,7 @@ private:
 
     ProjectFileData documentState;
     juce::File currentProjectFile;
+    juce::String unsavedProjectName;
     bool dirty = false;
     juce::UndoManager undoManager;
     juce::Component::SafePointer<PianoRollComponent> velocityEditor;
@@ -775,6 +781,7 @@ private:
         menuSettingsAi,
         menuGraphicsDirect2D,
         menuGraphicsSoftware,
+        menuFileRebuildAudio = 2099,
         menuWindowsPanels = 2100,
         menuWindowsTransport,
         menuWindowsMixer,

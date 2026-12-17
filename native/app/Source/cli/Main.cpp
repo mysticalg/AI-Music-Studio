@@ -1,3 +1,4 @@
+#include "../AudioRebuild.h"
 #include "Output.h"
 namespace cli
 {
@@ -8,6 +9,11 @@ constexpr auto helpText = R"(mutagen-cli [--json] COMMAND    Offline Mutagen stu
     Lists accept --search TEXT --offset N --limit N (default 100)
   inspect FILE.aims [--track N | --pattern ID | --raw]
   validate FILE.aims             Check structure, references, snapshots and plugins
+  rebuild AUDIO_FILE --out NEW.aims [--bpm N] [--no-drums] [--no-harmony]
+    [--delay KEY] [--chorus KEY] [--reverb KEY]  auto, off, astral, galaxy, thriller, firestarter
+    [--flanger KEY] [--phaser KEY] [--dynamics KEY]  See CLI.md for hardware profiles. Quoted menu names also work.
+    Delay also accepts roland and korg. See fx_fingerprints in the JSON result.
+    Reads MP3, WAV, FLAC and AIFF. Estimates editable tracks and FX offline. Use --dry-run instead of --out for analysis.
   create [--bpm N] [--ops FILE|-] --out NEW.aims
   edit FILE.aims --ops FILE|- --out NEW.aims
     Use --dry-run instead of --out to preview. See 'operations' for batch syntax.
@@ -41,6 +47,62 @@ var execute(Args& args)
         return obj({{"help", operations}, {"example", parse(example)}});
     }
     Library library;
+    if (cmd == "rebuild")
+    {
+        aims::rebuild::Settings options;
+        options.drums = !args.take("--no-drums");
+        options.harmony = !args.take("--no-harmony");
+        try
+        {
+            using aims::rebuild::fingerprint::parse;
+            options.delay = parse(mutagenFX::delays, args.option("--delay"));
+            options.chorus = parse(mutagenFX::choruses, args.option("--chorus"));
+            options.flanger = parse(mutagenFX::flangers, args.option("--flanger"));
+            options.phaser = parse(mutagenFX::phasers, args.option("--phaser"));
+            options.dynamics = parse(mutagenFX::dynamics, args.option("--dynamics"));
+            options.space = parse(mutagenFX::spaces, args.option("--reverb"));
+        }
+        catch (const std::runtime_error& e)
+        {
+            throw Failure{2, String::fromUTF8(e.what())};
+        }
+        auto bpm = args.option("--bpm");
+        if (bpm.isNotEmpty())
+        {
+            require(bpm.containsOnly("0123456789.") && bpm.indexOf(".") == bpm.lastIndexOf(".")
+                    && bpm.getDoubleValue() >= 40 && bpm.getDoubleValue() <= 240, "Use 40 to 240 BPM", 2);
+            options.bpm = bpm.getDoubleValue();
+        }
+        auto out = args.option("--out");
+        bool dry = args.take("--dry-run");
+        require(dry == out.isEmpty(), "Specify --dry-run or --out NEW.aims", 2);
+        auto input = path(args.finish(true));
+        aims::rebuild::Estimate analysis;
+        try
+        {
+            analysis = aims::rebuild::analyse(input, options);
+        }
+        catch (const std::runtime_error& e)
+        {
+            throw Failure{3, String::fromUTF8(e.what())};
+        }
+        StringArray writerArgs{"create"};
+        if (dry)
+            writerArgs.add("--dry-run");
+        else
+            writerArgs.addArray(StringArray{"--out", out});
+        Args writer(writerArgs);
+        auto result = writeProject(writer, library, &analysis.operations);
+        put(result, "estimated_bpm", analysis.bpm);
+        put(result, "beat_confidence", analysis.confidence);
+        put(result, "fx_fingerprints", var(analysis.matches));
+        put(result, "dynamics_fingerprints", var(analysis.dynamics));
+        put(result, "arrangement_style", analysis.style);
+        put(result, "kit_fallbacks", analysis.kitFallbacks);
+        put(result, "motion_match", analysis.sweepMatch);
+        put(result, "room_match", analysis.tailMatch);
+        return result;
+    }
     if (cmd == "create" || cmd == "edit")
         return writeProject(args, library);
     if (cmd == "render" || cmd == "stems")

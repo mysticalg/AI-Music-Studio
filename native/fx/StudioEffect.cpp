@@ -18,6 +18,8 @@ namespace
 using namespace juce;
 #include "InsertPresets.h"
 #include "RhythmicSync.h"
+#include "RackCircuit.h"
+#include "Dynamics.h"
 
 constexpr double beats[] {8., 6., 4., 8./3., 3., 2., 4./3., 1.5, 1., 2./3., .75,
                            .5, 1./3., .375, .25, 1./6., .1875, .125, 1./12.};
@@ -129,10 +131,11 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
         std::vector<float> ring;
         int pos = 0;
         float low = 0;
-        SmoothedValue<float> distance;
+        SmoothedValue<float> distance, astral;
+        float early = 0, late = 0;
     };
     Echo echoes[2];
-    Choice* delayPattern = nullptr;
+    Choice *delayPattern = nullptr, *delayTaps = nullptr;
     SmoothedValue<float> repeatDistance, stagger;
     float repeatLow = 0;
     double sampleRateHz = 48000;
@@ -141,6 +144,9 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
     double phase = 0;
     uint32_t noise = 1;
     Reverb reverb;
+    Choice* circuit = nullptr;
+    RackCircuit rack;
+    DynamicsEngine dynamics;
     std::unique_ptr<GatedRoom> shortRoom;
     Float *preDelay = nullptr, *tailHold = nullptr, *lowCut = nullptr, *bloom = nullptr;
     dsp::Chorus<float> delays[2];
@@ -288,7 +294,22 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
                 echoes[c].fine = add(new Float(ParameterID(c?"DELAYFINERIGHT":"DELAYFINELEFT",1),
                     c?"Delay Right Fine":"Delay Left Fine", NormalisableRange<float>(-5.f,5.f,.01f),
                     0.f, AudioParameterFloatAttributes().withLabel("ms")));
+            // Append a separate layout. Dual and Staggered keep their numeric values.
+            delayTaps = menu("DELAYTAPS","Delay Taps",{"Classic","Astral"},0);
         }
+        if (effect == compressor)
+            circuit = menu("DYNMODEL","Dynamics Model",{"Classic","FET","Optical","Vari-Mu","RMS VCA",
+                           "Bus VCA","Dual","Clean","Adaptive","Tilt VCA","Diode",
+                           "Dist 3","3-band"},0);
+        // Circuit is appended. Index 0 and sessions without this field always use Classic.
+        if (effect == chorus)
+            circuit = menu("FXCIRCUIT","FX Circuit",{"Classic","Stereo BBD","Pedal BBD","Ensemble"},0);
+        if (effect == flanger)
+            circuit = menu("FXCIRCUIT","FX Circuit",{"Classic","BBD","Digital"},0);
+        if (effect == phaser)
+            circuit = menu("FXCIRCUIT","FX Circuit",{"Classic","2-stage","4-stage","12-stage"},0);
+        if (effect == room)
+            circuit = menu("FXCIRCUIT","FX Circuit",{"Classic","Plate","Hall B","Room","Vocal"},0);
         // Append both parameters to preserve index-based automation in existing sessions.
         if (effect == parametric)
         {
@@ -360,7 +381,14 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
         const auto repeatGrid = left && delayPattern->getIndex()==1 ? beats[echoes[1].division->getIndex()] : 0.;
         RhythmicTap mainTap(map,beats[e.division->getIndex()],e.fine->get(),repeatGrid);
         RhythmicTap repeatTap(map,beats[echoes[1].division->getIndex()],echoes[1].fine->get());
+        const auto base=beats[e.division->getIndex()];
+        const double lateRatio=left?4./3.:5./6.;
+        RhythmicTap earlyTap(map,base/3.,e.fine->get()/3.f);
+        RhythmicTap lateTap(map,base*lateRatio,float(e.fine->get()*lateRatio));
         const float target = echoDistance(e,bpm);
+        const float mode = delayTaps->getIndex() ? 1.f : 0.f;
+        if (initialise) e.astral.setCurrentAndTargetValue(mode);
+        else e.astral.setTargetValue(mode);
         if (initialise) e.distance.setCurrentAndTargetValue(target);
         else e.distance.setTargetValue(target);
         const float feedback = e.feedback->get(), coef = lowPass(e.cutoff->get());
@@ -380,7 +408,8 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
         };
         for (int i=0; i<n; ++i)
         {
-            const float y = filtered(map ? mainTap.sample(offset+i,read) : read(e.distance.getNextValue()), e.low);
+            const float distance = e.distance.getNextValue();
+            const float y = filtered(map ? mainTap.sample(offset+i,read) : read(distance), e.low);
             auto loop = y;
             if (left)
             {
@@ -389,8 +418,21 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
                 const auto repeat = filtered(map ? repeatTap.sample(offset+i,read) : read(repeatDistance.getNextValue()), repeatLow);
                 loop += stagger.getNextValue() * (repeat-y);
             }
+            float wetSample = y;
+            const auto amount = e.astral.getNextValue();
+            if (amount > 0.f)
+            {
+                // With dotted eighth / dotted quarter timing the quieter taps
+                // fall on sixteenths 1 and 4 (L), 2 and 5 (R), around 3 and 6.
+                const auto early = filtered(map ? earlyTap.sample(offset+i,read) : read(distance/3.f), e.early);
+                const auto late = filtered(map ? lateTap.sample(offset+i,read) : read(float(distance*lateRatio)), e.late);
+                wetSample += amount * (.21f*early + .12f*late - .23f*y);
+                // Saturate only the return. Unity small-signal slope preserves
+                // the feedback decay, while loud recirculating peaks round off.
+                loop += amount * (std::tanh(2.4f*loop)/2.4f - loop);
+            }
             e.ring[e.pos] = channel[i] + loop*feedback;
-            channel[i] = y;
+            channel[i] = wetSample;
             if (++e.pos == size) e.pos = 0;
         }
     }
@@ -436,6 +478,14 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
     // One detector for the stereo pair avoids image shifts on asymmetric hits.
     void compress(float* l, float* r, int n)
     {
+        if (rack.mode != 0)
+        {
+            dynamics.process(l,r,n,rack.mode,float(sampleRateHz),threshold->get(),ratio->get(),
+                             attack->get(),release->get(),makeup->get());
+            if (monitor.watching.load(std::memory_order_relaxed))
+                monitor.reduction.store(dynamics.reduction,std::memory_order_relaxed);
+            return;
+        }
         const float thresholdGain = Decibels::decibelsToGain(threshold->get());
         const float power = 1.f/ratio->get() - 1.f;
         const float trimGain = Decibels::decibelsToGain(makeup->get());
@@ -614,6 +664,13 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
                 l[i] = left[i]*scale;
                 r[i] = right[i]*scale;
             }
+            if (circuit && rack.select(circuit->getIndex(),initialise))
+            {
+                if (effect == compressor) { dynamics = {}; envelope = 0; }
+                if (effect == room) reverb.reset();
+                if (effect == chorus || effect == flanger) for (auto& d : delays) d.reset();
+                if (effect == phaser) for (auto& p : phases) p.reset();
+            }
             switch (effect)
             {
                 case graphic: case parametric:
@@ -627,6 +684,13 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
                     break;
                 case room:
                 {
+                    if (rack.mode != 0)
+                    {
+                        const float seconds = period > 0 ? float(jlimit(.08,8.,period))
+                                                        : mutagenFX::decaySeconds(time->get());
+                        rack.processRoom(l,r,count,seconds,damping->get(),spread->get());
+                        break;
+                    }
                     Reverb::Parameters params;
                     params.roomSize = period > 0 ? float(.08+.92*std::log(jlimit(.08,8.,period)/.08)/std::log(100.))
                                                  : time->get();
@@ -638,10 +702,19 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
                     break;
                 }
                 case chorus: case flanger: case phaser:
-                    if (grid)
-                        beatModulation.render(wet,effect,*grid,beats[division->getIndex()],pos,count,
-                                              colour->get(),spread->get(),depth->get(),phase);
-                    else modulate(period,count);
+                    if (rack.mode == 0)
+                    {
+                        if (grid)
+                            beatModulation.render(wet,effect,*grid,beats[division->getIndex()],pos,count,
+                                                  colour->get(),spread->get(),depth->get(),phase);
+                        else modulate(period,count);
+                    }
+                    else
+                    {
+                        const float hz = period > 0 ? jlimit(.02f,12.f,float(1./period)) : rate->get();
+                        rack.processMotion(effect,l,r,count,hz,colour->get(),depth->get(),spread->get(),
+                                           grid, grid ? beats[division->getIndex()] : 1., pos);
+                    }
                     break;
                 case compressor: compress(l,r,count); break;
                 case distortion: case overdrive: case amplifier: colourSignal(l,r,count); break;
@@ -671,7 +744,8 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
             }
             for (int i=0; i<count; ++i)
             {
-                const float amount = blend.getNextValue(), out = level.getNextValue(), on = enabled.getNextValue();
+                const float amount = blend.getNextValue() * (circuit ? rack.crossfade.getNextValue() : 1.f);
+                const float out = level.getNextValue(), on = enabled.getNextValue();
                 const float wetGain = on*out*amount;
                 const float dryGain = 1.f-on + on*out*trimCurve[i]*(1.f-amount);
                 left[i] = left[i]*dryGain + l[i]*wetGain;
@@ -739,6 +813,7 @@ public:
         wet.setSize(5,frames);
         const dsp::ProcessSpec spec { sampleRateHz, (uint32_t)frames, 1 };
         if (effect == room) reverb.setSampleRate(sampleRateHz);
+        if (circuit) rack.prepare(effect,sampleRateHz);
         if (shortRoom) shortRoom->prepare(sampleRateHz);
         if (effect == delay)
         {
@@ -749,6 +824,7 @@ public:
                 // 2/1 at 20 BPM is 24 seconds. Allocate it once, never in processBlock.
                 e.ring.resize(size_t(26*sampleRateHz)+4);
                 e.distance.reset(sampleRateHz,.025);
+                e.astral.reset(sampleRateHz,.018);
             }
         }
         if (effect == chorus || effect == flanger)
@@ -771,11 +847,13 @@ public:
         if (isEq()) for (auto& band : bands) band = {};
         if (effect == parametric) { rumble.reset(); treble.reset(); }
         if (effect == room) reverb.reset();
+        if (circuit) rack.reset();
+        dynamics = {};
         if (shortRoom) shortRoom->reset();
         if (effect == delay)
             for (auto& e : echoes)
             {
-                e.pos = 0; e.low = 0;
+                e.pos = 0; e.low = e.early = e.late = 0;
                 std::fill(e.ring.begin(),e.ring.end(),0.f);
             }
         if (effect == chorus || effect == flanger) for (auto& d : delays) d.reset();
@@ -807,7 +885,8 @@ public:
         presets->program.store(jlimit(0,getNumPrograms()-1,root->getIntAttribute("program",0)));
         // Old states lack the cut parameters. Recall them with transparent edges
         // even if this instance was previously used with an active cut.
-        bool sawLow = false, sawHigh = false, sawPattern = false, sawLeft = false, sawRight = false;
+        bool sawCircuit = false;
+        bool sawLow = false, sawHigh = false, sawPattern = false, sawTaps = false, sawLeft = false, sawRight = false;
         bool sawClock = false, sawDivision = false;
         for (auto* child : root->getChildWithTagNameIterator("PARAM"))
         {
@@ -819,11 +898,13 @@ public:
                 auto* p = static_cast<RangedAudioParameter*>(item);
                 if (id == p->paramID)
                 {
+                    if (p == circuit) sawCircuit = true;
                     if (p == eqLowCut) sawLow = true;
                     if (p == eqHighCut) sawHigh = true;
                     if (p == clockMode) sawClock = true;
                     if (p == division) sawDivision = true;
                     if (p == delayPattern) sawPattern = true;
+                    if (p == delayTaps) sawTaps = true;
                     if (p == echoes[0].fine) sawLeft = true;
                     if (p == echoes[1].fine) sawRight = true;
                     p->setValueNotifyingHost(jlimit(0.f,1.f,p->convertTo0to1(value)));
@@ -831,8 +912,10 @@ public:
                 }
             }
         }
+        if (circuit && !sawCircuit) circuit->setValueNotifyingHost(0.f);
         if (eqLowCut && !sawLow) eqLowCut->setValueNotifyingHost(0.f);
         if (eqHighCut && !sawHigh) eqHighCut->setValueNotifyingHost(1.f);
+        if (delayTaps && !sawTaps) delayTaps->setValueNotifyingHost(0.f);
         if (delayPattern && !sawPattern) delayPattern->setValueNotifyingHost(0.f);
         if (delayPattern && !sawLeft) echoes[0].fine->setValueNotifyingHost(.5f);
         if (delayPattern && !sawRight) echoes[1].fine->setValueNotifyingHost(.5f);

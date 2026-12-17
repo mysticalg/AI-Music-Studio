@@ -26,6 +26,7 @@ set(AIMS_HOST_COMPILE_DEFINITIONS
     JUCE_PLUGINHOST_VST=0
     JUCE_PLUGINHOST_VST3=1
     JUCE_USE_CURL=0
+    JUCE_USE_FLAC=1
     JUCE_USE_MP3AUDIOFORMAT=1
     JUCE_VST3_HOST_CROSS_PLATFORM_UID=1
     JUCE_WEB_BROWSER=0
@@ -169,6 +170,20 @@ target_compile_definitions(MutagenSpectrumChecks PRIVATE JUCE_WEB_BROWSER=0 JUCE
 target_link_libraries(MutagenSpectrumChecks PRIVATE
     juce::juce_dsp juce::juce_gui_basics juce::juce_recommended_config_flags)
 
+# Share the release roster in scripts/build_bundled_vsti.py. Ignore
+# unrelated third-party plugins even in a shared installation.
+set(cli_plugins "AI Clean Guitar")
+foreach(source ../../plugins/AdvancedVSTi ../fx)
+    file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/${source}/CMakeLists.txt" definitions
+         REGEX "^add_ai_music_(fx_)?vst3\\(")
+    foreach(line IN LISTS definitions)
+        string(REGEX MATCH "\"([^\"]+)\"" product "${line}")
+        list(APPEND cli_plugins "${CMAKE_MATCH_1}")
+    endforeach()
+endforeach()
+list(JOIN cli_plugins "|" cli_roster)
+target_compile_definitions(AIMusicStudioNative PRIVATE MUTAGEN_CLI_ROSTER="${cli_roster}")
+
 if(MUTAGEN_BUILD_CLI)
     juce_add_console_app(MutagenCLI PRODUCT_NAME "mutagen-cli")
     set_target_properties(MutagenCLI PROPERTIES OUTPUT_NAME "mutagen-cli")
@@ -178,18 +193,6 @@ if(MUTAGEN_BUILD_CLI)
         Source/NativeVstHostSession.cpp
         Source/SampleFileIO.cpp
         Source/AudioExport.cpp)
-    # Mirror the release roster in scripts/build_bundled_vsti.py. Ignore
-    # unrelated third-party plugins even in a shared installation.
-    set(cli_plugins "AI Clean Guitar")
-    foreach(source ../../plugins/AdvancedVSTi ../fx)
-        file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/${source}/CMakeLists.txt" definitions
-             REGEX "^add_ai_music_(fx_)?vst3\\(")
-        foreach(line IN LISTS definitions)
-            string(REGEX MATCH "\"([^\"]+)\"" product "${line}")
-            list(APPEND cli_plugins "${CMAKE_MATCH_1}")
-        endforeach()
-    endforeach()
-    list(JOIN cli_plugins "|" cli_roster)
     target_compile_definitions(MutagenCLI PRIVATE
         MUTAGEN_CLI_ROSTER="${cli_roster}"
         MUTAGEN_APP_VERSION="${PROJECT_VERSION}"

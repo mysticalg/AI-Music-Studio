@@ -211,6 +211,7 @@ class EffectsView final : public juce::Component, private juce::Timer
             }
             else if(kind=="Compressor")
             {
+                if(find("Dynamics Model"))add("Dynamics Model","Model");
                 add("Threshold");add("Ratio");add("Comp Attack","Attack");add("Comp Release","Release");add("Makeup Gain","Makeup");
             }
             else if(kind=="Amp Emulator" || kind=="Distortion" || kind=="Overdrive")
@@ -224,6 +225,7 @@ class EffectsView final : public juce::Component, private juce::Timer
             {
                 add("Timing Mode","Clock");
                 if(find("Delay Pattern"))add("Delay Pattern","Pattern");
+                if(find("Delay Taps"))add("Delay Taps","Taps");
                 add("Timing Division","Left sync");add("Delay Time","Left time");
                 if(find("Delay Left Fine"))add("Delay Left Fine","Fine L");
                 add("Delay Feedback","Feedback L");
@@ -241,6 +243,7 @@ class EffectsView final : public juce::Component, private juce::Timer
             else if(kind=="Reverb" || kind=="Chorus" || kind=="Phaser" || kind=="Flanger")
             {
                 add("Timing Mode","Clock");add("Timing Division","Sync");
+                if(find("FX Circuit"))add("FX Circuit","Circuit");
                 if(kind=="Reverb"){add("Reverb Time","Time");add("Reverb Damping","Damping");}
                 else{add("FX Rate","Rate");add("FX Intensity","Intensity");add("FX Colour","Colour");}
                 add("FX Spread","Spread");

@@ -40,6 +40,243 @@ class Studio(unittest.TestCase):
             self.assertEqual(audio.getsampwidth(), 3)
             return audio.readframes(audio.getnframes())
 
+    def test_audio_rebuild(self):
+        import math
+        import struct
+
+        source = self.cwd / "Café source.wav"
+        keys = [60, 64, 67, 72, 69, 67, 64, 62]
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((1, 2, 44100, 0, "NONE", ""))
+            for key in keys:
+                freq = 440 * 2 ** ((key - 69) / 12)
+                samples = (int(14000 * math.sin(2 * math.pi * freq * i / 44100)
+                               * max(0, min(1, i / 350, (18800 - i) / 350)))
+                           for i in range(22050))
+                audio.writeframes(struct.pack("<22050h", *samples))
+
+        opts = ["rebuild", source, "--bpm", "120", "--no-drums", "--no-harmony"]
+        trial = self.cli(*opts, "--dry-run")
+        self.assertEqual(trial["estimated_bpm"], 120)
+        self.assertEqual(trial["fx_fingerprints"][0]["delay"], "Off")
+        self.cli(*opts, "--chorus", "korg", "--dry-run", code=2)
+        fx = self.cli(*opts, "--delay", "roland", "--chorus", "astral", "--reverb", "off", "--dry-run")
+        info = fx["fx_fingerprints"][0]
+        self.assertEqual((info["left_ms"], info["right_ms"]), (167, 241))
+        self.assertEqual((info["chorus"], info["reverb"]), ("Astral Chorus", "Off"))
+        self.assertFalse(list(self.cwd.glob("*.aims")))
+        dest = self.cwd / "editable.aims"
+        self.cli(*opts, "--out", dest)
+        original = dest.read_bytes()
+        self.cli(*opts, "--out", dest, code=3)
+        self.assertEqual(dest.read_bytes(), original)
+        self.cli("rebuild", source, "--bpm", "999", "--dry-run", code=2)
+        source.unlink()
+        self.cli("validate", dest)
+        project = self.cli("inspect", dest, "--raw")["project"]
+        self.assertFalse(project["sample_clips"] or project["sample_assets"])
+        self.assertEqual(len(project["tracks"]), 1)
+        track = project["tracks"][0]
+        self.assertEqual(track["instrument"], "Virus Synth")
+        self.assertFalse(track["rendered_audio_path"])
+        self.assertEqual([note["pitch"] for note in track["notes"]], keys)
+        self.assertIn("AI Parametric EQ", track["vst_fx_chain"])
+        self.assertIn("AI Compressor", track["vst_fx_chain"])
+        self.assertTrue(track["automation_lanes"])
+        self.cli("render", dest, "--out", "check.wav", "--check-signal")
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((1, 2, 44100, 0, "NONE", ""))
+            audio.writeframes(bytes(88200))
+        self.cli("rebuild", source, "--out", "silent.aims", code=3)
+        self.assertFalse((self.cwd / "silent.aims").exists())
+
+    def test_fx_timing(self):
+        import math
+        import random
+        import struct
+
+        # Unlabelled stereo sequence with independent, off-grid repeats.
+        source = self.cwd / "example.wav"
+        rng = random.Random(552)
+        dry = []
+        for note in [60, 64, 67, 69, 74, 71, 67, 64, 72, 67, 64, 60]:
+            w = 2 * math.pi * 440 * 2 ** ((note - 69) / 12) / 22050
+            for i in range(11025):
+                dry.append((9500 * math.sin(i * w) + rng.uniform(-2500, 2500)) * max(0, 1 - i / 9600))
+        data = bytearray()
+        for i, sample in enumerate(dry):
+            def tap(ms):
+                n = i - round(ms * 22.05)
+                return int(sample + (0.42 * dry[n] if n >= 0 else 0))
+            data.extend(struct.pack("<hh", tap(309), tap(627)))
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((2, 2, 22050, 0, "NONE", ""))
+            audio.writeframes(data)
+        result = self.cli("rebuild", source, "--no-drums", "--bpm", 120, "--dry-run")
+        match = result["fx_fingerprints"][0]
+        self.assertEqual(match["timing"], "measured")
+        self.assertAlmostEqual(match["left_ms"], 309, delta=.2)
+        self.assertAlmostEqual(match["right_ms"], 627, delta=.2)
+
+    def test_mp3_timing(self):
+        """Compare real MP3 imports with an equivalent PCM phrase, when FFmpeg is available."""
+        import array
+        import math
+        import shutil
+        import statistics
+
+        encoder = shutil.which("ffmpeg")
+        if not encoder:
+            self.skipTest("The optional MP3 timing fixture uses FFmpeg")
+        rate = 48000
+        source = self.cwd / "Notes at block boundaries.wav"
+        data = array.array("h", [0]) * (rate * 18)
+        pitches = (67, 71, 74, 76, 74, 71, 67, 64)
+        for j in range(35):
+            hz = 440 * 2 ** ((pitches[j % len(pitches)] - 69) / 12)
+            start = rate // 5 + j * (rate // 2)
+            for k in range(rate // 3):
+                env = min(1., k / 120.) * (1 - k / (rate // 3))
+                data[start + k] = int(12800 * env * math.sin(k * 2 * math.pi * hz / rate))
+        if sys.byteorder == "big":
+            data.byteswap()
+        with wave.open(str(source), "wb") as f:
+            f.setparams((1, 2, rate, 0, "NONE", ""))
+            f.writeframes(data.tobytes())
+
+        def starts(audio):
+            dest = self.cwd / (audio.name + ".aims")
+            result = self.cli("rebuild", audio, "--bpm", 120, "--no-drums", "--no-harmony", "--out", dest)
+            notes = json.loads(dest.read_text(encoding="utf-8-sig"))["project"]["tracks"]
+            return result["seconds"], [(n["pitch"], n["start_tick"]) for t in notes for n in t["notes"]]
+
+        duration, ref = starts(source)
+        self.assertGreater(len(ref), 14)
+        for desc, args, gapless in [
+                ("mono", ["-ar", "48000", "-b:a", "128k"], True),
+                ("stereo", ["-ar", "44100", "-ac", "2", "-q:a", "3"], True),
+                ("low-rate", ["-ar", "22050", "-b:a", "96k"], True),
+                ("untagged", ["-ar", "44100", "-q:a", "4", "-write_xing", "0"], False)]:
+            with self.subTest(format=desc):
+                path = self.cwd / (desc + ".mp3")
+                process = subprocess.run([encoder, "-v", "error", "-nostdin", "-i", source, "-c:a",
+                                          "libmp3lame", "-threads", "1", *args, path], capture_output=True,
+                                         creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0), timeout=120)
+                if b"Unknown encoder" in process.stderr:
+                    self.skipTest("The optional MP3 timing fixture requires an MP3 encoder")
+                self.assertEqual(process.returncode, 0, process.stderr[:500])
+                seconds, found = starts(path)
+                self.assertAlmostEqual(seconds, duration, delta=.003 if gapless else .09)
+                if gapless:
+                    for lo, hi in [(0, 8), (8, 16), (16, 18)]:
+                        offsets = [min((abs(tick - t) for p, t in found if p == pitch), default=960)
+                                   for pitch, tick in ref if lo * 960 <= tick < hi * 960]
+                        self.assertTrue(offsets)
+                        self.assertLessEqual(statistics.median(offsets), 12)
+
+    def test_hardware_choices(self):
+        import math
+        import struct
+
+        source = self.cwd / "Reference mix.wav"
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((2, 2, 22050, 0, "NONE", ""))
+            for hz in [330, 392, 440, 392, 330, 494, 440, 392]:
+                tone = bytearray()
+                for i in range(11025):
+                    x = 2 * math.pi * i / 22050
+                    sample = int(12000 * math.sin(hz * x) * (1 - i / 11025))
+                    tone.extend(struct.pack("<hh", sample, int(sample * .7)))
+                audio.writeframes(tone)
+        basic = ["rebuild", source, "--bpm", 121.75, "--no-drums"]
+        self.cli(*basic, "--dynamics", "unknown", "--dry-run", code=2)
+        dest = self.cwd / "Profile choices.aims"
+        self.cli(*basic, "--delay", "off", "--chorus", "Roland JUNO-60 II",
+                 "--phaser", "phase-45", "--flanger", "spx-a", "--reverb", "lex-224",
+                 "--dynamics", "la-2a", "--out", dest)
+        doc = json.loads(dest.read_text(encoding="utf-8-sig"))["project"]
+        self.assertEqual(doc["performance_map"]["tempo"][:2], [0, 121.75])
+        track = next(t for t in doc["tracks"] if "AI Chorus" in t["vst_fx_chain"])
+        params = track["vst_fx_parameters"]
+        self.assertNotIn("AI Delay", track["vst_fx_chain"])
+        for effect, circuit in [("AI Chorus", 100/3), ("AI Phaser", 100/3),
+                                ("AI Flanger", 100), ("AI Reverb", 50)]:
+            self.assertAlmostEqual(params[effect]["FX Circuit"], circuit, places=3)
+        self.assertAlmostEqual(params["AI Compressor"]["Dynamics Model"], 100 / 6, places=3)
+        self.cli("render", dest, "--out", "hardware.wav", "--check-signal")
+        self.cli(*basic, "--dynamics", "off", "--out", "dry.aims")
+        dry = json.loads((self.cwd / "dry.aims").read_text(encoding="utf-8-sig"))
+        self.assertTrue(all("AI Compressor" not in t["vst_fx_chain"] for t in dry["project"]["tracks"]))
+
+
+    def test_sparse_melody_over_repeating_kick(self):
+        import math
+        import struct
+
+        # A narrow lead over a descending electronic kick. The kick itself
+        # repeats at a fixed phase, and can mask an alternating melody.
+        source = self.cwd / "Pulses.wav"
+        motif = [67, 71, 74, 76, 74, 71, 67, 64]
+        with wave.open(str(source), "wb") as audio:
+            audio.setparams((2, 2, 22050, 0, "NONE", ""))
+            for beat in range(52):
+                data = bytearray()
+                for i in range(11025):
+                    t = i / 22050
+                    kick = 0.69 * math.sin(2 * math.pi * (45 * t + 11 * (1 - math.exp(-16 * t))))
+                    kick *= max(0, min(1, (0.215 - t) * 23))
+                    kick += 0.05 * math.sin(t * 34000) * math.exp(-140 * t)
+                    age = t % 0.125
+                    key = motif[(beat * 4 + int(t * 8)) % len(motif)]
+                    phase = 2 * math.pi * 440 * 2 ** ((key - 69) / 12) * age
+                    high = (math.sin(phase) + 0.38 * math.sin(2 * phase)) * 0.14
+                    high *= max(0, min(1, age * 200, (0.094 - age) * 65))
+                    data.extend(struct.pack("<hh", int(30000 * (kick + high)), int(30000 * (kick + 0.54 * high))))
+                audio.writeframes(data)
+        dest = self.cwd / "Recovered.aims"
+        self.cli("rebuild", source, "--bpm", 120, "--out", dest)
+        self.cli("validate", dest)
+        tracks = self.cli("inspect", dest, "--raw")["project"]["tracks"]
+        notes = [n for t in tracks if t["instrument"] == "Virus Synth" for n in t["notes"]]
+        expected = {(i, motif[i % len(motif)]) for i in range(208)}
+        observed = {(round(n["start_tick"] / 120), n["pitch"]) for n in notes}
+        self.assertGreaterEqual(len(observed & expected), 120)
+        self.assertLessEqual(len(notes), 230)
+        self.assertTrue(any(t["instrument"] == "AI VEC1 Drum Pads" for t in tracks))
+
+    def test_separate_synth_lines(self):
+        import math
+        import struct
+
+        song = self.cwd / "Two voices.wav"
+        upper = [69, 72, 74, 76, 74, 72, 71, 69]
+        bass = [36, 40, 38, 41, 40, 43, 41, 36]
+        with wave.open(str(song), "wb") as output:
+            output.setparams((2, 2, 44100, 0, "NONE", ""))
+            for left, right in zip(upper, bass):
+                high = 2 * math.pi * 440 * 2 ** ((left - 69) / 12) / 44100
+                low = 2 * math.pi * 440 * 2 ** ((right - 69) / 12) / 44100
+                data = bytearray()
+                for i in range(22050):
+                    env = 10000 * max(0, min(1, i / 280, (17400 - i) / 600))
+                    a = env * (math.sin(high * i) + 0.42 * math.sin(2 * high * i))
+                    b = env * math.sin(low * i)
+                    data.extend(struct.pack("<hh", int(a + 0.48 * b), int(0.48 * a + b)))
+                output.writeframes(data)
+        dest = self.cwd / "Voices.aims"
+        self.cli("rebuild", song, "--no-drums", "--bpm", 120, "--out", dest)
+        self.cli("validate", dest)
+        project = self.cli("inspect", dest, "--raw")["project"]
+        tracks = project["tracks"]
+        self.assertEqual(len(tracks), 2)
+        self.assertEqual([n["pitch"] for n in tracks[0]["notes"]], bass)
+        self.assertEqual([n["pitch"] for n in tracks[1]["notes"]], upper)
+        self.assertGreater(tracks[0]["pan"], 0.1)
+        self.assertLess(tracks[1]["pan"], -0.1)
+        self.assertNotEqual(tracks[0]["vsti_parameters"], tracks[1]["vsti_parameters"])
+        self.assertTrue(all(t["instrument"] == "Virus Synth" and not t["rendered_audio_path"] for t in tracks))
+        self.cli("render", dest, "--out", "Voices.wav", "--check-signal")
+
     def test_discovery(self):
         self.assertIn("stems", self.cli("--help")["help"])
         self.assertEqual(self.cli("--version")["project_version"], 13)
@@ -54,10 +291,12 @@ class Studio(unittest.TestCase):
         self.assertEqual(voices["items"][35]["name"], "Astral Bass")
         self.assertEqual(voices["items"][75]["name"], "Firestarter Voice")
         self.assertEqual(voices["items"][76]["name"], "Firestarter Shout")
+        additional = {"AI Delay": 6, "AI Chorus": 8, "AI Reverb": 8,
+                      "AI Flanger": 3, "AI Phaser": 3, "AI Compressor": 12}
         for item in items:
             if item["kind"] == "effect":
                 expected = 7 if item["id"] == "AI Gated Room" else 6
-                self.assertEqual(self.cli("presets", item["id"])["total"], expected)
+                self.assertEqual(self.cli("presets", item["id"])["total"], expected + additional.get(item["id"], 0))
         self.assertEqual(self.cli("presets", "AI Clean Guitar", "--offset", 2, "--limit", 1)["next_offset"], 3)
         self.assertEqual(self.cli("params", "AI Delay", "--search", "fx mix")["items"][0]["name"], "FX Mix")
         self.cli("params", "unbundled", code=5)
@@ -121,6 +360,18 @@ class Studio(unittest.TestCase):
             self.assertNotEqual(p["AI Delay"]["Delay Feedback"], p["AI Delay #2"]["Delay Feedback"])
             self.assertEqual(p["AI Delay #3"], {})
         self.cli("render", "doubles.aims", "--out", "doubles.wav", "--check-signal")
+
+    def test_stereo_width(self):
+        self.create()
+        for width in (0, 1.38, 2):
+            target = f"width-{width}.aims"
+            self.cli("edit", "test.aims", "--ops", "-", "--out", target,
+                     ops=[dict(op="master", stereo_width=width)])
+            raw = self.cli("inspect", target, "--raw")["project"]
+            self.assertAlmostEqual(raw["stereo_width"], width, places=5)
+        for width in (-0.1, 2.01):
+            self.cli("edit", "test.aims", "--ops", "-", "--out", "bad-width.aims",
+                     ops=[dict(op="master", stereo_width=width)], code=4)
 
     def test_effect_presets(self):
         self.create()

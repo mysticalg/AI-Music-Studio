@@ -142,6 +142,42 @@ void impulses(int hz)
         for(int i=0;i<hz;++i) require(a.getSample(c,i)==b.getSample(c,i),"Free mode changed");
 }
 
+void astral(int hz)
+{
+    Test t(100,hz);
+    t.set("Delay Taps",1);
+    t.set("Delay Left Filter",0);
+    t.set("Delay Right Filter",0);
+    t.set("Delay Feedback",0);
+    t.set("Delay Right Feedback",0);
+    t.set("Timing Division",10);
+    t.set("Delay Right Division",7);
+    t.timing.step=120;
+    t.timing.tempo={{0,121.},{960,137.}};
+    for(int swing:{0,40,80})
+    {
+        t.timing.amount=swing;
+        auto data=t.render(Test::impulse,hz);
+        for(int ch=0;ch<2;++ch)
+        {
+            auto checkTap=[&](int ticks,float expected){
+                double time=t.time(ticks),sum=0,centroid=0;
+                for(int j=roundToInt(time)-6;j<=roundToInt(time)+6;++j)
+                {
+                    sum+=data.getSample(ch,j);
+                    centroid+=j*data.getSample(ch,j);
+                }
+                require(std::abs(sum-expected)<.0006 && std::abs(centroid/sum-time)<.12,
+                        "Astral tap "+String(ticks)+" swing "+String(swing)+" level "+String(sum));
+            };
+            checkTap(ch?240:120,.105f);
+            checkTap(ch?720:360,.385f);
+            checkTap(ch?600:480,.06f);
+        }
+    }
+}
+
+
 void gates(int hz)
 {
     Test t(110,hz);
@@ -203,6 +239,7 @@ void checkGroove()
     for (int rate:{44100,48000,96000})
     {
         impulses(rate);
+        astral(rate);
         gates(rate);
     }
     modulation();
