@@ -97,7 +97,7 @@ Want to hear the new effects first? [Flip between dry keys and stereo echoes](ht
 - Pattern sequencer, piano roll, controller lane, mixer, automation, samples, transport, themes, and floating panels
 - Shared live plugin instances for playback and editor windows, so parameter moves apply directly during playback
 - Native AI compose/settings flow and on-disk activity or HTTP debug logs
-- Audio import to stem-split MIDI tracks through the native File menu when Demucs and the transcription backend are installed
+- **Audio To VST/Midi** is available in this development build. Choose **File → Audio To VST/Midi...** or run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) to estimate editable MIDI parts, instruments and effects from a recording. Review the result by ear. Dense mixes can hide notes and produce extra ones.
 - Static GitHub Pages site in `docs/`
 
 ## Why Mutagen

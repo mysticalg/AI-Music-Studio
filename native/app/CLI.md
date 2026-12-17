@@ -58,9 +58,9 @@ mutagen-cli --json render glass.aims --out glass.wav
 mutagen-cli --json stems glass.aims --out glass-stems
 ```
 
-## Reverse Engineer Audio
+## Audio To VST/Midi
 
-Choose **File → Reverse Engineer Audio...** and select a local recording. Pick the parts, leave the tempo blank for automatic detection or enter a BPM, and choose the effect settings. **Choose destination** saves a separate editable project. Existing files are protected. If the current session has unsaved edits, save those edits before opening the new project.
+Choose **File → Audio To VST/Midi...** and select a local recording. Pick the parts, leave the tempo blank for automatic detection or enter a BPM, and choose the effect settings. **Choose destination** saves a separate editable project. Existing files are protected. If the current session has unsaved edits, save those edits before opening the new project.
 
 The same analysis is available offline from the command line.
 

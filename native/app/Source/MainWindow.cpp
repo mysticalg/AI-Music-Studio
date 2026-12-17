@@ -16807,6 +16807,8 @@ namespace
 {
 // A compact two-column form keeps all six effect selectors visible on
 // small laptop displays. The form belongs to the modal dialog.
+constexpr auto audioToVstMidiTitle = "Audio To VST/Midi";
+
 class ReverseAudioDialog final : public juce::AlertWindow
 {
     struct Form final : juce::Component
@@ -16877,7 +16879,7 @@ class ReverseAudioDialog final : public juce::AlertWindow
     } form;
 public:
     explicit ReverseAudioDialog(const juce::String& name)
-        : juce::AlertWindow("Reverse Engineer Audio",name,juce::AlertWindow::NoIcon)
+        : juce::AlertWindow(audioToVstMidiTitle,name,juce::AlertWindow::NoIcon)
     {
         addCustomComponent(&form);
         addButton("Choose destination",1,juce::KeyPress(juce::KeyPress::returnKey));
@@ -16901,7 +16903,7 @@ class RebuildAudioJob final : public juce::ThreadWithProgressWindow
 public:
     std::function<void(juce::File)> open;
     RebuildAudioJob(juce::File source, juce::File destination, rebuild::Settings options)
-        : ThreadWithProgressWindow("Reverse Engineering Audio", true, false),
+        : ThreadWithProgressWindow(audioToVstMidiTitle, true, false),
           input(source), output(destination), settings(options) {}
 
     void run() override
@@ -16955,7 +16957,7 @@ void StudioShellComponent::promptRebuildAudio()
 {
     using Picker = juce::FileBrowserComponent;
     auto safe = juce::Component::SafePointer<StudioShellComponent>(this);
-    activeFileChooser = std::make_unique<juce::FileChooser>("Reverse Engineer Audio", juce::File(),
+    activeFileChooser = std::make_unique<juce::FileChooser>(audioToVstMidiTitle, juce::File(),
                                                            "*.mp3;*.wav;*.aif;*.aiff;*.flac");
     activeFileChooser->launchAsync(Picker::openMode | Picker::canSelectFiles, [safe](const juce::FileChooser& picker)
     {
@@ -21724,7 +21726,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
             menu.addSeparator();
             menu.addItem(menuFileImportJson, "Import JSON Project...");
             menu.addItem(menuFileImportMidi, "Import MIDI...");
-            menu.addItem(menuFileRebuildAudio, "Reverse Engineer Audio...");
+            menu.addItem(menuFileRebuildAudio, juce::String(audioToVstMidiTitle) + "...");
             menu.addItem(menuFileImportSample, "Import Sample...");
             menu.addSeparator();
             menu.addItem(menuFileExportJson, "Export Project as JSON...");

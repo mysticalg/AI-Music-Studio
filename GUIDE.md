@@ -86,6 +86,12 @@ Set the grid to eighth notes, the tempo to 120 and both sides of Delay to **1/8*
 
 **Settings → Graphics** shows the recent playback update rate. The transport, instrument editors, Spectrum and FX plots target 60 frames per second where the display allows it. On Windows, choose **Direct2D (GPU)** or **Software renderer**. The number reflects updates to the playback display. An overloaded machine can present fewer frames.
 
+## Audio To VST/Midi
+
+In this development build, choose **File → Audio To VST/Midi...** and pick a WAV, MP3, FLAC or AIFF file. Choose the parts and effects you want to estimate. Leave the tempo blank to let Mutagen estimate it or enter a known BPM. Use **Choose destination** to save a new `.aims` project.
+
+Solo the tracks, correct the notes and try a different VST instrument. This is an estimate of the performance. The original session settings cannot be recovered from the mix, and overlapping sounds can lead to missing or extra notes. The project contains no source recording. See [the CLI guide](native/app/CLI.md#audio-to-vstmidi) for the offline `rebuild` command.
+
 For **Extract Audio Stems**, install Demucs separately. Mutagen asks that Python environment whether PyTorch can use a compatible GPU. On failure it retries the separation on the CPU in a fresh output directory. The Activity Log records the processor used. Synths and live effects continue running on the audio engine.
 
 ## What Mutagen includes
