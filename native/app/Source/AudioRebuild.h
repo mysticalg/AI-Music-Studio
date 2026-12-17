@@ -12,6 +12,7 @@
 #include <cmath>
 #include <stdexcept>
 #include "Fingerprint.h"
+#include "ImportTiming.h"
 
 // Offline transcription. All times are measured from the first decoded frame.
 // No source path, samples, model downloads or third-party instruments in a project.
@@ -154,14 +155,16 @@ struct Part
 #include "GrooveArrange.h"
 namespace aims::rebuild
 {
-inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, const Progress &fn,
-                               std::vector<float> &pulseAudio, Audio &pcm)
+inline std::vector<Slice> scan(juce::AudioFormatReader &reader, const ImportTiming &timing, double seconds,
+                               const Progress &fn, std::vector<float> &pulseAudio, Audio &pcm)
 {
     int count = (int)std::ceil(seconds * 100);
     std::vector<Slice> frames((size_t)count);
     Spectrum spec;
     std::array<float, 960> before{};
     const auto rate = reader.sampleRate;
+    juce::AudioBuffer<float> carry;
+    juce::int64 nextSample = 0;
     // Fixed-memory input blocks with overlap for the 120 ms analysis window.
     for (int start = 0; start < count; start += 800)
     {
@@ -172,10 +175,8 @@ inline std::vector<Slice> scan(juce::AudioFormatReader &reader, double seconds, 
         int size = (int)std::ceil(len * rate / 100.) + margin * 2 + 32;
         juce::AudioBuffer<float> data(2, size);
         data.clear();
-        int left = (int)std::max<juce::int64>(0, margin - origin);
-        int available = (int)std::min<juce::int64>(size - left, reader.lengthInSamples - origin + margin - left);
-        expect(available > 0 && reader.read(&data, left, available, origin - margin + left, true, true),
-               "Cannot decode this audio file.");
+        expect(importRead(reader, data, origin - margin, timing.start, timing.length, carry, nextSample,
+                          2 * margin + 32), "Cannot decode this audio file.");
         const auto *l = data.getReadPointer(0);
         const auto *r = reader.numChannels == 1 ? l : data.getReadPointer(1);
         std::vector<float> y((size_t)(std::ceil(len * fs / 100.) + 1700));
@@ -521,13 +522,14 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                reader->numChannels <= 2,
            "Use a mono or stereo recording at 8 to 192 kHz.");
     Estimate result;
-    result.seconds = reader->lengthInSamples / reader->sampleRate;
+    const auto timing = importTiming(in, *reader);
+    result.seconds = timing.length / reader->sampleRate;
     expect(result.seconds >= .5 && result.seconds <= 1800,
            "Choose a recording from half a second to 30 minutes long.");
     std::vector<float> pulseAudio;
     Audio pcm;
     pcm.init(result.seconds, reader->numChannels == 2);
-    auto frames = scan(*reader, result.seconds, fn, pulseAudio, pcm);
+    auto frames = scan(*reader, timing, result.seconds, fn, pulseAudio, pcm);
     reader.reset();
     int n = (int)frames.size();
     std::vector<double> energy, bottom, air, mid;

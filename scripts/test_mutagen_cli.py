@@ -118,6 +118,62 @@ class Studio(unittest.TestCase):
         self.assertAlmostEqual(match["left_ms"], 309, delta=.2)
         self.assertAlmostEqual(match["right_ms"], 627, delta=.2)
 
+    def test_mp3_timing(self):
+        """Compare real MP3 imports with an equivalent PCM phrase, when FFmpeg is available."""
+        import array
+        import math
+        import shutil
+        import statistics
+
+        encoder = shutil.which("ffmpeg")
+        if not encoder:
+            self.skipTest("The optional MP3 timing fixture uses FFmpeg")
+        rate = 48000
+        source = self.cwd / "Notes at block boundaries.wav"
+        data = array.array("h", [0]) * (rate * 18)
+        pitches = (67, 71, 74, 76, 74, 71, 67, 64)
+        for j in range(35):
+            hz = 440 * 2 ** ((pitches[j % len(pitches)] - 69) / 12)
+            start = rate // 5 + j * (rate // 2)
+            for k in range(rate // 3):
+                env = min(1., k / 120.) * (1 - k / (rate // 3))
+                data[start + k] = int(12800 * env * math.sin(k * 2 * math.pi * hz / rate))
+        if sys.byteorder == "big":
+            data.byteswap()
+        with wave.open(str(source), "wb") as f:
+            f.setparams((1, 2, rate, 0, "NONE", ""))
+            f.writeframes(data.tobytes())
+
+        def starts(audio):
+            dest = self.cwd / (audio.name + ".aims")
+            result = self.cli("rebuild", audio, "--bpm", 120, "--no-drums", "--no-harmony", "--out", dest)
+            notes = json.loads(dest.read_text(encoding="utf-8-sig"))["project"]["tracks"]
+            return result["seconds"], [(n["pitch"], n["start_tick"]) for t in notes for n in t["notes"]]
+
+        duration, ref = starts(source)
+        self.assertGreater(len(ref), 14)
+        for desc, args, gapless in [
+                ("mono", ["-ar", "48000", "-b:a", "128k"], True),
+                ("stereo", ["-ar", "44100", "-ac", "2", "-q:a", "3"], True),
+                ("low-rate", ["-ar", "22050", "-b:a", "96k"], True),
+                ("untagged", ["-ar", "44100", "-q:a", "4", "-write_xing", "0"], False)]:
+            with self.subTest(format=desc):
+                path = self.cwd / (desc + ".mp3")
+                process = subprocess.run([encoder, "-v", "error", "-nostdin", "-i", source, "-c:a",
+                                          "libmp3lame", "-threads", "1", *args, path], capture_output=True,
+                                         creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0), timeout=120)
+                if b"Unknown encoder" in process.stderr:
+                    self.skipTest("The optional MP3 timing fixture requires an MP3 encoder")
+                self.assertEqual(process.returncode, 0, process.stderr[:500])
+                seconds, found = starts(path)
+                self.assertAlmostEqual(seconds, duration, delta=.003 if gapless else .09)
+                if gapless:
+                    for lo, hi in [(0, 8), (8, 16), (16, 18)]:
+                        offsets = [min((abs(tick - t) for p, t in found if p == pitch), default=960)
+                                   for pitch, tick in ref if lo * 960 <= tick < hi * 960]
+                        self.assertTrue(offsets)
+                        self.assertLessEqual(statistics.median(offsets), 12)
+
     def test_hardware_choices(self):
         import math
         import struct
