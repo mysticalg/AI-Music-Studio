@@ -7,6 +7,7 @@
 #include "PersonalPads.h"
 #include "KickResponse.h"
 #include "../../../plugins/AdvancedVSTi/Source/PercussionModel.h"
+#include "../../../plugins/AdvancedVSTi/Source/DrumModes.h"
 #include "DrumResponses.h"
 #include "DrumResonance.h"
 #include "PresetMatch.h"
@@ -1746,6 +1747,7 @@ Parameters sculpt(const Line& part,const Trial& voice,float amount)
 #include "RoomMatch.h"
 #include "EnvelopeMatch.h"
 #include "SpectralSearch.h"
+#include "TextureMatch.h"
 } // namespace
 
 // The dry preset search compares a whole passage at once. For fast
@@ -3320,6 +3322,14 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
 #include "ChoirLayer.h"
 #include "KeyboardParts.h"
 #include "CymbalResponse.h"
+
+bool matchTexture(const Signal& pcm,const Selection& options,Arrangement& song,const Report& progress)
+{
+    if(!options.audition || options.solo || !options.harmony || options.drumsOnly ||
+       options.instrument>=0 || options.requested.custom || options.requested.program>=0 ||
+       !options.library.empty() || song.individual || song.pureTone || song.adagio)return false;
+    return texture::choose(pcm,song,progress);
+}
 
 // Validate the continuous-tone interpretation by rendering the actual
 // installed patches. Compare both orchestrations on identical passages,

@@ -920,6 +920,7 @@ Signal::Signal(double seconds, double inputRate, bool stereo, bool detail)
     : mid(size_t(std::ceil(rate * seconds))), side(stereo ? mid.size() : 0),
       fullBand((mid.size()+hop-1)/hop),
       treble(detail && inputRate>=24000. ? (mid.size()+31)/32 : 0),
+      upper(detail && inputRate>=22050. && inputRate<=192000. ? fullBand.size() : 0),
       sourceRate(inputRate), radius(int(std::ceil(7. * std::max(1., inputRate / rate)))),
       phases(size_t(phasesCount * radius * 2))
 {
@@ -943,6 +944,51 @@ Signal::Signal(double seconds, double inputRate, bool stereo, bool detail)
             filter[tap] /= float(total);
     }
 }
+
+// The 16 kHz signal used to find notes cannot represent a high
+// violin's upper partials. Keep a small list of peaks from the original
+// sample rate for each 20 ms interval. No full-rate waveform is retained.
+struct UpperPeaks
+{
+    juce::dsp::FFT fft;
+    std::vector<float> data,window;
+    explicit UpperPeaks(int size)
+        : fft(juce::roundToInt(std::log2(double(size)))),data(size_t(2*size)),window(size_t(size))
+    {
+        for(int i=0;i<size;++i)window[size_t(i)]=.5f-.5f*std::cos(float(2*pi*i/size));
+    }
+
+    void read(Signal::Highlights& result,const float* left,const float* right,int n,double hz)
+    {
+        const int size=fft.getSize();
+        if(n<96 || n>size)return;
+        for(int k=0;k<n;++k)
+            data[size_t(k)]=.5f*(left[k]+right[k])*window[size_t((k*size)/n)];
+        std::fill(data.begin()+n,data.end(),0.f);
+        fft.performFrequencyOnlyForwardTransform(data.data(),true);
+        const float step=float(hz/size);
+        const auto end=std::min(size/2-1,int(19500.f/step));
+        for(int k=int(6700.f/step);k<end;++k)
+        {
+            const auto m=data[size_t(k)];
+            if(m<1.e-6f || m<=data[size_t(k-1)] || m<data[size_t(k+1)])continue;
+            // Parabolic interpolation in log amplitude reduces the
+            // dependence on a partial's position between FFT bins.
+            const float l=std::log(std::max(1.e-8f,data[size_t(k-1)]/m));
+            const float r=std::log(std::max(1.e-8f,data[size_t(k+1)]/m));
+            const float delta=.5f*(l-r)/std::min(-1.e-8f,l+r);
+            const float level=(4.f*m/n)*std::exp(.25f*delta*(r-l));
+            if(level<=result.back().level)continue;
+            size_t j=result.size()-1;
+            while(j && level>result[j-1].level)
+            {
+                result[j]=result[j-1];
+                --j;
+            }
+            result[j]={(k+delta)*step,level};
+        }
+    }
+};
 
 // The caller supplies the same 85 ms read margin used by the timing pass.
 void Signal::append(const float* left, const float* right, int first, int count)
@@ -978,6 +1024,8 @@ void Signal::append(const float* left, const float* right, int first, int count)
         }
     };
     HighPass sheen(sourceRate,7450.),air(sourceRate,11200.);
+    std::unique_ptr<UpperPeaks> high;
+    if(!upper.empty())high=std::make_unique<UpperPeaks>(juce::nextPowerOfTwo(int(std::ceil(hop*sourceRate/rate))));
     // Pre-roll only on the source reader, which supplies a wide overlap.
     if(first>0)
         for(int j=-128;j<0;++j)
@@ -1028,6 +1076,8 @@ void Signal::append(const float* left, const float* right, int first, int count)
                 }
             }
         }
+        if(high && h>1.e-7*(m+s) && h>1.e-14)
+            high->read(upper[size_t((first+j)/hop)],left+a,right+a,b-a,sourceRate);
         const double scale=.5/std::max(1,b-a);
         fullBand[size_t((first+j)/hop)]={float(std::sqrt(.5*m*scale)),float(std::sqrt(.5*s*scale)),
                     float(std::sqrt(std::max(0.,h-v)*scale)),float(std::sqrt(v*scale)),

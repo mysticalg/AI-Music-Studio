@@ -16,11 +16,13 @@ Download an **.aims** file beside any song on the [demo player](https://mystical
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.14 · Audio To VST/Midi
+## Mutagen 0.4.15 · Audio To VST/Midi
 
 This source tree includes the revised importer. The downloads above are for 0.4.9.
 
-In 0.4.14, the **Adagio** page of AI Strings can play long stereo takes from real violin, viola and cello sections. Adjust **Concert mics** and **Bow release** to hear the players and the end of each stroke. The importer follows changes in bow pressure and can separate a plucked keyboard accompaniment from sustained strings.
+In 0.4.15, **Auto** can split a busy electronic accompaniment into editable lead lines and a filtered noise layer. The importer compares both arrangements through the actual instruments. Open **Texture** in AI Lead Synth to follow the sound through a sweep. **Resonance** on AI VEC1 Drum Pads shapes the ring of a hit. Import also handles MP3s with zero padding after the ID3 tag. See [editing an electronic mix](native/app/AudioRebuild.md#edits-for-an-electronic-mix).
+
+The **Adagio** page of AI Strings can play long stereo takes from real violin, viola and cello sections. Adjust **Concert mics** and **Bow release** to hear the players and the end of each stroke. The importer follows changes in bow pressure and can separate a plucked keyboard accompaniment from sustained strings.
 
 For a single player, choose **AI Violin → Match → Recorded Solo Violin**. The **Solo bow** page uses 22 stereo performances. Raise **Pitch follow** when the part has its own pitch automation. Leave it down to hear the recorded vibrato.
 
@@ -179,13 +181,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.14
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.15
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.14
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.15
 ```
 
 The Windows build includes 26 instruments, 213 programs, 46 recorded voices, 14 effects, ten editable songs, 12 embedded kit configurations and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.

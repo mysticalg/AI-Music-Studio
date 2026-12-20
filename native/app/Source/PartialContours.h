@@ -11,7 +11,10 @@
 namespace aims::rebuild::performance::partials
 {
 inline constexpr int numbers[]{1,2,3,4,5,6,7,8,9,10,11,12,16,20};
-using Levels=std::array<float,std::size(numbers)>;
+// Keep the four continuous modes free for bells and mallets. For
+// strings and winds they can supply missing upper harmonics instead.
+inline constexpr int extra[]{13,14,15,17,18,19};
+using Levels=std::array<float,std::size(numbers)+std::size(extra)>;
 struct Frame
 {
     int ms=0;
@@ -19,12 +22,12 @@ struct Frame
     float clarity=0,energy=0;
 };
 
-inline Frame analyse(const Signal& pcm,int ms,int key,float stretch)
+inline Frame analyse(const Signal& pcm,int ms,int key,float stretch,bool upper)
 {
     Frame result;
     result.ms=ms;
     const auto centre=ms*16;
-    auto tuning=pitch::measure(pcm,centre,key);
+    auto tuning=upper?pitch::harmonicPitch<7>(pcm,centre,key):pitch::measure(pcm,centre,key);
     const auto offset=tuning.reliability>.12f?std::clamp(tuning.offset,-.68f,.68f):0.f;
     const double hz=440.*std::exp2((key-69+offset)/12.);
     // At low pitches the fundamental requires more time to resolve.
@@ -52,9 +55,28 @@ inline Frame analyse(const Signal& pcm,int ms,int key,float stretch)
     float peak=0;
     for(size_t k=0;k<result.weights.size();++k)
     {
-        const auto h=numbers[k];
-        const auto tone=hz*h*std::sqrt(1.+.0018*stretch*stretch*(h*h-1));
-        if(tone>rate*.466)break;
+        const bool fixed=k<std::size(numbers);
+        if(!fixed && !upper)break;
+        const auto h=fixed?numbers[k]:extra[k-std::size(numbers)];
+        const auto tone=hz*h*(fixed?std::sqrt(1.+.0018*stretch*stretch*(h*h-1)):1.);
+        if(upper && tone>7020. && !pcm.upper.empty())
+        {
+            const auto t=size_t(ms/20);
+            if(t<pcm.upper.size())
+            {
+                const float width=std::min(float(.23*hz),std::max(44.f,float(.012*tone)));
+                float magnitude=0.f;
+                for(auto [frequency,level]:pcm.upper[t])
+                {
+                    if(level==0)break;
+                    const auto gap=float(std::abs(frequency-tone))/width;
+                    if(gap<1.f)magnitude=std::max(magnitude,level*(1.f-gap*gap));
+                }
+                result.weights[k]=std::min(.9f,magnitude*.7071068f/result.energy);
+            }
+            continue;
+        }
+        if(tone>rate*.466)continue;
         const auto omega=tone*(2*std::numbers::pi/rate);
         const auto cs=std::cos(omega),sn=std::sin(omega);
         double u=1,v=0,re=0,im=0;
@@ -186,7 +208,8 @@ inline overtones::Fit follow(const Signal& pcm,const Line& part)
     // A large stretch calibrated on one note may incorrectly remove
     // a high partial on an instrument that is less inharmonic elsewhere.
     const float stretch=std::min(part.fingerprint.stretch,part.family==piano?.29f:.075f);
-    std::array<Line::Curve,std::size(numbers)> curves;
+    const auto upper=part.family==violin || part.family==strings || isWind(part.family);
+    std::array<Line::Curve,std::tuple_size_v<Levels>> curves;
     float quality=0;
     size_t measured=0;
     std::vector<Frame> frames;
@@ -201,7 +224,7 @@ inline overtones::Fit follow(const Signal& pcm,const Line& part)
         if(n.slide || end<=start || n.confidence<.35f)continue;
         for(int t=start;t<end;t+=step)
         {
-            const auto y=analyse(pcm,t,n.key,stretch);
+            const auto y=analyse(pcm,t,n.key,stretch,upper);
             if(y.energy<.000013f || y.clarity<.245f)continue;
             peak=std::max(peak,y.energy);
             frames.push_back(y);
@@ -237,7 +260,7 @@ inline overtones::Fit follow(const Signal& pcm,const Line& part)
         }
     }
     if(measured<2 || measured*5<part.notes.size()*4 || quality<.61f*measured)return result;
-    for(size_t k=0;k<curves.size();++k)
+    for(size_t k=0;k<std::size(numbers);++k)
     {
         auto& curve=curves[k];
         const auto [a,b]=std::minmax_element(curve.begin(),curve.end(),[](auto& x,auto& y){
@@ -255,7 +278,33 @@ inline overtones::Fit follow(const Signal& pcm,const Line& part)
     result.params["Match Stretch"]=100.f*stretch;
     result.params["Match Damping"]=0.f;
     result.params["Match Sub"]=0.f;
-    modes(result,pcm,part);
+    if(upper)
+    {
+        // Use one fixed ratio per mode for the whole phrase. Changing
+        // a sounding resonator's frequency at note boundaries would
+        // bend the previous release into the new attack.
+        std::array<double,std::size(extra)> power{};
+        for(size_t i=0;i<power.size();++i)
+        {
+            const auto& lane=curves[std::size(numbers)+i];
+            for(auto [time,gain]:lane)power[i]+=gain*gain;
+            power[i]/=lane.size();
+        }
+        for(int i=0;i<4;++i)
+        {
+            const auto peak=std::max_element(power.begin(),power.end());
+            if(*peak<.24)break;
+            const auto k=size_t(peak-power.begin());
+            *peak=0;
+            auto& lane=curves[std::size(numbers)+k];
+            const auto prefix="Mode "+std::to_string(i+1);
+            thin(lane,.7f);
+            result.params[prefix+" Ratio"]=5.f*(extra[k]-.5f);
+            result.params[prefix+" Level"]=lane.front().second;
+            if(lane.size()>1)result.motion[prefix+" Level"]=std::move(lane);
+        }
+    }
+    else modes(result,pcm,part);
     return result;
 }
 // An analysed sustain has no key click, bow friction or chiff of its own.

@@ -5,6 +5,8 @@
 namespace spectral
 {
 #include "PercussionFit.h"
+#include "ResonanceFit.h"
+#include "ShortKickFit.h"
 constexpr int shortSize=256,longSize=2048;
 constexpr int bandsPerFrame=shortSize+longSize/2+2;
 using Spectrum=std::vector<float>;
@@ -103,6 +105,8 @@ struct Fit
                even<best.even+.0015 && odd<best.odd+.0015;
     }
 };
+
+#include "BowFrictionFit.h"
 
 inline Spectrum component(const Spectrum& original,const Trials& parts,const Solution& mix,size_t index)
 {
@@ -305,6 +309,7 @@ struct Patch
     Parameters controls;
     std::vector<Insert> rack;
     Line::Curve sweep;
+    std::map<std::string,Line::Curve> movement;
 };
 
 inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& options,
@@ -357,10 +362,13 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
         const bool synth=family==lead || family==pad || family==bassSynth ||
                          family==pluck || family==stringSynth || family==virus || family==acid;
         const auto adjusted=shape(part,voice,profile,objective,regions);
-        Patch winner{part.parameters,part.presetInserts,{}};
+        Patch winner{part.parameters,part.presetInserts,{},{}};
+        const auto modes=striking::analyse(pcm,part,dials);
+        const auto thumps=shortKick::candidates(pcm,part,dials);
+        const int rounds=2+int(modes.size())*2+int(!thumps.empty());
         const Movement motion(regions,part,voice,objective,solo && synth);
         int attempts=0;
-        for(int round=0;round<2;++round)
+        for(int round=0;round<rounds;++round)
         {
             std::deque<Patch> patches;
             auto get=[&](const std::string& name)
@@ -377,7 +385,59 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
                         patch.controls[name]=cap(v,0.f,100.f);
                 if(patch.controls!=winner.controls)patches.push_back(std::move(patch));
             };
-            if(part.drums)
+            if(!thumps.empty() && round==rounds-1)
+            {
+                for(auto kick:thumps)
+                {
+                    if(dials.count("Bassdrum C Ring"))kick["Bassdrum C Ring"]=0.f;
+                    propose(kick);
+                }
+            }
+            else if(round>=2)
+            {
+                // Keep the unmodified kit in the comparison. Measure
+                // dry blend, gain and damping, then try strike dynamics.
+                const auto& bank=modes[size_t(round-2)/2];
+                if(round%2)
+                {
+                    // Try the measured accent and overtone changes on the
+                    // actual winning tuning, decay, gain and blend.
+                    const auto gain=striking::ring::control(bank.slot,1).name;
+                    if(!winner.controls.count(gain))continue;
+                    auto dynamic=winner;
+                    if(!bank.relativeGain.empty())
+                    {
+                        auto& curve=dynamic.movement[gain];
+                        for(auto [time,value]:bank.relativeGain)
+                            curve.emplace_back(time,cap(winner.controls.at(gain)*value,0.f,100.f));
+                        patches.push_back(dynamic);
+                    }
+                    if(!bank.movement.empty())
+                    {
+                        auto animated=winner;
+                        animated.movement.insert(bank.movement.begin(),bank.movement.end());
+                        patches.push_back(std::move(animated));
+                        if(!bank.relativeGain.empty())
+                        {
+                            dynamic.movement.insert(bank.movement.begin(),bank.movement.end());
+                            patches.push_back(std::move(dynamic));
+                        }
+                    }
+                }
+                else
+                {
+                    for(float level:{.69f,1.f,1.37f})
+                    {
+                        auto candidate=winner;
+                        bank.apply(candidate.controls,1.f,level,1.f);
+                        patches.push_back(std::move(candidate));
+                    }
+                    auto shortTail=winner;
+                    bank.apply(shortTail.controls,.86f,1.18f,.74f);
+                    patches.push_back(std::move(shortTail));
+                }
+            }
+            else if(part.drums)
             {
                 if(!round)propose(adjusted);
                 const auto drums=percussionPatch(analysis,part,dials,round!=0,100.f);
@@ -495,16 +555,17 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
             for(auto& patch:patches)
             {
                 const Line* line=&part;
-                if(!patch.sweep.empty())
+                if(!patch.sweep.empty() || !patch.movement.empty())
                 {
                     auto& changed=changes.emplace_back(part);
-                    changed.motion["Cutoff"]=patch.sweep;
+                    if(!patch.sweep.empty())changed.motion["Cutoff"]=patch.sweep;
+                    changed.motion.insert(patch.movement.begin(),patch.movement.end());
                     line=&changed;
                 }
                 batch.add(*line,part.program,patch.controls,&patch.rack);
             }
             auto candidates=batch.listen(regions,[&](double p){
-                if(report)report(.10+.90*(index+.50*(round+p))/count);
+                if(report)report(.10+.90*(index+(round+p)/rounds)/count);
             },measurePreview);
             attempts+=int(candidates.size());
             for(size_t j=0;j<candidates.size();++j)
@@ -521,11 +582,16 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
         part.spectralTrials=attempts;
         part.spectralBefore=float(start.total);
         part.spectralAfter=part.spectralBefore;
-        if(!best.beats(start))continue;
-        part.spectralAfter=float(best.total);
-        part.parameters=std::move(winner.controls);
-        part.presetInserts=std::move(winner.rack);
-        if(!winner.sweep.empty())part.motion["Cutoff"]=std::move(winner.sweep);
+        const bool changed=best.beats(start);
+        if(changed)
+        {
+            part.spectralAfter=float(best.total);
+            part.parameters=std::move(winner.controls);
+            part.presetInserts=std::move(winner.rack);
+            if(!winner.sweep.empty())part.motion["Cutoff"]=std::move(winner.sweep);
+            part.motion.merge(winner.movement);
+        }
+        if(solo)friction::match(part,dials,mask,voice.magnitudes,regions,measurePreview,changed);
     }
     if(report)report(1.);
 }

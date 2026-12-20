@@ -94,7 +94,7 @@ For sustained strings, select an **Adagio** fingerprint on **AI Strings**. In it
 
 For an exposed melody, choose **Recorded Solo Violin** on the Match page of **AI Violin**. On **Solo bow**, start with **Vibrato** down. **Pitch follow** lets an imported pitch curve take over from the vibrato on the recording. Try **Pressure** to choose a lighter or stronger attack, then **Legato** to ease the next note into a phrase.
 
-Mutagen 0.4.14 compares individual parts of a recording to the bundled VST instruments. Leave effects on Auto for the final playback comparison. For an orchestral sound, try **AI Choir / Full Ahs** or **Symphonic Oohs**, then adjust Choir Depth and Vowel in the instrument editor. Auto can separate full mixes locally. Pick **Solo instrument / Auto** or **Drums only** for an exposed part. Use **Tone fingerprint** for a particular sound, or choose a pitched instrument and fill in **Save solo tone as** to learn one. See the [import guide](native/app/AudioRebuild.md) for tips, optional Demucs setup and credits.
+Mutagen 0.4.15 compares individual parts of a recording to the bundled VST instruments. Leave effects on Auto for the final playback comparison. For an orchestral sound, try **AI Choir / Full Ahs** or **Symphonic Oohs**, then adjust Choir Depth and Vowel in the instrument editor. Auto can separate full mixes locally. Pick **Solo instrument / Auto** or **Drums only** for an exposed part. Use **Tone fingerprint** for a particular sound, or choose a pitched instrument and fill in **Save solo tone as** to learn one. See the [import guide](native/app/AudioRebuild.md) for tips, optional Demucs setup and credits.
 
 Choose **File → Audio To VST/Midi...** and pick a WAV, MP3, FLAC or AIFF file. Select the parts and effects to estimate. Leave the tempo blank for automatic detection or enter a known BPM. Choose **Open in sequencer**. Mutagen prompts you about unsaved edits before replacing your arrangement. The result opens as a new, unsaved project. Choose **Save** to keep it as an `.aims` file.
 
@@ -114,7 +114,7 @@ For **Extract Audio Stems**, install Demucs separately. Mutagen asks that Python
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Mutagen 0.4.14 includes ten editable songs, 26 instruments with 213 programs, 46 recorded voices, 14 effects, 12 embedded kit configurations and the Studio Kit with 59 original samples
+- Mutagen 0.4.15 includes ten editable songs, 26 instruments with 213 programs, 46 recorded voices, 14 effects, 12 embedded kit configurations and the Studio Kit with 59 original samples
 
 ## Build from source on Windows
 

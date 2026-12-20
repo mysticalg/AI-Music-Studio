@@ -33,8 +33,21 @@ inline ImportTiming importTiming(const juce::File& file, const juce::AudioFormat
         if (h[3] == 4 && (h[5] & 16) != 0)
             offset += 10;
     }
-    if (!input.setPosition(offset) || input.read(h.data(), (int)h.size()) != (int)h.size())
-        return range;
+    // Some taggers leave a zero-filled gap between the declared ID3
+    // size and the first MPEG frame. Count the actual frames instead of
+    // letting the reader estimate the duration from the file byte size.
+    // Only skip a bounded prefix of zeroes, never a damaged audio packet.
+    const auto limit = offset + 1024 * 1024;
+    for (;;)
+    {
+        if (!input.setPosition(offset) || input.read(h.data(), (int)h.size()) != (int)h.size())
+            return range;
+        if (h.front() != 0)
+            break;
+        offset += std::find_if(h.begin(), h.end(), [](auto byte) { return byte != 0; }) - h.begin();
+        if (offset > limit)
+            return range;
+    }
     const int version = (h[1] >> 3) & 3;
     if (h[0] != 255 || (h[1] & 224) != 224 || version == 1 || ((h[1] >> 1) & 3) != 1)
         return range;

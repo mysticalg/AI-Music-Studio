@@ -37,6 +37,9 @@ struct Signal
     // attacks. A 20 ms frame can put the whole hit in a single bin.
     struct Top {float level=0,brightness=0,position=0;};
     std::vector<Top> treble;
+    struct PeakLevel { float hz=0,level=0; };
+    using Highlights=std::array<PeakLevel,12>;
+    std::vector<Highlights> upper;
     double sourceRate;
 private:
     int radius;

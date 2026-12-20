@@ -339,7 +339,10 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
     // The rejected vocal stem and drum attacks must not seed pitches
     // in the harmonic comparison. Sum each original tonal stem once,
     // before any further subdivision of the accompaniment.
-    std::unique_ptr<performance::Signal> instrumental;
+    std::unique_ptr<performance::Signal> instrumental,other;
+    const auto wantsTexture=settings.audition && !pair && session.method!="native" &&
+        selected.drums && selected.harmony && !selected.solo && selected.instrument<0 &&
+        !selected.requested.custom && selected.library.empty() && result.seconds<=1800.;
     // A muted singer must not make the instrumental faders follow a
     // sung phrase. Sum the retained parent stems on their common clock.
     // Never open a disabled stem or count its children a second time.
@@ -401,6 +404,11 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
             set("status","quiet");
             continue;
         }
+        // Keep the original accompaniment as the comparison target even
+        // if the first arrangement divides it by estimated instrument.
+        if(wantsTexture && !task.child && source.name=="other" && relative>=-23. &&
+           std::any_of(combined.lines.begin(),combined.lines.end(),[](const auto& line){return line.drums;}))
+            other=std::make_unique<performance::Signal>(signal);
         if(kept && !task.child)
         {
             for(size_t j=0;j<std::min(kept->mid.size(),signal.mid.size());++j)
@@ -895,9 +903,36 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
         combined.genre=grooveStyle;
         combined.genreSupport=grooveSupport;
     }
-    if(instrumental && !matchedEnsemble && performance::matchSustains(*instrumental,target,selection,combined,[&](double p){
-        progress(fn,.84+.012*p,"Checking sustained layers against the original mix");
-    }))result.separationNote+=" Matched sustained harmonies across instrumental stems.";
+    const bool sustained=instrumental && !matchedEnsemble && performance::matchSustains(*instrumental,target,selection,combined,[&](double p){
+        progress(fn,.84+.008*p,"Checking sustained layers against the original mix");
+    });
+    if(sustained)result.separationNote+=" Matched sustained harmonies across instrumental stems.";
+    if(other && !sustained && !matchedEnsemble && !keyboard &&
+       performance::matchTexture(*other,selected,combined,[&](double p){
+           progress(fn,.848+.004*p,"Auditioning pitched and noise layers against the accompaniment");
+       }))
+    {
+        result.separationNote+=" Matched moving tones and noise with editable synth layers.";
+        for(auto& info:result.stemInfo)
+        {
+            const auto name=info["stem"].toString();
+            if(name.startsWith("other / "))
+                info.getDynamicObject()->setProperty("status","alternative");
+            if(name!="other")continue;
+            int count=0,notes=0;
+            for(const auto& line:combined.lines)if(line.stem=="other")
+            {
+                ++count;
+                notes+=int(line.notes.size());
+                info.getDynamicObject()->setProperty("source_fit",line.similarity);
+            }
+            info.getDynamicObject()->setProperty("tracks",count);
+            info.getDynamicObject()->setProperty("notes",notes);
+            info.getDynamicObject()->setProperty("status","analysed");
+            info.getDynamicObject()->setProperty("texture_selected",true);
+        }
+    }
+    other.reset();
     const bool choirLayer=automatic && skippedVocal && kept && !matchedEnsemble &&
         performance::matchChoir(*kept,mix,selected,combined,[&](double p){
             progress(fn,.852+.006*p,"Checking for sustained choir chords");

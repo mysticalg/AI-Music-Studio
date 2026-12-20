@@ -88,6 +88,8 @@ Auto checks for exposed instruments and separates layered arrangements before an
 
 The `--separation` options are `auto`, `native`, `demucs-4`, `demucs-6` and `off`. A separate source requires Auto in Parts. Use `--stem-folder DIR` to supply aligned WAV or FLAC stems called drums, bass, piano, guitar, other or vocals. `--skip-vocals` omits the isolated vocals stem when available. `--quick` skips automatic separation and the more expensive auditions. `--progress` reports elapsed time and stage to stderr.
 
+If an entry in `source_parts` has `texture_selected: true`, that stem was rebuilt with AI Lead Synth. Solo its pitched parts and swept noise separately. The lead entries in `instrument_matches` share the same `spectral_search` result. Its before and after losses measure the two arrangements on the same audition windows. Lower is closer. Use `scripts/compare_rebuild.py` on the rendered WAV for that check.
+
 Read `genre_hint`, `separation`, `separation_detail`, `source_parts` and `instrument_matches` in the JSON result to inspect choices, competing presets, measured partials, adjustments, audition results and automation. See the [import guide](AudioRebuild.md) for setup, interpretation and credits.
 
 For automatic arrangements with the playback check enabled, `render_feedback` reports the measured `before` mix and, when tested, the `trial` mix. The `accepted` flag tells you which mix is in the project. The errors are in dB. Smaller values indicate closer agreement on 10 ms dynamics, longer phrases, spectral balance, width and overall level. These are measurements of the rendered project. `audition_fit` is the earlier estimate from individual instrument previews. Use `--quick` to skip auditioning.
@@ -260,7 +262,7 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 `--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
 
 ```json
-{"schema":1,"ok":true,"data":{"version":"0.4.14","project_version":13}}
+{"schema":1,"ok":true,"data":{"version":"0.4.15","project_version":13}}
 ```
 
 ```json

@@ -252,6 +252,7 @@ bool matchChoir(const Signal&,const Analysis&,const Selection&,Arrangement&,cons
 bool matchEnsemble(const Signal&,const Analysis&,const Selection&,const Arrangement&,Arrangement&,const Report&);
 bool matchCymbals(const Signal&,const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 bool matchKeyboard(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
+bool matchTexture(const Signal&,const Selection&,Arrangement&,const Report&);
 bool matchSustains(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 namespace adagio { bool arrange(const Signal&,const Selection&,Arrangement&,const Report&); }
 void master(const Analysis&, Arrangement&, const Report&);

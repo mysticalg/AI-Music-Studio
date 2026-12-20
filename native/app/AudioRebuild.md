@@ -34,6 +34,16 @@ When you leave the instrument and effects on Auto, eligible arrangements get a f
 
 Mastering, sidechain compression, doubled parts and room reflections make the original patch and note lengths ambiguous. A good level or spectrum match can still have a wrong note or instrument. Listen to the transitions with the drums enabled and solo any unclear part before editing it.
 
+### Edits for an electronic mix
+
+Use **Auto** with drums, harmony and instrument auditions enabled. For a separated mix, Mutagen tests a second arrangement for the accompaniment when there is a clear beat. It follows up to three pitched lines, then checks how much of the sound remains as moving noise. It compares real plug-in renders on the same passages and keeps the new arrangement only when the spectrum improves. A different instrument can win for a different section of the same song. Quick import, a locked instrument or a specific fingerprint skips this comparison.
+
+If you see multiple **AI Lead Synth** tracks, solo them one at a time. Edit the phrase in the note editor. Use **Pitch Offset** for a slide, **Lead Expression** for the shape of the note and **Lead Pan** for stereo movement. **Match Partial** lanes change the harmonic balance during the note. In the noise part, the **Texture** page controls the movement, focus and width of sixteen filtered bands. Lower **Texture Blend** or mute this part to check which sound it supplies.
+
+**AI VEC1 Drum Pads** can follow the pitch drop at the front of a kick. Select a pad and open **Resonance** to shape a struck note. Pick Bank A, B or C and raise Blend. Each bank holds twelve adjustable frequencies with independent levels and decay times. Its settings apply to every pad assigned to that bank.
+
+For strings try **Friction** under **Adagio** or **Solo bow**. This brings out the texture of the recorded stroke. The importer can test this separately from vibrato and can follow higher overtones of a solo string or wind instrument. Listen to the release before increasing reverb.
+
 ## Editing imported clips
 
 All instruments share four-bar boundaries. **Bars 1–4** starts at bar 1 even if the first note comes in on the offbeat. A held note stays in the clip where it began and can ring into the next clip. Open the earlier clip to edit that note. A whole phrase with no new notes stays empty. The last clip may be shorter if the recording ends partway through a phrase.

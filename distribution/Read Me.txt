@@ -1,4 +1,4 @@
-MUTAGEN MUSIC STUDIO    /    Version 0.4.14
+MUTAGEN MUSIC STUDIO    /    Version 0.4.15
 
 Choose File > Audio To VST/Midi... and select a recording. Use Open in sequencer
 to edit the estimated parts. Save a new .aims file to keep the result.
@@ -7,7 +7,9 @@ This groups notes into four-bar clips and keeps the performance timing.
 Listen for missing or extra notes, especially with dense recordings.
 Auto can separate a mix into parts and audition instrument settings for each.
 See docs/AudioRebuild.md and docs/Recitals.md for the controls and credits.
-AI Strings now plays long stereo takes with editable bow releases.
+For moving leads and noise, open the Texture page of AI Lead Synth.
+Choose a drum pad and open Resonance to change its tone and decay.
+AI Strings plays long stereo takes with editable bow releases.
 For one violin, try Recorded Solo Violin in the AI Violin Match page.
 Raise Pitch follow for a part with its own vibrato curve.
 Try adding or bypassing an insert while the arrangement is playing.

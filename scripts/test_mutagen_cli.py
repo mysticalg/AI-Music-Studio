@@ -139,6 +139,69 @@ class Studio(unittest.TestCase):
         forced = self.cli(*opts, "--bpm", "113.25", "--dry-run")
         self.assertEqual(forced["estimated_bpm"], 113.25)
 
+    def test_moving_lead_and_noise(self):
+        # A repeating break, two independent pitched parts, stereo motion
+        # and bursts of noise. Neither the source nor the stems are MIDI.
+        import math
+        import random
+        import struct
+        rng = random.Random(605)
+        rate = 24000
+        tracks = {name: bytearray() for name in ("drums", "other", "mix")}
+        phase = 0.
+        for i in range(6 * rate):
+            time = i / rate
+            beat = int(time * 8)
+            t = time - beat / 8
+            n = 2 * rng.random() - 1
+            kit = .055 * n * math.exp(-55*t)
+            if beat % 8 in (0, 3, 6):
+                kit += .34 * math.sin(math.tau * (55*t + 2.1*(1-math.exp(-70*t)))) * math.exp(-20*t)
+            if beat % 8 in (2, 5):
+                kit += .19 * n * math.exp(-28*t)
+            freq = (330, 392, 523, 294, 330, 659, 622, 392)[beat // 2 % 8]
+            phase += math.tau * freq * (1 + .041 * math.sin(33*time)) / rate
+            u = time % .25
+            env = min(1, 190*u) * math.exp(-6*u)
+            tone = env * (.18 * math.sin(phase) + .12 * math.sin(phase*2) +
+                          .11 * math.sin(phase*3) * math.cos(24*time))
+            tone += .092 * math.sin(2*math.pi*233*time) * (1 + math.cos(13*time)) * .5
+            pan = .54 * math.sin(8*time)
+            air = .055 * math.exp(-9*(time % .5)) * (2*rng.random()-1)
+            l, r = tone * (1-pan) + air, tone * (1+pan) + air
+            for name, left, right in (("drums", kit, kit), ("other", l, r), ("mix", l+kit, r+kit)):
+                tracks[name].extend(struct.pack("<hh", round(31500*left), round(31500*right)))
+        parts = self.cwd / "parts"
+        parts.mkdir()
+        for name, pcm in tracks.items():
+            path = (self.cwd if name == "mix" else parts) / (name + ".wav")
+            with wave.open(str(path), "wb") as f:
+                f.setparams((2, 2, rate, 0, "NONE", ""))
+                f.writeframes(pcm)
+        result = self.cli("rebuild", "mix.wav", "--stem-folder", parts, "--bpm", 120,
+                          "--skip-vocals", "--out", "lead.aims")
+        self.assertTrue(any(p.get("texture_selected") for p in result["source_parts"]),
+                        result["source_parts"])
+        for item in result["instrument_matches"]:
+            if item["stem"] == "other":
+                self.assertEqual(item["instrument"], "AI Lead Synth")
+                search = item["spectral_search"]
+                self.assertLess(search["after_loss"], search["before_loss"])
+        doc = self.cli("inspect", "lead.aims", "--raw")["project"]
+        self.assertFalse(doc.get("sample_assets") or doc.get("sample_clips"))
+        leads = [tr for tr in doc["tracks"] if tr["instrument"] == "AI Lead Synth"]
+        self.assertIn("AI VEC1 Drum Pads", [tr["instrument"] for tr in doc["tracks"]])
+        self.assertTrue(all(tr["notes"] and not tr.get("rendered_audio_path") for tr in leads))
+        self.assertGreaterEqual(len(leads), 2)
+        targets = {lane["target"] for tr in leads for lane in tr["automation_lanes"] if len(lane["points"]) > 2}
+        for name in ("Pitch Offset", "Lead Expression", "Lead Pan", "Match Partial 1"):
+            self.assertIn("vsti_parameter:" + name, targets)
+        self.assertTrue(any(k.startswith("vsti_parameter:Texture ") for k in targets))
+        self.cli("validate", "lead.aims")
+        for out in ("lead.wav", "again.wav"):
+            self.cli("render", "lead.aims", "--out", out, "--check-signal")
+        self.assertEqual(self.pcm("lead.wav"), self.pcm("again.wav"))
+
     def test_separated_drum_intro(self):
         # Alternate drum racks can hear new hits independently. Four
         # seconds of very quiet leakage must stay empty in the final MIDI.
@@ -307,7 +370,9 @@ class Studio(unittest.TestCase):
                 ("mono", ["-ar", "48000", "-b:a", "128k"], True),
                 ("stereo", ["-ar", "44100", "-ac", "2", "-q:a", "3"], True),
                 ("low-rate", ["-ar", "22050", "-b:a", "96k"], True),
-                ("untagged", ["-ar", "44100", "-q:a", "4", "-write_xing", "0"], False)]:
+                ("untagged", ["-ar", "44100", "-q:a", "4", "-write_xing", "0"], False),
+                ("padded-cbr", ["-ar", "44100", "-ac", "2", "-b:a", "320k", "-write_xing", "0"], False),
+                ("padded-vbr", ["-ar", "44100", "-ac", "2", "-q:a", "4", "-write_xing", "0"], False)]:
             with self.subTest(format=desc):
                 path = self.cwd / (desc + ".mp3")
                 process = subprocess.run([encoder, "-v", "error", "-nostdin", "-i", source, "-c:a",
@@ -316,7 +381,21 @@ class Studio(unittest.TestCase):
                 if b"Unknown encoder" in process.stderr:
                     self.skipTest("The optional MP3 timing fixture requires an MP3 encoder")
                 self.assertEqual(process.returncode, 0, process.stderr[:500])
-                seconds, found = starts(path)
+                if desc.startswith("padded-"):
+                    # Leave zero padding *after* the ID3 size, as some
+                    # encoders/taggers do when stripping a seek header.
+                    data = path.read_bytes()
+                    offset = 0
+                    if data.startswith(b"ID3"):
+                        offset = 10 + sum((byte & 127) << (7 * i) for i, byte in enumerate(data[6:10][::-1]))
+                    padded = path.with_name(desc + "-padding.mp3")
+                    padded.write_bytes(data[:offset] + bytes(1044) + data[offset:])
+                    unpadded, events = starts(path)
+                    seconds, found = starts(padded)
+                    self.assertAlmostEqual(seconds, unpadded, delta=1 / 44100)
+                    self.assertEqual(found, events)
+                else:
+                    seconds, found = starts(path)
                 self.assertAlmostEqual(seconds, duration, delta=.003 if gapless else .09)
                 if gapless:
                     for lo, hi in [(0, 8), (8, 16), (16, 18)]:
