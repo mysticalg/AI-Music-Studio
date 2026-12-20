@@ -54,7 +54,7 @@ For older projects, choose **Edit → Align Imported Clips to Bars**. This keeps
 
 | Input | Starting point | Next check |
 | --- | --- | --- |
-| Song or layered loop | Auto / Full arrangement | Inspect drums, bass and other parts separately. Keep **Skip isolated vocal stem** selected for an instrumental rebuild. |
+| Song or layered loop | Auto / Full arrangement | Inspect drums, bass and other parts separately. The vocals stem is included by default so you can recover vocal samples and instrumental details. |
 | Solo piano, organ or guitar | Solo instrument / Auto | Check the register, chords and note lengths. Pick the instrument if you know the family. |
 | A beat | Drums only | Check ghost notes and open hats. Choose a specific kit in **Tone fingerprint** if needed. |
 | A synth line | Solo instrument / Auto | Inspect filter and pitch automation as well as the initial patch. |
@@ -62,7 +62,7 @@ For older projects, choose **Edit → Align Imported Clips to Bars**. This keeps
 
 Auto measures exposed parts directly. It can isolate distinct stereo positions, use local Demucs or use the built-in spectral separator for layered material. **Off** analyses the whole signal directly. To require a particular Demucs model, choose it explicitly. The six-source model can supply separate piano and guitar stems. An unavailable explicit model produces a diagnostic.
 
-**Skip isolated vocal stem** acts when a vocals stem is available. A voice mixed into another stem can still affect the result. If a lead instrument disappeared into that stem, clear the option and retry. The command line offers the same option with `--skip-vocals`.
+The desktop and CLI analyse the vocals stem by default. A separator can place a choir, a voice sample or a moving synth on that stem even on an instrumental recording. Mutagen rebuilds these parts with notes and instruments. It does not copy the original vocal recording or reconstruct the words. Select **Skip isolated vocal stem** or pass `--skip-vocals` to omit that stem when available. Direct and built-in analysis can still hear voices, as can any other stem that contains them.
 
 Leave the tempo blank to measure the performance or supply a known value from 40 to 240 BPM. The analysis estimates a single tempo. It preserves note times relative to the start of the performance, including rests and timing variations. Check half-time interpretations and music with changing tempo. Quantizing can remove intentional swing.
 

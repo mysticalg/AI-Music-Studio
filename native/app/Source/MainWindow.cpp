@@ -17140,9 +17140,9 @@ class ReverseAudioDialog final : public juce::AlertWindow
             addAndMakeVisible(separationLabel);
             addAndMakeVisible(separation);
             separation.onChange=[this]{updateLearning();};
-            skipVocals.setToggleState(true,juce::dontSendNotification);
+            skipVocals.setToggleState(rebuild::Settings{}.skipVocals,juce::dontSendNotification);
             skipVocals.setBounds(0,149,510,25);
-            skipVocals.setTooltip("Leave out a separate vocals stem when Demucs supplies one. The direct and built-in modes may still hear singing.");
+            skipVocals.setTooltip("Leave unchecked to include voice samples and synths that Demucs groups with vocals. Check to omit that stem. Other stems can still contain singing.");
             addAndMakeVisible(skipVocals);
             updateLearning();
             caption.setBounds(0,178,510,24);
@@ -17308,7 +17308,7 @@ void verifyRebuild(const juce::File& source, const juce::File& destination, std:
             return completed(3);
     }
     auto settings = dialog.settings();
-    if (settings.source || !settings.drums || !settings.harmony || !settings.audition ||
+    if (settings.source || settings.skipVocals || !settings.drums || !settings.harmony || !settings.audition ||
         settings.separation != rebuild::stems::Mode::automatic) return completed(4);
 
     // Opening a new session and instantiating its VSTs must run on the
