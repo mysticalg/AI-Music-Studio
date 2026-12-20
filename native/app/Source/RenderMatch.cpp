@@ -29,6 +29,7 @@
 #include <limits>
 #include <map>
 #include <numeric>
+#include <numbers>
 #include <thread>
 
 namespace aims::rebuild::performance
@@ -1749,6 +1750,7 @@ Parameters sculpt(const Line& part,const Trial& voice,float amount)
 #include "SpectralSearch.h"
 #include "ReleaseFit.h"
 #include "TextureMatch.h"
+#include "SynthPhrases.h"
 } // namespace
 
 // The dry preset search compares a whole passage at once. For fast
@@ -3330,7 +3332,10 @@ bool matchTexture(const Signal& pcm,const Selection& options,Arrangement& song,c
     if(!options.audition || options.solo || !options.harmony || options.drumsOnly ||
        options.instrument>=0 || options.requested.custom || options.requested.program>=0 ||
        !options.library.empty() || song.individual || song.pureTone || song.adagio)return false;
-    return texture::choose(pcm,song,progress);
+    const bool textureSelected=texture::choose(pcm,song,[&](double p){if(progress)progress(.78*p);});
+    const bool phrasesSelected=options.original && phrases::apply(pcm,*options.original,song,
+        options.autoInserts,[&](double p){if(progress)progress(.78+.22*p);});
+    return textureSelected || phrasesSelected;
 }
 
 // Validate the continuous-tone interpretation by rendering the actual
@@ -3675,7 +3680,11 @@ void master(const Analysis& a,Arrangement& song,const Report& report)
         auto& part=song.lines[i];
         const float anchor=(count>1 && (part.responseVotes>=3 || !part.voicing.empty()) && part.similarity>.45f)?
             .31f*part.gain:0.f;
-        part.gain=cap(std::max(anchor,mix.gain[i]*profile.lift),.00064f,12.f);
+        // A 20 ms broad-band fit can assign a brief resonance to a
+        // simultaneous hi-hat. Keep it near the onset-based estimate.
+        const float fitted=std::max(anchor,mix.gain[i]*profile.lift);
+        part.gain=part.resonantPhrase?cap(fitted,.74f*part.gain,1.35f*part.gain):
+            cap(fitted,.00064f,12.f);
     }
     dynamics(song,wet,a);
     song.similarity=cap(1.f-float(mix.error));

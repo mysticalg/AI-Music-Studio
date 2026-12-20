@@ -90,6 +90,8 @@ Set the grid to eighth notes, the tempo to 120 and both sides of Delay to **1/8*
 
 ## Audio To VST/Midi
 
+For a repeated synth riff, use automatic instrument selection and separation with drums and harmony enabled. Include a little audio before the riff so the separator can hear its first attack. When a sharp resonance drops through the harmonics, Mutagen can split it into **Resonant riff**, **Water drop** (fast accents) and **Slow sweep**. It can also pick out an alternating **Octave pulse**. Solo the parts to check the timing. On the Virus tracks, edit note velocity to change how far the filter opens, or change **Filter Decay** to adjust how quickly it closes. These parts are detected on a new import. Existing projects keep their original notes and patches.
+
 For sustained strings, select an **Adagio** fingerprint on **AI Strings**. In its Adagio editor, bring up **Concert mics** for the stereo players. Turn up **Bow release** to hear the natural end of the stroke. Use **Amp Release** to give that ending room. If a line loses body in mono, check **Spread** and **Width** with added vibrato turned down.
 
 For an exposed melody, choose **Recorded Solo Violin** on the Match page of **AI Violin**. On **Solo bow**, start with **Vibrato** down. **Pitch follow** lets an imported pitch curve take over from the vibrato on the recording. Try **Pressure** to choose a lighter or stronger attack, then **Legato** to ease the next note into a phrase.

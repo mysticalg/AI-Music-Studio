@@ -158,6 +158,7 @@ struct Line
     bool traced = false;
     bool chords = false;
     bool steadyPulse = false;
+    bool resonantPhrase = false; // Velocity and filter envelope were fitted together.
 };
 struct Arrangement
 {

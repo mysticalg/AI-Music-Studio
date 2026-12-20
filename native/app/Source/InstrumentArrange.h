@@ -192,7 +192,7 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
         if(requested.phaser==automatic && (scene.phaseProfile<0 || similarity>.88f || part.drums || low))fx.phaser=off;
         if(requested.flanger==automatic && (scene.flangeProfile<0 || similarity>.88f || part.drums || low))fx.flanger=off;
         if(requested.dynamics==automatic && part.dynamics<.07f)fx.dynamics=off;
-        if(a.adagio || part.parameters.count("Lead Expression"))
+        if(a.adagio || part.parameters.count("Lead Expression") || part.resonantPhrase)
         {
             // Desk spread and measured texture already include the source ambience.
             if(requested.delay==automatic)fx.delay=off;

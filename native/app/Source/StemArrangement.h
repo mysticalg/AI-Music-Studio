@@ -908,27 +908,30 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
     });
     if(sustained)result.separationNote+=" Matched sustained harmonies across instrumental stems.";
     if(other && !sustained && !matchedEnsemble && !keyboard &&
-       performance::matchTexture(*other,selected,combined,[&](double p){
+       performance::matchTexture(*other,selection,combined,[&](double p){
            progress(fn,.848+.004*p,"Auditioning pitched and noise layers against the accompaniment");
        }))
     {
-        result.separationNote+=" Matched moving tones and noise with editable synth layers.";
+        const bool sweeps=std::any_of(combined.lines.begin(),combined.lines.end(),
+            [](const auto& line){return line.resonantPhrase;});
+        result.separationNote+=sweeps?" Matched resonant attacks with velocity-controlled synth envelopes.":
+            " Matched moving tones and noise with editable synth layers.";
         for(auto& info:result.stemInfo)
         {
             const auto name=info["stem"].toString();
-            if(name.startsWith("other / "))
-                info.getDynamicObject()->setProperty("status","alternative");
-            if(name!="other")continue;
+            if(!name.startsWith("other / ") && name!="other")continue;
             int count=0,notes=0;
-            for(const auto& line:combined.lines)if(line.stem=="other")
+            for(const auto& line:combined.lines)if(line.stem==name.toStdString())
             {
                 ++count;
                 notes+=int(line.notes.size());
-                info.getDynamicObject()->setProperty("source_fit",line.similarity);
+                if(line.similarity>0)info.getDynamicObject()->setProperty("source_fit",line.similarity);
             }
             info.getDynamicObject()->setProperty("tracks",count);
             info.getDynamicObject()->setProperty("notes",notes);
-            info.getDynamicObject()->setProperty("status","analysed");
+            info.getDynamicObject()->setProperty("status",count?"analysed":"alternative");
+            if(name!="other")continue;
+            if(sweeps)info.getDynamicObject()->setProperty("resonant_phrases",true);
             info.getDynamicObject()->setProperty("texture_selected",true);
         }
     }

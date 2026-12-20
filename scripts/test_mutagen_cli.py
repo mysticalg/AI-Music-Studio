@@ -202,6 +202,66 @@ class Studio(unittest.TestCase):
             self.cli("render", "lead.aims", "--out", out, "--check-signal")
         self.assertEqual(self.pcm("lead.wav"), self.pcm("again.wav"))
 
+    def test_resonant_filter_attacks(self):
+        # A stationary pitch with a closing low filter. The separator assigns
+        # the independent, faster resonance to the kit, along with real hats.
+        import array
+        import math
+        import random
+        rate = 16000
+        length = 4 * rate
+        parts = self.cwd / "parts"
+        parts.mkdir()
+        for high in (True, False):
+            rng = random.Random(315)
+            signals = [array.array("h") for _ in range(3)]
+            for i in range(length):
+                t = (i % (rate // 2)) / rate
+                kick = .38 * math.sin(math.tau * (47*t + 1.45*(1-math.exp(-105*t)))) * math.exp(-17*t)
+                hat = .08 * rng.uniform(-1, 1) * math.exp(-75*(t % .125))
+                # Off the beat intentionally. Neither the pitch nor the MIDI
+                # onset should follow a drum or the moving resonance.
+                j = i - 1130
+                d = (j % 4000) / rate
+                level = 0 if j < 0 else min(1., d/.015) * math.exp(-13*max(0., d-.065))
+                level *= max(0., min(1., (.205-d)/.03))
+                hz = 104.
+                centre = max(2.85, 8.7-53*d)
+                body = .14*level*sum((.64/k + .82*math.exp(-.85*(k-centre)**2)) * math.sin(math.tau*hz*d*k)
+                                     for k in range(1, 10))
+                pulse = d - round(d*hz)/hz
+                sweep = 0.
+                if high and d < .067:
+                    sweep = .10 * level * math.exp(-(pulse/.0014)**2) * math.sin(math.tau*(5600-72000*d)*pulse)
+                for dst, value in zip(signals, (body, kick+hat+sweep, body+kick+hat+sweep)):
+                    dst.append(int(32767*value))
+            for samples, path in zip(signals, (parts / "other.wav", parts / "drums.wav", self.cwd / "mix.wav")):
+                if sys.byteorder == "big":
+                    samples.byteswap()
+                with wave.open(str(path), "wb") as out:
+                    out.setparams((1, 2, rate, 0, "NONE", ""))
+                    out.writeframes(samples.tobytes())
+            name = "sweep.aims" if high else "plain.aims"
+            report = self.cli("rebuild", "mix.wav", "--stem-folder", parts, "--bpm", 120, "--out", name)
+            self.assertEqual(any(s.get("resonant_phrases") for s in report["source_parts"]), high)
+            matches = [m for m in report["instrument_matches"] if m.get("fingerprint", {}).get("name") == "Water drop"]
+            if not high:
+                self.assertFalse(matches)
+                continue
+            self.assertEqual(len(matches), 1)
+            patch = matches[0]
+            self.assertEqual(patch["instrument"], "Virus Synth")
+            self.assertEqual(patch["adjustments"]["Noise Level"], 0)
+            self.assertGreater(patch["adjustments"]["Matrix 1 Target 1 Amount"], 50)
+            doc = self.cli("inspect", name, "--raw")["project"]
+            notes = doc["tracks"][patch["track"]]["notes"]
+            self.assertEqual(len(notes), 16)
+            for i, n in enumerate(notes):
+                self.assertEqual(n["pitch"], 44)
+                self.assertLess(abs(n["start_tick"] - (68 + 240*i)), 20)
+                self.assertLess(n["duration_tick"], 75)
+            self.cli("render", name, "--check-signal", "--out", "proof.wav")
+
     def test_separated_drum_intro(self):
         # Alternate drum racks can hear new hits independently. Four
         # seconds of very quiet leakage must stay empty in the final MIDI.
