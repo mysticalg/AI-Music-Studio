@@ -701,7 +701,8 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             if(settings.audition)
                 performance::refineAmbience(signal,observations,sourceSelection(requested,result.bpm),arrangement,
                     settings.space==fingerprint::automatic,settings.chorus==fingerprint::automatic,
-                    [&](double p){progress(fn,.75+.06*p,"Comparing stereo width and note tails");});
+                    [&](double p){progress(fn,.75+.06*p,p<.55?"Comparing stereo width and note tails":
+                                                "Matching synth controls to the spectrogram");});
             performance::matchSustains(signal,observations,selected,arrangement,[&](double p){
                 progress(fn,.81+.03*p,"Checking held chords and short attacks against the recording");
             });

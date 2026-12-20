@@ -103,14 +103,22 @@ Frames playback(const Operations& ops,int count,const Report& progress)
 struct Meter
 {
     Values level,prefix{0.};
+    // Keep the temporal distribution. A long pad can match the mean
+    // spectrum perfectly while missing every short attack.
+    std::vector<std::array<float,performance::mixBands>> energy;
+    std::vector<std::array<float,96>> pitches;
     Bands bands{};
     double mid=0,side=0,peak=0;
     explicit Meter(const Frames& frames)
     {
         level.reserve(2*frames.size());
         prefix.reserve(2*frames.size()+1);
+        energy.reserve(frames.size());
+        pitches.reserve(frames.size());
         for(const auto& f:frames)
         {
+            energy.push_back(f.energy);
+            pitches.push_back(f.pitches);
             const double l=squared(f.rms),r=squared(f.side);
             mid+=l;
             side+=r;
@@ -135,14 +143,19 @@ struct Meter
 
 struct Error
 {
-    double envelope=0,shape=0,colour=0,width=0,level=0;
-    double cost()const{return envelope+.42*shape+.10*colour+.025*width+.13*level;}
+    double envelope=0,shape=0,colour=0,width=0,level=0,bandTime=0,pitchTime=0;
+    double cost()const
+    {
+        return envelope+.42*shape+.10*colour+.025*width+.13*level+2.4*bandTime+1.8*pitchTime;
+    }
     var describe()const
     {
         var result(new juce::DynamicObject());
         set(result,"envelope_rmse_db",envelope);
         set(result,"phrase_rmse_db",shape);
         set(result,"spectrum_rmse_db",colour);
+        set(result,"band_time_error",bandTime);
+        set(result,"pitch_time_error",pitchTime);
         set(result,"width_error_db",width);
         set(result,"level_error_db",level);
         return result;
@@ -173,6 +186,19 @@ Error compare(const Meter& target,const Meter& played,int available)
         value.colour+=squared(ratioDb(a,c)-offset);
     }
     value.colour=std::sqrt(value.colour/std::max(1,available));
+    auto relative=[](const auto& original,const auto& trial,int bins)
+    {
+        double sum=0,reference=0;
+        for(size_t t=0;t<original.size();++t)
+            for(int j=0;j<bins;++j)
+            {
+                sum+=squared(double(original[t][j])-trial[t][j]);
+                reference+=squared(original[t][j]);
+            }
+        return reference>1.e-12?std::sqrt(sum/reference):0.;
+    };
+    value.bandTime=relative(target.energy,played.energy,available);
+    value.pitchTime=relative(target.pitches,played.pitches,96);
     return value;
 }
 
@@ -335,7 +361,8 @@ var matchMix(Operations& ops,const performance::Analysis& target,double bpm,bool
     set(info,"trial",after.describe());
     if(after.cost()+.008<before.cost() && after.envelope<=before.envelope+.025 &&
        after.shape<=before.shape+.09 && after.colour<=before.colour+.3 &&
-       after.width<=before.width+.8 && after.level<=before.level+.24)
+       after.width<=before.width+.8 && after.level<=before.level+.24 &&
+       after.bandTime<=before.bandTime+.004 && after.pitchTime<=before.pitchTime+.006)
     {
         ops.swapWith(attempt);
         set(info,"accepted",true);

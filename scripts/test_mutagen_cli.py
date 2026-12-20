@@ -528,6 +528,33 @@ class Studio(unittest.TestCase):
         self.assertEqual({x["stem"] for x in data["instrument_matches"]}, {"bass"})
         self.assertEqual((parts / "bass.wav").read_bytes(), (self.cwd / "mix.wav").read_bytes())
 
+        # A loud unrelated vocal on the second half must not be used
+        # as the mix target for an instrument-only import.
+        import math
+        import struct
+        raw = self.pcm("mix.wav")
+        added = bytearray()
+        merged = bytearray()
+        for i in range(len(raw) // 6):
+            v = int(23000 * math.sin(i * math.tau * 430 / 48000)) if i >= 96000 else 0
+            added.extend(struct.pack("<hh", v, v))
+            for j in (6*i, 6*i + 3):
+                sample = int.from_bytes(raw[j:j+3], "little", signed=True) // 256
+                merged.extend(struct.pack("<h", max(-32768, min(32767, sample + v))))
+        for path, pcm in ((parts / "vocals.wav", added), (self.cwd / "sung.wav", merged)):
+            with wave.open(str(path), "wb") as writer:
+                writer.setparams((2, 2, 48000, 0, "NONE", "not compressed"))
+                writer.writeframes(pcm)
+        muted = self.cli("rebuild", "sung.wav", "--stem-folder", "parts", "--bpm", 120,
+                         "--skip-vocals", "--out", "muted.aims")
+        self.assertIn("Balanced against the enabled stems", muted["separation_detail"])
+        self.assertEqual({x["stem"] for x in muted["instrument_matches"]}, {"bass"})
+        check = muted["render_feedback"]
+        final = check["trial" if check["accepted"] else "before"]
+        self.assertLess(final["level_error_db"], 1.5)
+        self.assertLess(final["band_time_error"], .6)
+        self.assertLess(final["pitch_time_error"], .7)
+
     def test_discovery(self):
         help_text = self.cli("--help")["help"]
         self.assertIn("stems", help_text)

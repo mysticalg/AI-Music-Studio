@@ -112,12 +112,12 @@ inline bool melody(const Spectrum& s,Parts& out)
     constexpr int bottom=56,rest=31;
     using Scores=std::array<float,rest+1>;
     using Path=std::array<unsigned char,rest+1>;
-    std::array<std::array<int,9>,rest> keys{};
+    std::array<std::array<int,9>,rest> partials{};
     std::array<float,rest> roots{};
     for(int m=0;m<rest;++m)
     {
         roots[m]=frequency(m+bottom);
-        for(int j=0;j<9;++j)keys[m][j]=partial(m+bottom,float(j+1));
+        for(int j=0;j<9;++j)partials[m][j]=partial(m+bottom,float(j+1));
     }
     const int n=s.size();
     std::vector<Scores> score(n);
@@ -129,7 +129,7 @@ inline bool melody(const Spectrum& s,Parts& out)
             float peak=0,upper=0,high=0,odd=0,even=0;
             for(int j=0;j<9;++j)
             {
-                const float v=s[i][keys[m][j]];
+                const float v=s[i][partials[m][j]];
                 peak=std::max(peak,v);
                 if(j>=2)upper+=power(v);
                 if(roots[m]*(j+1)>1720)high+=power(v);
@@ -138,7 +138,7 @@ inline bool melody(const Spectrum& s,Parts& out)
             }
             if(peak<s.scale*.024f)continue;
             float support=0;
-            for(int k:keys[m])support+=std::min(1.f,s[i][k]/(.15f*peak+1.e-6f));
+            for(int k:partials[m])support+=std::min(1.f,s[i][k]/(.15f*peak+1.e-6f));
             const float base=s[i][bottom+m];
             const float root=std::min(1.f,base/(.35f*peak));
             const float harmonic=std::sqrt(upper);
@@ -188,7 +188,7 @@ inline bool melody(const Spectrum& s,Parts& out)
             double hz=0,mass=0,w=0,body=0;
             for(int j=0;j<9;++j)
             {
-                const int k=keys[m][j];
+                const int k=partials[m][j];
                 const float p=power(s[i][k]);
                 modes[j]+=p;
                 if(j>=3 && j<=6)body+=p;
@@ -239,7 +239,7 @@ inline bool melody(const Spectrum& s,Parts& out)
         {
             if(!line.notes.empty() && t*20<line.notes.back().end)break;
             float high=0;
-            for(int j=3;j<=8;++j)high+=power(s[t][keys[key-bottom][j-1]]);
+            for(int j=3;j<=8;++j)high+=power(s[t][partials[key-bottom][j-1]]);
             if(high>power(.075f*s.scale) && s[t][key]>.032f*s.scale){a=t;gap=0;}
             else if(++gap>8)break;
         }
@@ -247,7 +247,7 @@ inline bool melody(const Spectrum& s,Parts& out)
         for(int i=a;i<end;++i)
         {
             float p=0;
-            for(int k:keys[key-bottom])p+=power(s[i][k]);
+            for(int k:partials[key-bottom])p+=power(s[i][k]);
             line.referencePower[i]=p;
             value+=p;
         }
@@ -333,6 +333,11 @@ inline bool harmony(const Spectrum& s,Parts& out)
     line.chords=true;
     int supported=0;
     std::vector<float> modulation,decays;
+    // Learn recurring inversions within this recording. A missing low
+    // fundamental in one phrase need not transpose the entire voicing.
+    using Voicing=std::array<int,12>;
+    struct Occurrence {size_t start,end;int first,last;Voicing pitches;};
+    std::vector<Occurrence> chords;
     for(size_t j=1;j<bounds.size();++j)
     {
         const int a=bounds[j-1],b=bounds[j];
@@ -341,22 +346,22 @@ inline bool harmony(const Spectrum& s,Parts& out)
         for(int t=a;t<b;++t)
             for(int k=0;k<high-low;++k)shape[k]+=std::pow(strength[t][k],1.4f)/(b-a);
         const float peak=*std::max_element(shape.begin(),shape.end());
-        std::vector<int> keys;
+        std::vector<int> pitches;
         for(int k=0;k<high-low;++k)
         {
             if(shape[k]<std::max(.105f,.28f*peak) ||
                (k && shape[k-1]>=shape[k]) || (k+1<high-low && shape[k+1]>shape[k]))continue;
             if(k>=12 && shape[k-12]>.4f*shape[k] &&
-               std::find(keys.begin(),keys.end(),k-12)!=keys.end())continue;
-            keys.push_back(k);
+               std::find(pitches.begin(),pitches.end(),k-12)!=pitches.end())continue;
+            pitches.push_back(k);
         }
-        if(keys.size()<2)continue;
+        if(pitches.size()<2)continue;
         // Faint bass bleed can supply an apparently missing root an
         // octave below the keyboard. Check how the pair actually starts.
-        for(int& k:keys)
+        for(int& k:pitches)
         {
             if(k+12>=high-low || shape[k+12]<.30f*peak ||
-               std::find(keys.begin(),keys.end(),k+12)!=keys.end())continue;
+               std::find(pitches.begin(),pitches.end(),k+12)!=pitches.end())continue;
             float root=0,upper=0;
             for(int i=a+(b-a)/10;i<a+(b-a)/2;++i)
             {
@@ -365,8 +370,8 @@ inline bool harmony(const Spectrum& s,Parts& out)
             }
             if(root<.53f*upper && shape[k+12]>1.2f*shape[k])k+=12;
         }
-        std::stable_sort(keys.begin(),keys.end(),[&](int x,int y){return shape[x]>shape[y];});
-        if(keys.size()>5)keys.resize(5);
+        std::stable_sort(pitches.begin(),pitches.end(),[&](int x,int y){return shape[x]>shape[y];});
+        if(pitches.size()>5)pitches.resize(5);
         supported+=b-a;
         std::vector<float> tilt;
         for(int t=a;t<b;++t)
@@ -375,15 +380,15 @@ inline bool harmony(const Spectrum& s,Parts& out)
             // must not make the whole pad swell. Estimate a common level.
             std::array<float,5> levels{};
             float base=0,top=0;
-            for(size_t m=0;m<keys.size();++m)
+            for(size_t m=0;m<pitches.size();++m)
             {
-                const int k=low+keys[m];
+                const int k=low+pitches[m];
                 levels[m]=s[t][k]+.52f*s[t][k+12];
                 base+=s[t][k];
                 top+=s[t][k+12]+.55f*s[t][k+19];
             }
-            std::sort(levels.begin(),levels.begin()+keys.size());
-            line.referencePower[t]=power(levels[(keys.size()-1)/2]);
+            std::sort(levels.begin(),levels.begin()+pitches.size());
+            line.referencePower[t]=power(levels[(pitches.size()-1)/2]);
             if(base>s.scale*.13f)tilt.push_back(top/(base+.1f*s.scale));
         }
         auto at=[&](float fraction){return line.referencePower.begin()+a+int((b-a)*fraction);};
@@ -391,9 +396,40 @@ inline bool harmony(const Spectrum& s,Parts& out)
         const float struck=percentile({at(.035f),at(.46f)},.73f);
         if(struck>power(s.scale*.02f))decays.push_back(1.f-std::sqrt(sustained/struck));
         if(tilt.size()>=14)modulation.push_back(percentile(tilt,.85f)-percentile(tilt,.15f));
-        for(int k:keys)
+        const auto first=line.notes.size();
+        Voicing voicing{};
+        for(int k:pitches)
+        {
             out.note(line,20*a,20*b-std::min(112,b-a),low+k,shape[k]*s.scale,59.f+33.f*shape[k]/peak,28.f);
+            voicing[(low+k)%12]=low+k;
+        }
+        if(pitches.size()>=3)chords.push_back({first,line.notes.size(),a,b,voicing});
     }
+    std::map<Voicing,int> counts;
+    for(auto& phrase:chords)++counts[phrase.pitches];
+    for(auto& phrase:chords)
+        for(auto index=phrase.start;index<phrase.end;++index)
+        {
+            auto& note=line.notes[index];
+            const int lower=note.key-12;
+            if(lower<low)continue;
+            auto other=phrase.pitches;
+            other[note.key%12]=lower;
+            auto found=counts.find(other);
+            const bool repeat=found!=counts.end() && found->second>=2 &&
+                              found->second>=counts[phrase.pitches];
+            // A bar sounding in the same register later in the chord
+            // can obscure the octave. Inspect the initial attack alone.
+            const int a=phrase.first,b=a+(phrase.last-a)*2/5;
+            double bass=0,octave=0;
+            for(int t=a;t<b;++t)
+            {
+                bass+=s[t][lower];
+                octave+=s[t][note.key];
+            }
+            const float required=repeat?.033f:.095f;
+            if(bass>(b-a)*s.scale*required && bass>(repeat?.25:.41)*octave)note.key=lower;
+        }
     out.chordDecay=std::clamp(percentile(decays,.5f),0.f,1.f);
     out.motion=std::clamp(percentile(modulation,.5f),0.f,1.f);
     if(out.pulseFrames>0)
@@ -420,7 +456,7 @@ inline void resonances(const Spectrum& s,Parts& out)
     for(const auto& span:out.spans)
         std::fill(masked.begin()+std::max(0,span.first-15),masked.begin()+std::min(n,span.last+4),true);
     struct Strike {int frame,key;float score,ratio;};
-    std::vector<Strike> hits;
+    std::vector<Strike> hits,covered;
     std::vector<float> top(n);
     for(int t=0;t<n;++t)
     {
@@ -457,6 +493,11 @@ inline void resonances(const Spectrum& s,Parts& out)
             const float support=std::min(1.f,(s[t][k]+sustain)/(.3f*s.scale));
             const float purity=std::clamp(1.f-top[t]/(.44f*s.scale),.04f,1.f);
             score[t]=attack*support*purity;
+            // An unrelated treble note must not erase a coincident
+            // pitched attack. Keep it for a second, tighter test.
+            if(purity<.52f && attack*support>.32f && levels[t]>.045f*s.scale &&
+               harmonic>.072f*s.scale)
+                covered.push_back({t,k,attack*support,ratios[t]});
         }
         for(int t=3;t<n-10;++t)
             if(score[t]>.13f && std::max_element(score.begin()+std::max(0,t-8),score.begin()+t+9)==score.begin()+t)
@@ -464,10 +505,49 @@ inline void resonances(const Spectrum& s,Parts& out)
     }
     // A non-integer resonance recurs across pitches. Demand independent
     // strikes before interpreting weak harmonic neighbours as bars too.
-    std::vector<float> ratios;
-    for(auto& h:hits)if(h.score>.235f && h.ratio<10.78f)ratios.push_back(h.ratio);
-    if(ratios.size()<2)return;
-    out.barRatio=percentile(ratios,.5f);
+    // Learn recurrent mode ratios from independent attacks. An
+    // arithmetic mean would confuse two different bar registers, and
+    // unpitched transients contribute broadly scattered false peaks.
+    auto fourthPeak=[&](const Strike& h)
+    {
+        const float hz=frequency(h.key);
+        float peak=0;
+        for(int i=h.frame;i<h.frame+9;++i)
+            if(std::abs(s.frames[i].hz[h.key+24]/hz-4.f)<.025f)
+                peak=std::max(peak,s[i][h.key+24]);
+        return peak/s.scale;
+    };
+    std::array<float,1140> density{};
+    for(const auto& h:hits)
+    {
+        if(h.score<.19f || fourthPeak(h)<.052f)continue;
+        const int centre=int(std::round(h.ratio*100.f));
+        for(int j=-3;j<=3;++j)
+            density[centre+j]+=h.score*(1.f-.27f*std::abs(j));
+    }
+    const auto main=std::max_element(density.begin()+1017,density.begin()+1084);
+    if(*main<.43f)return;
+    out.barRatio=float(main-density.begin())*.01f;
+    const auto alternate=std::max_element(density.begin()+1084,density.begin()+1119);
+    const float second=*alternate>.5f?float(alternate-density.begin())*.01f:0.f;
+    auto consistent=[&](float ratio){
+        return std::abs(ratio-out.barRatio)<.035f || std::abs(ratio-second)<.035f;
+    };
+    for(const auto& h:covered)
+        if(consistent(h.ratio) && fourthPeak(h)>.08f &&
+           std::none_of(hits.begin(),hits.end(),[&](auto& a){
+               return a.key==h.key && std::abs(a.frame-h.frame)<13;
+           }))hits.push_back(h);
+    std::vector<Strike> anchors;
+    for(auto& h:hits)
+        if(consistent(h.ratio) && h.score>.21f && fourthPeak(h)>.06f)anchors.push_back(h);
+    std::erase_if(hits,[&](auto& h){
+        if(!consistent(h.ratio) || fourthPeak(h)<.032f)return true;
+        return std::none_of(anchors.begin(),anchors.end(),[&](auto& a){
+            return a.key!=h.key && std::abs(a.frame-h.frame)<52 && std::abs(a.frame-h.frame)>3;
+        });
+    });
+    if(hits.size()<2)return;
     // A strong beat can suppress the short upper mode. Search next to
     // corroborated strikes for a rising fourth partial that settles
     // accurately on the same pitch as an independently ringing root.
@@ -478,7 +558,7 @@ inline void resonances(const Spectrum& s,Parts& out)
         std::vector<float> proof(n);
         for(int t=4;t+12<n;++t)
         {
-            if(masked[t] || s[t][k+24]<.014f*s.scale)continue;
+            if(masked[t] || s[t][k+24]<.006f*s.scale)continue;
             const float before=std::max(s[t-4][k+24],s[t-3][k+24]);
             float fourth=0,higher=0,fundamental=0,detached=0;
             for(int j=t;j<t+8;++j)
@@ -488,11 +568,16 @@ inline void resonances(const Spectrum& s,Parts& out)
                 higher+=f.level[k+12]*.125f;
                 fundamental+=f.level[k]*.125f;
                 for(int u=partial(k,10.15f);u<=partial(k,11.18f);++u)
-                    if(std::abs(f.hz[u]/hz-10.97f)<.03f || std::abs(f.hz[u]/hz-out.barRatio)<.05f)
+                    if(consistent(f.hz[u]/hz))
                         detached+=f.level[u]*.125f;
             }
-            if(fourth<.029f*s.scale || fourth<before*1.55f || fundamental<.12f*s.scale ||
-               (detached<.012f*s.scale && higher>.34f*fundamental))continue;
+            if(fourth<.029f*s.scale || fourth<before*1.55f || fundamental<.055f*s.scale ||
+               (detached<.012f*s.scale && (higher>.34f*fundamental || fundamental<.12f*s.scale)))
+            {
+                if(fourth<.007f*s.scale || fourth<before*1.4f ||
+                   fundamental<.225f*s.scale || higher>.2f*fundamental ||
+                   s[t-4][k]>.55f*fundamental)continue;
+            }
             proof[t]=(fourth-before)*std::min(fundamental,.36f*s.scale);
         }
         for(int t=4;t+12<n;++t)
@@ -518,7 +603,6 @@ inline void resonances(const Spectrum& s,Parts& out)
     for(auto& h:hits)
     {
         const int t=h.frame,k=h.key;
-        if(std::abs(h.ratio-out.barRatio)>.17f && std::abs(h.ratio-11.f)>.11f)continue;
         if(h.score<.28f && std::none_of(hits.begin(),hits.end(),[&](const auto& other){
             return other.score>.23f && std::abs(other.frame-t)<56 && std::abs(other.frame-t)>3;
         }))continue;

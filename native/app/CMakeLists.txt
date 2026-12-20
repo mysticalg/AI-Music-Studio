@@ -99,14 +99,18 @@ juce_add_gui_app(AIMusicStudioNative
 # JUCE 8.0.15 registers only the icon as a dependency of the Windows
 # resource. Reuse of a Visual Studio build tree after a version bump would
 # otherwise leave Explorer and the installer reporting the previous version.
-if(WIN32 AND TARGET AIMusicStudioNative_rc_lib)
-    get_target_property(mutagen_code_dir AIMusicStudioNative JUCE_GENERATED_SOURCES_DIRECTORY)
-    get_target_property(mutagen_info_file AIMusicStudioNative JUCE_INFO_FILE)
+function(mutagen_resource_version target)
+    if(NOT WIN32 OR NOT TARGET ${target}_rc_lib)
+        return()
+    endif()
+    get_target_property(mutagen_code_dir ${target} JUCE_GENERATED_SOURCES_DIRECTORY)
+    get_target_property(mutagen_info_file ${target} JUCE_INFO_FILE)
     add_custom_command(
-        OUTPUT "${mutagen_code_dir}/AIMusicStudioNative_resources.rc"
+        OUTPUT "${mutagen_code_dir}/${target}_resources.rc"
         APPEND DEPENDS "${mutagen_info_file}"
     )
-endif()
+endfunction()
+mutagen_resource_version(AIMusicStudioNative)
 
 target_sources(AIMusicStudioNative
     PRIVATE
@@ -212,6 +216,7 @@ target_compile_definitions(AIMusicStudioNative PRIVATE MUTAGEN_CLI_ROSTER="${cli
 if(MUTAGEN_BUILD_CLI)
     juce_add_console_app(MutagenCLI PRODUCT_NAME "mutagen-cli")
     set_target_properties(MutagenCLI PROPERTIES OUTPUT_NAME "mutagen-cli")
+    mutagen_resource_version(MutagenCLI)
     target_sources(MutagenCLI PRIVATE
         Source/cli/Main.cpp
         Source/StemSeparation.cpp

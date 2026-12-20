@@ -336,6 +336,14 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
     // in the harmonic comparison. Sum each original tonal stem once,
     // before any further subdivision of the accompaniment.
     std::unique_ptr<performance::Signal> instrumental;
+    // A muted singer must not make the instrumental faders follow a
+    // sung phrase. Sum the retained parent stems on their common clock.
+    // Never open a disabled stem or count its children a second time.
+    std::unique_ptr<performance::Signal> kept;
+    if(!pair && session.method!="native" && settings.audition &&
+       std::any_of(session.files.begin(),session.files.end(),[&](const auto& stem){
+           return (settings.skipVocals && stem.name=="vocals") || (!selected.drums && stem.name=="drums");
+       }))kept=std::make_unique<performance::Signal>(result.seconds,performance::rate,true);
     PatternAlternatives patterns;
     std::string grooveStyle;
     float grooveSupport=0;
@@ -388,6 +396,21 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
         {
             set("status","quiet");
             continue;
+        }
+        if(kept && !task.child)
+        {
+            for(size_t j=0;j<std::min(kept->mid.size(),signal.mid.size());++j)
+                kept->mid[j]+=signal.mid[j];
+            for(size_t j=0;j<std::min(kept->side.size(),signal.side.size());++j)
+                kept->side[j]+=signal.side[j];
+            for(size_t j=0;j<std::min(kept->fullBand.size(),signal.fullBand.size());++j)
+            {
+                auto& dst=kept->fullBand[j];
+                const auto& inputBand=signal.fullBand[j];
+                const float power=inputBand[0]*inputBand[0]+inputBand[1]*inputBand[1];
+                dst[4]+=inputBand[4]*power;
+                for(int b=0;b<4;++b)dst[b]=std::hypot(dst[b],inputBand[b]);
+            }
         }
         if(automatic && !pair && !native && !kit && settings.audition && selected.harmony &&
            selected.instrument<0 && !selected.solo && !selected.drumsOnly && source.name!="vocals")
@@ -749,7 +772,8 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
                 !(fx.scene.measured && requested.delay==fingerprint::automatic &&
                   local.lines.size()==1 && local.lines.front().family==performance::guitar),
                 requested.chorus==fingerprint::automatic && fx.scene.motionScore<=0,
-                [&](double p){update((fitted?.96:.93)+.03*p,"Comparing stereo width and note tails");});
+                [&](double p){update((fitted?.96:.93)+.03*p,p<.55?"Comparing stereo width and note tails":
+                                                           "Matching synth controls to the spectrogram");});
         auto count=0;
         for(auto& part:local.lines)
         {
@@ -776,8 +800,38 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
     combined.similarity=float(fit/std::max(mass,1.e-16));
     combined.layered=combined.lines.size()>1;
     if(matchedEnsemble)result.separationNote+=" Matched independent sustained and struck layers.";
+    performance::Analysis retained;
+    if(kept)
+    {
+        double error=0,energy=0;
+        if(selected.original && selected.original->mid.size()==kept->mid.size())
+        {
+            for(size_t j=0;j<kept->mid.size();++j)
+            {
+                const auto side=j<selected.original->side.size()?selected.original->side[j]:0.f;
+                const double midDiff=kept->mid[j]-selected.original->mid[j],sideDiff=kept->side[j]-side;
+                error+=midDiff*midDiff+sideDiff*sideDiff;
+                energy+=double(kept->mid[j])*kept->mid[j]+double(kept->side[j])*kept->side[j];
+            }
+        }
+        if(energy>0 && error<.00032*energy)kept.reset();
+    }
+    if(kept)
+    {
+        for(auto& frame:kept->fullBand)
+        {
+            const auto all=frame[0]*frame[0]+frame[1]*frame[1];
+            frame[4]=all>1.e-12f?std::clamp(frame[4]/all,0.f,1.f):.5f;
+        }
+        retained.spectrum=performance::measure(*kept);
+        retained.availableBands=mix.availableBands;
+        result.separationNote+=" Balanced against the enabled stems.";
+    }
+    const auto& target=kept?retained:mix;
+    auto selection=selected;
+    if(kept)selection.original=kept.get();
     if(selected.survey && combined.layered && !pair && !matchedEnsemble)
-        performance::recheck(mix,selected,combined,[&](double p){
+        performance::recheck(target,selection,combined,[&](double p){
             progress(fn,.774+.066*p,"Checking the instruments together in the original mix");
         },patterns.evidence>.58f && !patterns.keys.lines.empty()?&patterns.keys:nullptr);
     performance::describeArrangement(combined,result.bpm);
@@ -786,10 +840,10 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
         combined.genre=grooveStyle;
         combined.genreSupport=grooveSupport;
     }
-    if(instrumental && !matchedEnsemble && performance::matchSustains(*instrumental,mix,selected,combined,[&](double p){
+    if(instrumental && !matchedEnsemble && performance::matchSustains(*instrumental,target,selection,combined,[&](double p){
         progress(fn,.84+.018*p,"Checking sustained layers against the original mix");
     }))result.separationNote+=" Matched sustained harmonies across instrumental stems.";
-    writeArrangement(result,combined,settings,requested,scene,levels,mix,[&](double p){
+    writeArrangement(result,combined,settings,requested,scene,levels,target,[&](double p){
         progress(fn,.858+.032*p,"Balancing the reconstructed instruments against the original mix");
     },effects);
     progress(fn,.90,"Building editable tracks");

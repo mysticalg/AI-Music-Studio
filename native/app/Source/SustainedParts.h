@@ -129,8 +129,8 @@ struct Layers
         for(int i=lo;i<hi;++i)values.push_back(s[i][key]);
         const float power=percentile(values,.7f);
         const float relative=power/spectrum.reference;
-        const auto attack=std::find_if(values.begin(),values.end(),[&](float v){return v>=power*.75f;});
-        const auto rise=float(attack-values.begin())*20.f;
+        const auto onset=std::find_if(values.begin(),values.end(),[&](float v){return v>=power*.75f;});
+        const auto rise=float(onset-values.begin())*20.f;
         const int lead=index==section?28:index==voices?16:0;
         note(index,std::max(0,lo*20-lead),hi*20,key,power,99.f*std::pow(relative/.45f,.57f),
              std::clamp(rise+lead,12.f,185.f));

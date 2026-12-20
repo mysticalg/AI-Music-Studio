@@ -5,6 +5,7 @@
 #include "TonalFingerprints.h"
 #include "PersonalPads.h"
 #include "KickResponse.h"
+#include "../../../plugins/AdvancedVSTi/Source/PercussionModel.h"
 #include "DrumResponses.h"
 #include "DrumResonance.h"
 #include "PresetMatch.h"
@@ -120,6 +121,7 @@ struct Trial
     std::vector<float> envelope;
     std::vector<pitch::Reading> tuning;
     std::vector<float> features;
+    std::vector<float> magnitudes;
     Parameters controls, adjustments;
     double power=0;
     double preference=0;
@@ -345,8 +347,10 @@ struct Preview
     }
 };
 
+using MeasurePreview=std::function<void(const Signal&,Trial&)>;
 Trial playPreview(Preview& preview,const Line& part,const std::vector<Segment>& segments,
-                  bool wet=false,int stride=1,const Report& progress={},std::vector<float>* probes=nullptr)
+                  bool wet=false,int stride=1,const Report& progress={},std::vector<float>* probes=nullptr,
+                  const MeasurePreview& measurePreview={})
 {
     juce::ScopedNoDenormals noDenormals;
     auto trial=std::move(preview.trial);
@@ -463,6 +467,7 @@ Trial playPreview(Preview& preview,const Line& part,const std::vector<Segment>& 
             *probes=std::move(pcm.mid);
             return trial;
         }
+        if(measurePreview)measurePreview(pcm,trial);
         if(!wet && !part.drums)
         {
             trial.envelope=energyCurve(pcm);
@@ -520,7 +525,8 @@ struct Comparisons
     {
         takes.push_back({line,program,edits,effects});
     }
-    std::vector<Trial> listen(const std::vector<Segment>& segments,const Report& report={}) const
+    std::vector<Trial> listen(const std::vector<Segment>& segments,const Report& report={},
+                              const MeasurePreview& measurePreview={}) const
     {
         struct Slot
         {
@@ -542,7 +548,9 @@ struct Comparisons
             if(report)report(double(i)/takes.size());
             auto& t=takes[i];
             slot.preview=std::make_unique<Preview>(t.part,t.program,segments,t.edits,t.effects);
-            auto listen=[&slot,&t,&segments]{return playPreview(*slot.preview,t.part,segments);};
+            auto listen=[&slot,&t,&segments,&measurePreview]{
+                return playPreview(*slot.preview,t.part,segments,false,1,{},{},measurePreview);
+            };
             const bool serial=concurrency==1 || takes.size()==1;
             slot.result=std::async(serial?std::launch::deferred:std::launch::async|std::launch::deferred,listen);
         }
@@ -1615,6 +1623,7 @@ Parameters sculpt(const Line& part,const Trial& voice,float amount)
 }
 #include "RoomMatch.h"
 #include "EnvelopeMatch.h"
+#include "SpectralSearch.h"
 } // namespace
 
 // The dry preset search compares a whole passage at once. For fast
@@ -1666,8 +1675,9 @@ float phraseFit(const Analysis& a,const Line& part,
 void refineAmbience(const Signal& pcm,const Analysis& a,const Selection& options,Arrangement& song,
                     bool room,bool chorus,const Report& report)
 {
-    ambience::match(pcm,a,song,room,chorus,[&](double p){if(report)report(.56*p);});
-    envelope::refine(a,options,song,[&](double p){if(report)report(.56+.44*p);});
+    ambience::match(pcm,a,song,room,chorus,[&](double p){if(report)report(.32*p);});
+    envelope::refine(a,options,song,[&](double p){if(report)report(.32+.23*p);});
+    spectral::refine(pcm,a,options,song,[&](double p){if(report)report(.55+.45*p);});
 }
 
 void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrangement& song,const Report& report,
@@ -3194,7 +3204,7 @@ bool matchSustains(const Signal& pcm,const Analysis& analysis,const Selection& o
     propose(sustained::articulation,mallets,{"Glockenspiel","Celesta","Recorded Orchestral Bells"});
     propose(sustained::articulation,mallets,{"Celesta"},true);
     propose(sustained::articulation,strings,{"Recorded Plucked Section"});
-    auto rendered=batch.listen(regions,[&](double p){if(report)report(.12+.80*p);});
+    auto rendered=batch.listen(regions,[&](double p){if(report)report(.12+.54*p);});
     Trials original,alternatives;
     Arrangement candidate=song;
     candidate.lines.clear();
@@ -3262,6 +3272,10 @@ bool matchSustains(const Signal& pcm,const Analysis& analysis,const Selection& o
     candidate.genre="Orchestral / sustained";
     candidate.genreSupport=std::min(.91f,candidate.similarity);
     song=std::move(candidate);
+    if(options.original)
+        spectral::refine(*options.original,analysis,options,song,[&](double p){
+            if(report)report(.66+.34*p);
+        });
     if(report)report(1.);
     return true;
 }

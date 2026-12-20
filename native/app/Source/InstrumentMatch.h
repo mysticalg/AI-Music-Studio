@@ -143,6 +143,8 @@ struct Line
     std::string variant;
     std::string stem;
     int previews = 0;
+    int spectralTrials = 0;
+    float spectralBefore = 0, spectralAfter = 0;
     bool drums = false;
     // A source-specific guide must be corroborated on the isolated audio.
     bool traced = false;

@@ -246,6 +246,10 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
                           {"auditions",part.previews},{"adjustments",params},{"gain_db",db(part.gain)},
                           {"candidates",toneList(part)},{"stem",part.stem.empty()?String("mix"):String(part.stem)},
                           {"source_fit",limit(part.similarity)}});
+        if(part.spectralTrials>0)
+            entry.getDynamicObject()->setProperty("spectral_search",object({
+                {"trials",part.spectralTrials},{"before_loss",part.spectralBefore},
+                {"after_loss",part.spectralAfter}}));
         if(part.contribution>=0)
             entry.getDynamicObject()->setProperty("mix_error_reduction",part.contribution);
         if(part.responseVotes)
