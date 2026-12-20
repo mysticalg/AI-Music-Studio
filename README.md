@@ -22,7 +22,7 @@ This source tree includes the revised importer. The downloads above are for 0.4.
 
 Have a recording but lost the sequence? Choose **File → Audio To VST/Midi...**, pick a WAV, FLAC, MP3 or AIFF file, then choose **Open in sequencer**. Solo a part, correct the notes and change its instrument. Choose **Save** to keep the result. You can also run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) offline.
 
-Auto can separate a mix and compare the instruments on each part. It tries presets, filters, dynamics and effects against the recording. A library of 350 tone fingerprints includes multiple grands, upright pianos and church organs. Learn a new fingerprint from a solo performance or pick a specific voicing. The result is an estimate. Overlaps can produce missing or extra notes. See the [import guide and credits](native/app/AudioRebuild.md).
+Auto can separate a mix and compare the instruments on each part. It tries presets, filters, dynamics and effects against the recording. A library of 355 tone fingerprints includes multiple grands, upright pianos and church organs. Learn a new fingerprint from a solo performance or pick a specific voicing. The result is an estimate. Overlaps can produce missing or extra notes. See the [import guide and credits](native/app/AudioRebuild.md).
 
 Auto can compare a sustained string melody, a moving keyboard chord and ringing mallet strikes within the same stem. It also auditions choir sections and held orchestral parts. For eligible automatic imports it renders the assembled project through the offline sequencer and checks the timing of attacks, tails, EQ and stereo width before keeping mix changes.
 
@@ -51,7 +51,7 @@ Press **F5** during playback to compare the spectrum of a track, a folder and th
 Group your drums, bass and synths with **New folder**. Mute or solo a whole folder, fold its lanes away, or press **Unsolo all** above the tracks to hear the full mix again. Choose **Follow** for page-by-page scrolling or **Chase** to keep the locator centred.
 
 - **VEC Drum Pads** lets you browse your own WAV one-shots on each pad. Try the four Orbit kicks with the [pad importer](https://github.com/mysticalg/AI-Music-Studio-VST/blob/studio-v0.4.6/docs/PersonalPads.md).
-- **Studio effects** have animated controls and 125 factory presets across 14 inserts. Drag a point, fine-tune it with the knobs and use **Save…** to add your own preset. Try **Staggered** delay and independent EQ cuts.
+- **Studio effects** have animated controls and 127 factory presets across 14 inserts. Drag a point, fine-tune it with the knobs and use **Save…** to add your own preset. Try **Staggered** delay and independent EQ cuts.
 - **Virus Synth** has [77 factory sounds](https://mysticalg.github.io/AI-Music-Studio/features.html?instrument=virus-synth&preset=20#instruments). The 40 revised Astral presets include 12 sounds from Flying Into a Star and 28 from Dancing Galaxy. Shape a held note with **Full note**, draw an envelope, or drag four resonances across the [Vocal display](https://mysticalg.github.io/AI-Music-Studio/virus-synth.html#vocal).
 - **[Mutagen CLI](https://github.com/mysticalg/AI-Music-Studio/blob/studio-v0.4.9/native/app/CLI.md)** ships with every download. Create and inspect projects, edit groups, or render a mix and stems offline.
 
@@ -182,13 +182,13 @@ Installer:
 powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.13
 ```
 
-The Windows build includes 26 instruments, 213 programs, 41 recorded voices, 14 effects, ten editable songs, 12 embedded kit configurations and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
+The Windows build includes 26 instruments, 213 programs, 46 recorded voices, 14 effects, ten editable songs, 12 embedded kit configurations and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
 
 ## GitHub release automation
 
 Pushing a version tag matching the app version triggers [Build Release](.github/workflows/release.yml). The Windows job builds an EXE and a portable ZIP. [Native desktop installers](.github/workflows/native-installers.yml) builds the Mac and Linux packages on their target systems. The [instrument jobs](.github/workflows/native-instruments.yml) compile three groups of instruments and two groups for the effects and clean guitar. Each group is cached by source revision.
 
-On disposable Mac and Linux runners, the workflow installs the package, compares it with the portable files, runs `--verify-content` on the installed executable and opens Night Bus through the desktop interface. The offline check triggers all 26 instruments, 41 recorded voices and 276 embedded pad assignments plus the 23 Studio Kit pads, counts the available programs and renders each complete demo. It needs no audio device. A manual run produces artifacts without publishing them.
+On disposable Mac and Linux runners, the workflow installs the package, compares it with the portable files, runs `--verify-content` on the installed executable and opens Night Bus through the desktop interface. The offline check triggers all 26 instruments, 46 recorded voices and 276 embedded pad assignments plus the 23 Studio Kit pads, counts the available programs and renders each complete demo. It needs no audio device. A manual run produces artifacts without publishing them.
 
 ## GitHub Pages
 

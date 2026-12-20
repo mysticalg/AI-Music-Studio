@@ -309,6 +309,10 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
     result.separationNote=session.detail;
     if(session.files.empty())return false;
     performance::SpatialParts mainField,innerField;
+    // Remember the intact accompaniment only for a spatial subdivision.
+    // A child by itself cannot distinguish a pair of keys from a pair of players.
+    std::unique_ptr<performance::Signal> accompaniment;
+    performance::Analysis sceneImage;
     if(!pair && selected.original && session.files.front().spatial)
         mainField=performance::hearPositions(*selected.original,mix.positions,[&](double p){
             progress(fn,.57+.018*p,"Checking pitches in the original stereo mix");
@@ -740,6 +744,16 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
                         stem.name="other / "+stem.name;
                         layers.push_back({std::move(stem),begin+width*layers.size(),begin+width*(layers.size()+1),true});
                     }
+                    if(details.files.front().spatial && selected.audition && selected.autoInserts &&
+                       !analysis.stereoAccompaniment && !analysis.image.empty() &&
+                       analysis.positions.size()==layers.size() && layers.size()<=6)
+                    {
+                        accompaniment=std::make_unique<performance::Signal>(std::move(signal));
+                        sceneImage.spectrum=std::move(analysis.spectrum);
+                        sceneImage.image=std::move(analysis.image);
+                        sceneImage.positions=std::move(analysis.positions);
+                        sceneImage.availableBands=analysis.availableBands;
+                    }
                     queue.insert(queue.begin()+position+1,layers.begin(),layers.end());
                     effects.erase(opts.stem);
                     set("status","subdivided");
@@ -756,6 +770,9 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
             });
         if(kit)
         {
+            if(selected.original && performance::matchCymbals(*selected.original,signal,analysis,opts,local,
+                [&](double p){update(.957+.012*p,"Checking bright strokes against the original kit");}))
+                set("closed_hat_response",true);
             // Alternate racks detect hits independently. A later audition
             // must not put the separator's quiet leakage back into a rest.
             for(auto& part:local.lines)performance::removeDrumBleed(part,analysis);
@@ -830,9 +847,47 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
     const auto& target=kept?retained:mix;
     auto selection=selected;
     if(kept)selection.original=kept.get();
-    if(selected.survey && combined.layered && !pair && !matchedEnsemble)
+    bool keyboard=session.method=="native" && !kept && !matchedEnsemble && selected.original &&
+        performance::matchKeyboard(*selected.original,target,selection,combined,[&](double p){
+            progress(fn,.774+.033*p,"Comparing shared keyboard articulations across stereo positions");
+        });
+    if(!keyboard && accompaniment && !matchedEnsemble)
+    {
+        performance::Arrangement field;
+        field.tempo=combined.tempo;
+        field.beatSupport=combined.beatSupport;
+        field.beatsPerBar=combined.beatsPerBar;
+        std::vector<size_t> members;
+        for(size_t i=0;i<combined.lines.size();++i)
+            if(combined.lines[i].stem.starts_with("other / position "))
+            {
+                members.push_back(i);
+                field.lines.push_back(combined.lines[i]);
+            }
+        auto fieldOptions=selection;
+        fieldOptions.original=accompaniment.get();
+        fieldOptions.sources=nullptr;
+        if(performance::matchKeyboard(*accompaniment,sceneImage,fieldOptions,field,[&](double p){
+            progress(fn,.774+.033*p,"Comparing shared keyboard sounds in the accompaniment");
+        }))
+        {
+            keyboard=true;
+            for(size_t i=0;i<members.size();++i)combined.lines[members[i]]=std::move(field.lines[i]);
+        }
+        accompaniment.reset();
+        sceneImage={};
+    }
+    if(keyboard)
+    {
+        result.separationNote+=" Matched simultaneous attacks and releases to a common patch.";
+        for(auto& info:result.stemInfo)
+            for(const auto& line:combined.lines)
+                if(info["stem"].toString()==String(line.stem))
+                    info.getDynamicObject()->setProperty("notes",int(line.notes.size()));
+    }
+    if(selected.survey && combined.layered && !pair && !matchedEnsemble && !keyboard)
         performance::recheck(target,selection,combined,[&](double p){
-            progress(fn,.774+.066*p,"Checking the instruments together in the original mix");
+            progress(fn,.807+.033*p,"Checking the instruments together in the original mix");
         },patterns.evidence>.58f && !patterns.keys.lines.empty()?&patterns.keys:nullptr);
     performance::describeArrangement(combined,result.bpm);
     if(!grooveStyle.empty())

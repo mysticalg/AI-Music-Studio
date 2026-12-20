@@ -27,12 +27,16 @@ constexpr int mixBands = bands + 2;
 
 struct Signal
 {
-    Signal(double seconds, double sourceRate, bool stereo);
+    Signal(double seconds, double sourceRate, bool stereo, bool detail=false);
     void append(const float* left, const float* right, int first, int count);
     std::vector<float> mid, side;
     // Mid, side, two high-frequency bands and the fraction of stereo
     // power arriving in the first 10 ms of each analysis frame.
     std::vector<std::array<float,5>> fullBand;
+    // Original-rate power measurements every 2 ms for short metal
+    // attacks. A 20 ms frame can put the whole hit in a single bin.
+    struct Top {float level=0,brightness=0,position=0;};
+    std::vector<Top> treble;
     double sourceRate;
 private:
     int radius;

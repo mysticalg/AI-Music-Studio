@@ -567,7 +567,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
     std::vector<float> pulseAudio;
     Audio pcm;
     pcm.init(result.seconds, reader->numChannels == 2);
-    performance::Signal signal(result.seconds,reader->sampleRate,reader->numChannels==2);
+    performance::Signal signal(result.seconds,reader->sampleRate,reader->numChannels==2,settings.audition);
     auto frames = scan(*reader, timing, result.seconds, [&](double p,const String& text){
         progress(fn,.36*p,text);
         return true;
@@ -643,7 +643,9 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
         // Keep only the target spectra during the stem and audition passes.
         observations.timbre={};
         observations.timbre.shrink_to_fit();
-        if(arrangement.lines.empty() || !arrangement.lines.front().drums)
+        const auto seats=observations.positions.size();
+        const bool compareKeys=settings.audition && seats>=2 && seats<=6 && !observations.stereoAccompaniment;
+        if(!compareKeys && (arrangement.lines.empty() || !arrangement.lines.front().drums))
         {
             observations.image={};
             observations.image.shrink_to_fit();
@@ -698,10 +700,13 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             performance::refine(signal, observations, selected, arrangement, [&](double p) {
                 progress(fn,.32+.43*p,"Comparing bundled instruments, presets and dynamics");
             });
+            performance::matchCymbals(signal,signal,observations,selected,arrangement,[&](double p){
+                progress(fn,.75+.006*p,"Checking short cymbal attacks against the recording");
+            });
             if(settings.audition)
                 performance::refineAmbience(signal,observations,sourceSelection(requested,result.bpm),arrangement,
                     settings.space==fingerprint::automatic,settings.chorus==fingerprint::automatic,
-                    [&](double p){progress(fn,.75+.06*p,p<.55?"Comparing stereo width and note tails":
+                    [&](double p){progress(fn,.756+.054*p,p<.55?"Comparing stereo width and note tails":
                                                 "Matching synth controls to the spectrogram");});
             performance::matchSustains(signal,observations,selected,arrangement,[&](double p){
                 progress(fn,.81+.03*p,"Checking held chords and short attacks against the recording");

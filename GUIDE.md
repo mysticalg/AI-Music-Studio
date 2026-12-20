@@ -108,7 +108,7 @@ For **Extract Audio Stems**, install Demucs separately. Mutagen asks that Python
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Mutagen 0.4.13 includes ten editable songs, 26 instruments with 213 programs, 41 recorded voices, 14 effects, 12 embedded kit configurations and the Studio Kit with 59 original samples
+- Mutagen 0.4.13 includes ten editable songs, 26 instruments with 213 programs, 46 recorded voices, 14 effects, 12 embedded kit configurations and the Studio Kit with 59 original samples
 
 ## Build from source on Windows
 

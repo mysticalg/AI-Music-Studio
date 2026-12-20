@@ -2736,6 +2736,56 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
     }
 }
 
+// Extra parts found only in the mix can jump from the bass to the
+// keyboard as the loudest attack changes. An actual doubled performance
+// generally has one consistent partner. Count exact pitches, including
+// keys still held at the instant of a new attack, once per proposal.
+inline bool followsSeveralPlayers(const Line& proposal,const Arrangement& song,
+                                  const Trials& trials,const Solution& mix)
+{
+    const auto count=proposal.notes.size();
+    if(count<10 || proposal.stem!="mix" || proposal.drums || !proposal.bends.empty())return false;
+    const auto shortNotes=std::count_if(proposal.notes.begin(),proposal.notes.end(),
+                                       [](auto& note){return note.end-note.start<=235;});
+    if(shortNotes<.82*count)return false;
+    std::vector<unsigned> heard(count);
+    for(size_t i=0;i<song.lines.size();++i)
+    {
+        const auto& trial=trials[i][mix.indices[i]];
+        if(trial.power<1.e-11)continue;
+        const auto& voice=trial.performance?*trial.performance:song.lines[i];
+        if(voice.drums || voice.stem=="mix" || voice.stem=="vocals")continue;
+        const unsigned source=voice.stem=="bass" ? 1u : 2u;
+        std::array<int,128> held,last;
+        held.fill(-200);
+        last.fill(-200);
+        size_t cursor=0;
+        for(size_t k=0;k<count;++k)
+        {
+            const auto& n=proposal.notes[k];
+            while(cursor<voice.notes.size() && voice.notes[cursor].start<=n.start+65)
+            {
+                const auto& p=voice.notes[cursor++];
+                if(p.key<0 || p.key>=128)continue;
+                held[p.key]=std::max(held[p.key],p.end);
+                last[p.key]=p.start;
+            }
+            if(n.key<0 || n.key>=128 || held[n.key]<n.start-50)continue;
+            heard[k]|=source;
+            if(last[n.key]>=n.start-65)heard[k]|=4u;
+        }
+    }
+    size_t bass=0,upper=0,aligned=0,sounding=0;
+    for(auto v:heard)
+    {
+        bass+=(v&3u)==1u;
+        upper+=(v&3u)==2u;
+        aligned+=(v&4u)!=0;
+        sounding+=v!=0;
+    }
+    return bass>=.20*count && upper>=.18*count && aligned>=.43*count && sounding>=.72*count;
+}
+
 // Demucs can attenuate some partials more than others. A passage that
 // sounds like a horn in isolation can still have the same bassoon attack
 // throughout the original. Re-audition contested assignments with the
@@ -3161,7 +3211,8 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
             const bool ghost=!paired && line.stem=="mix" &&
                 (change<.00057 || (change<.0038 && partials>.52*line.notes.size()) ||
                  (unisons>=8 && unisons>.48*line.notes.size()));
-            if(ghost || (change<.00064 && line.responseVotes<22 && line.responseSupport<.73f))
+            const bool composite=change<.0075 && followsSeveralPlayers(line,song,trials,mix);
+            if(ghost || composite || (change<.00064 && line.responseVotes<22 && line.responseSupport<.73f))
             {
                 auto pick=mix.indices;
                 pick[i]=silent;
@@ -3241,6 +3292,8 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
 
 #include "LayerMatch.h"
 #include "ChoirLayer.h"
+#include "KeyboardParts.h"
+#include "CymbalResponse.h"
 
 // Validate the continuous-tone interpretation by rendering the actual
 // installed patches. Compare both orchestrations on identical passages,

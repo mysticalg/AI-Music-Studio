@@ -239,6 +239,8 @@ void refine(const Signal&, const Analysis&, const Selection&, Arrangement&, cons
 float phraseFit(const Analysis&,const Line&,const std::vector<Insert>&);
 bool matchChoir(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 bool matchEnsemble(const Signal&,const Analysis&,const Selection&,const Arrangement&,Arrangement&,const Report&);
+bool matchCymbals(const Signal&,const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
+bool matchKeyboard(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 bool matchSustains(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 void master(const Analysis&, Arrangement&, const Report&);
 void refineAmbience(const Signal&,const Analysis&,const Selection&,Arrangement&,bool room,bool chorus,const Report&);

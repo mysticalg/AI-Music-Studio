@@ -44,9 +44,9 @@ Leave the tempo blank to measure the performance or supply a known value from 40
 
 ## Find a closer sound
 
-The **350 selectable fingerprints** include 281 measured instrument and kit responses and 69 modelled tones. Some entries select a recorded voice or specific controls within a program. This gives the fingerprint library more choices than the program menus.
+The **355 selectable fingerprints** include 281 measured instrument and kit responses, 69 modelled tones and five profiles measured directly from the embedded recordings. Some entries select a recorded voice or specific controls within a program. This gives the fingerprint library more choices than the program menus.
 
-Compare the recorded Studio Grand and Close Grand with the upright on the same piano part. On organ, compare Church Diapason with Quiet Chapel, then adjust the registration. The recorded voices guide lists all 41 voices, recording credits and instrument controls.
+Compare the recorded Studio Grand and Close Grand with the upright on the same piano part. On organ, compare Church Diapason with Quiet Chapel, then adjust the registration. The recorded voices guide lists all 46 voices, recording credits and instrument controls.
 
 To keep your own reference, use a recording with several solo notes across the range and changes of touch. Choose its instrument in **Parts**, keep **Tone fingerprint** on Auto and enter a name in **Save solo tone as**. After import, find the measurement under **My tones**. The JSON stores numerical response settings and the selected Mutagen program. It contains no audio or MIDI sequence. Look in the **Mutagen/Tone Fingerprints** folder in your application data directory.
 

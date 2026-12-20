@@ -283,7 +283,8 @@ bool checkPlugin(juce::AudioPluginFormatManager& formats, const juce::File& file
     }
     for (auto* param : plugin->getParameters())
     {
-        if (param->getName(64) != "Recorded Voice") continue;
+        const auto id = param->getName(64);
+        if (id != "Recorded Voice" && id != "Section Bowing") continue;
         plugin->setCurrentProgram(0);
         const auto countVoices = param->getNumSteps() - 1;
         if (countVoices < 1 || countVoices > 16) return false;
@@ -598,6 +599,6 @@ int verifyBundledContent()
     for (const auto& demo : demos)
         if (!checkSong(demo))
             ok = false;
-    return ok && instruments == 26 && effects == 14 && programs == 213 && recordings == 41 ? 0 : 3;
+    return ok && instruments == 26 && effects == 14 && programs == 213 && recordings == 46 ? 0 : 3;
 }
 } // namespace aims

@@ -916,9 +916,10 @@ std::vector<Peak> resonances(const Signal& signal,int key,int startMs,int endMs)
     return peaks;
 }
 
-Signal::Signal(double seconds, double inputRate, bool stereo)
+Signal::Signal(double seconds, double inputRate, bool stereo, bool detail)
     : mid(size_t(std::ceil(rate * seconds))), side(stereo ? mid.size() : 0),
       fullBand((mid.size()+hop-1)/hop),
+      treble(detail && inputRate>=24000. ? (mid.size()+31)/32 : 0),
       sourceRate(inputRate), radius(int(std::ceil(7. * std::max(1., inputRate / rate)))),
       phases(size_t(phasesCount * radius * 2))
 {
@@ -990,6 +991,9 @@ void Signal::append(const float* left, const float* right, int first, int count)
         const int b=int(std::round(std::min(j+hop,count)*sourceRate/rate));
         const int centre=a+(b-a)/2;
         double m=0,s=0,h=0,v=0,early=0;
+        int from=a,edge=int(std::round((j+32)*sourceRate/rate));
+        size_t slot=size_t((first+j)/32);
+        double previous=0,topLeft=0,topRight=0;
         for(int i=a;i<b;++i)
         {
             const auto l=double(left[i]),r=double(right[i]);
@@ -1005,6 +1009,23 @@ void Signal::append(const float* left, const float* right, int first, int count)
             {
                 const auto x=air.apply(l,0),y=air.apply(r,1);
                 v+=x*x+y*y;
+                if(slot<treble.size())
+                {
+                    topLeft+=x*x;
+                    topRight+=y*y;
+                    if(i+1>=edge || i+1==b)
+                    {
+                        const double total=topLeft+topRight;
+                        const double l=std::sqrt(topLeft),r=std::sqrt(topRight);
+                        treble[slot++]={float(std::sqrt(.5*total/(i+1-from))),
+                                        float(std::sqrt(total/(h-previous+1.e-23))),
+                                        float((r-l)/(r+l+1.e-12))};
+                        topLeft=topRight=0;
+                        from=i+1;
+                        previous=h;
+                        edge=int(std::round((int(slot+1)*32-first)*sourceRate/rate));
+                    }
+                }
             }
         }
         const double scale=.5/std::max(1,b-a);

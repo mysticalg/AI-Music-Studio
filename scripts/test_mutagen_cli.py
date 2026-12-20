@@ -395,6 +395,91 @@ class Studio(unittest.TestCase):
         self.assertLessEqual(len(notes), 230)
         self.assertTrue(any(t["instrument"] == "AI VEC1 Drum Pads" for t in tracks))
 
+    def test_closed_hats_across_frames(self):
+        import math
+        import random
+        import struct
+
+        # A seeded noise burst with a moving snare underneath. The 2 ms
+        # high-band grid and 20 ms pitch frames meet on some of the hats.
+        rate = 48000
+        rng = random.Random(701)
+        source = self.cwd / "Brush and tick.wav"
+        hop = rate // 5
+        data = bytearray()
+        starts = []
+        for slot in range(48):
+            delay = (slot % 5) * 87 + 36
+            starts.append((slot * hop + delay) / rate)
+            previous = 0
+            for j in range(hop):
+                t = (j-delay) / rate
+                r = rng.uniform(-1, 1)
+                metal = (r-previous) * (.047 if slot % 2 else .033)
+                previous = r
+                kick = skin = 0
+                if t < 0:
+                    metal = 0
+                else:
+                    metal *= min(1, 920*t) * math.exp(-81*t)
+                    if slot % 4 == 0:
+                        kick = .19 * math.sin(math.tau * (50*t + 2.2*(1-math.exp(-41*t))))
+                        kick *= min(1, 820*t)*math.exp(-23*t)
+                    if slot % 4 == 2 and t > .007:
+                        skin = .064 * (.65*rng.uniform(-1, 1) + math.sin(math.tau*203*t))
+                        skin *= math.exp(-34*(t-.007))
+                data.extend(struct.pack("<hh", int(30000*(kick + skin + metal*.6)),
+                                        int(30000*(kick + skin*.9 + metal))))
+        with wave.open(str(source), "wb") as output:
+            output.setparams((2, 2, rate, 0, "NONE", ""))
+            output.writeframes(data)
+        dest = self.cwd / "Beat.aims"
+        self.cli("rebuild", source, "--source", "drums", "--bpm", 150, "--out", dest)
+        self.cli("validate", dest)
+        doc = self.cli("inspect", dest, "--raw")["project"]
+        hats = sorted(n["start_tick"]/1200 for t in doc["tracks"] for n in t["notes"] if n["pitch"] == 42)
+        self.assertEqual(len(hats), len(starts))
+        self.assertLess(max(abs(x-y) for x, y in zip(hats, starts)), .012)
+        self.assertFalse(doc["sample_clips"] or doc["sample_assets"])
+        self.cli("render", dest, "--out", "beat.wav", "--check-signal")
+
+    def test_panned_keys(self):
+        import math
+        import struct
+
+        # Two pitches struck together at distinct angles. Let the last
+        # harmonic decay away more rapidly than the two fundamentals.
+        rate = 44100
+        output = bytearray()
+        chord = [(52, 71), (57, 67), (55, 74), (53, 72), (59, 76), (55, 69)]
+        pairs = chord * 3
+        for index, (left, right) in enumerate(pairs):
+            seconds = (.25, .5, .25, .5, .5, .25)[index % 6]
+            for j in range(round(seconds * rate)):
+                t = j/rate
+                def tone(key):
+                    phase = t * math.tau * 440 * 2 ** ((key-69)/12)
+                    decay = 2.0 * math.exp(-15*t)
+                    wave = math.sin(phase + decay*math.sin(phase*2))
+                    return wave + .12*decay*math.sin(phase*7.03)
+                level = 4700 * min(1, t*340, max(0, (seconds-t)*16)) * (.32+.68*math.exp(-7*t))
+                a, b = level*tone(left), level*tone(right)
+                output.extend(struct.pack("<hh", int(a+.7*b), int(.62*a+b)))
+        with wave.open(str(self.cwd / "Keys.wav"), "wb") as stream:
+            stream.setparams((2, 2, rate, 0, "NONE", ""))
+            stream.writeframes(output)
+        dest = self.cwd / "Keys.aims"
+        result = self.cli("rebuild", "Keys.wav", "--bpm", 120, "--separation", "native",
+                          "--no-drums", "--out", dest)
+        self.cli("validate", dest)
+        tracks = self.cli("inspect", dest, "--raw")["project"]["tracks"]
+        self.assertEqual(len(tracks), 2)
+        self.assertTrue(all(t["instrument"] == "AI Electric Piano" for t in tracks))
+        self.assertTrue(all(m["adjustments"].get("FM Blend", 0) > 0 for m in result["instrument_matches"]))
+        for lane, t in enumerate(sorted(tracks, key=lambda t: t["pan"])):
+            self.assertEqual([n["pitch"] for n in t["notes"]], [p[lane] for p in pairs])
+        self.cli("render", dest, "--out", "keys-render.wav", "--check-signal")
+
     def test_separate_synth_lines(self):
         import math
         import struct
@@ -480,6 +565,33 @@ class Studio(unittest.TestCase):
                 self.cli("validate", path+".aims")
                 self.cli("render", path+".aims", "--check-signal", "--out", path+".wav")
                 self.assertFalse(self.pcm(path+".wav") == self.pcm("phrase.wav"))
+
+    def test_fm_strike_recall(self):
+        controls = {"FM Blend": 87, "FM Ratio": 26, "FM Index": 46, "FM Velocity": 52,
+                    "FM Decay": 9, "FM Sustain": 6, "FM Bell Ratio": 40, "FM Bell Level": 21}
+        for i, name in enumerate(("AI Mallets", "AI Electric Piano")):
+            path = "hit" + str(i)
+            items = self.cli("params", name, "--limit", 500)["items"]
+            defaults = {p["name"]: p["default"] for p in items}
+            self.assertTrue(controls.keys() <= defaults.keys())
+            self.assertEqual(defaults["FM Blend"], 0)
+            self.cli("create", "--bpm", 120, "--ops", "-", "--out", path+".aims", ops=[
+                dict(op="track", name="Keys", instrument=name, preset=0),
+                dict(op="pattern", track=0, id="A", length=1920,
+                     notes=[[10+480*j, 379, key, 65+19*j] for j, key in enumerate([60, 65, 69, 77])]),
+                dict(op="range", start=0, end=1920)])
+            for label, values in (("dry", {}), ("fm", controls), ("off", {**controls, "FM Blend": 0})):
+                out = path+label
+                if values:
+                    self.cli("edit", path+".aims", "--out", out+".aims", "--ops", "-", ops=[
+                        dict(op="params", track=0, values=values)])
+                src = (out if values else path)+".aims"
+                self.cli("validate", src)
+                self.cli("render", src, "--check-signal", "--out", out+".wav")
+            self.cli("render", path+"fm.aims", "--check-signal", "--out", path+"again.wav")
+            self.assertTrue(self.pcm(path+"dry.wav") == self.pcm(path+"off.wav"))
+            self.assertTrue(self.pcm(path+"fm.wav") == self.pcm(path+"again.wav"))
+            self.assertFalse(self.pcm(path+"fm.wav") == self.pcm(path+"dry.wav"))
 
     def test_choir_section_recall(self):
         rows = self.cli("fingerprints", "--source", "AI Choir")["items"]
@@ -608,7 +720,7 @@ class Studio(unittest.TestCase):
         self.assertEqual(voices["items"][75]["name"], "Firestarter Voice")
         self.assertEqual(voices["items"][76]["name"], "Firestarter Shout")
         additional = {"AI Delay": 6, "AI Chorus": 8, "AI Reverb": 8,
-                      "AI Flanger": 3, "AI Phaser": 3, "AI Compressor": 12}
+                      "AI Flanger": 3, "AI Phaser": 3, "AI Compressor": 12, "AI Parametric EQ": 2}
         for item in items:
             if item["kind"] == "effect":
                 expected = 7 if item["id"] == "AI Gated Room" else 6
