@@ -305,6 +305,66 @@ class Studio(unittest.TestCase):
         measured = [peak(i * .5 + .112) for i in range(12)]
         self.assertLessEqual(abs(statistics.median(measured) - 63), 4, measured)
 
+    def test_snare_accents_under_kicks(self):
+        # Short hats on every sixteenth, with alternating snare accents
+        # landing on a louder four-on-the-floor kick. Use the bundled kit.
+        import array
+        import math
+        import os
+        import random
+        from unittest.mock import patch
+        rate = 16000
+        samples = array.array("h")
+        rng = random.Random(136)
+        for _ in range(4):
+            for k in range(16):
+                a = b = 0.
+                for n in range(1600):
+                    t = ((k % 4) * 1600 + n) / rate
+                    hat = n / rate
+                    snare = (k - 4) % 8 * .1 + hat
+                    kick = .46 * math.sin(math.tau * (63*t + 4.8*(1-math.exp(-34*t)))) * math.exp(-8*t)
+                    z = rng.uniform(-1, 1)
+                    a = .54*a + .46*z
+                    band = a - b
+                    b = .65*b + .35*a
+                    shell = math.sin(math.tau * 236*snare) * math.exp(-32*snare)
+                    stroke = (.8*band*1.85*math.exp(-14*snare) + .14*shell) * (.72 if 4 <= k < 12 else 1)
+                    top = (.19 if k % 2 else .12) * (z - a) * math.exp(-50*hat)
+                    samples.append(int(max(-.99, min(.99, .7*kick + stroke + top)) * 32767))
+        if sys.byteorder == "big":
+            samples.byteswap()
+        with wave.open(str(self.cwd / "break.wav"), "wb") as fp:
+            fp.setparams((1, 2, rate, 0, "NONE", ""))
+            fp.writeframes(samples.tobytes())
+
+        with patch.dict(os.environ, MUTAGEN_PAD_LIBRARY=str(self.cwd / "empty")):
+            self.cli("rebuild", "break.wav", "--source", "drums", "--separation", "off",
+                     "--bpm", 150, "--out", "break.aims")
+            doc = self.cli("inspect", "break.aims", "--raw")["project"]
+            self.cli("render", "break.aims", "--rate", 48000, "--check-signal", "--out", "break-out.wav")
+        self.assertFalse(doc["sample_clips"])
+        notes = [n for n in doc["tracks"][0]["notes"] if n["pitch"] == 39]
+        self.assertEqual(len(notes), 8)
+        for i, note in enumerate(notes):
+            self.assertLessEqual(abs(note["start_tick"] - (480 + i*960)), 18)
+        self.assertLess(max(n["velocity"] for n in notes[::2]), min(n["velocity"] for n in notes[1::2]))
+
+        # Check the audible accent in the first 80 ms of each rendered hit.
+        # A difference of two low-pass filters discounts the sub and hats.
+        pcm = self.pcm("break-out.wav")
+        def power(t):
+            a = b = total = 0.
+            first = round(t * 48000) * 6
+            for j in range(first, first + 3840*6, 6):
+                x = int.from_bytes(pcm[j:j+3], "little", signed=True)
+                a += .4*(x - a)
+                b += .10*(x - b)
+                total += (a - b)**2
+            return total
+        levels = [power(.4 + .8*i) for i in range(8)]
+        self.assertGreater(sum(levels[1::2]), 1.25 * sum(levels[::2]), levels)
+
     def test_resonant_filter_attacks(self):
         # A stationary pitch with a closing low filter. The separator assigns
         # the independent, faster resonance to the kit, along with real hats.

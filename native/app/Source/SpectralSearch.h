@@ -108,6 +108,7 @@ struct Fit
 
 #include "BowFrictionFit.h"
 #include "KickTailFit.h"
+#include "BackbeatFit.h"
 
 inline Spectrum component(const Spectrum& original,const Trials& parts,const Solution& mix,size_t index)
 {
@@ -621,6 +622,7 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
             if(!winner.sweep.empty())part.motion["Cutoff"]=std::move(winner.sweep);
             part.motion.merge(winner.movement);
         }
+        if(solo && part.drums)backbeat::refine(pcm,part,dials,mask,regions,measurePreview);
         if(solo)friction::match(part,dials,mask,voice.magnitudes,regions,measurePreview,changed);
     }
     if(report)report(1.);
