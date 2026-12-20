@@ -161,6 +161,9 @@ struct Arrangement
     bool pureTone = false;
     bool layered = false;
     bool individual = false;
+    bool adagio = false;
+    // Fraction of acoustic energy inside the bowed section's range.
+    std::vector<float> bowedFraction;
     float width = 1, master = 1, similarity = 0;
 };
 struct Selection
@@ -242,6 +245,7 @@ bool matchEnsemble(const Signal&,const Analysis&,const Selection&,const Arrangem
 bool matchCymbals(const Signal&,const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 bool matchKeyboard(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 bool matchSustains(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
+namespace adagio { bool arrange(const Signal&,const Selection&,Arrangement&,const Report&); }
 void master(const Analysis&, Arrangement&, const Report&);
 void refineAmbience(const Signal&,const Analysis&,const Selection&,Arrangement&,bool room,bool chorus,const Report&);
 void recheck(const Analysis&,const Selection&,Arrangement&,const Report&,const Arrangement* phrases=nullptr);

@@ -192,6 +192,15 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
         if(requested.phaser==automatic && (scene.phaseProfile<0 || similarity>.88f || part.drums || low))fx.phaser=off;
         if(requested.flanger==automatic && (scene.flangeProfile<0 || similarity>.88f || part.drums || low))fx.flanger=off;
         if(requested.dynamics==automatic && part.dynamics<.07f)fx.dynamics=off;
+        if(a.adagio)
+        {
+            // Inter-desk spread and the measured release already provide the space.
+            if(requested.delay==automatic)fx.delay=off;
+            if(requested.chorus==automatic)fx.chorus=off;
+            if(requested.space==automatic)fx.space=off;
+            if(requested.flanger==automatic)fx.flanger=off;
+            if(requested.phaser==automatic)fx.phaser=off;
+        }
         // Keep the auditioned inserts in signal-flow order. Profile
         // selection for an absent effect must not delete a measured
         // compressor, gated room or non-linear stage in the preset.

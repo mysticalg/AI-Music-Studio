@@ -2,6 +2,7 @@
 #include "PlayerEvidence.h"
 #include "HarmonicFit.h"
 #include "PartialContours.h"
+#include "AdagioParts.h"
 #include "TonalFingerprints.h"
 #include "PersonalPads.h"
 #include "KickResponse.h"
@@ -1110,7 +1111,7 @@ void refineVelocity(Line& part, size_t index, const Objective& objective,
 // Approximate a measured envelope with editable breakpoints. Keep corners
 // and attack peaks. A long flat sustain should use just two points.
 void writeCurve(std::vector<std::pair<int,float>>& points,const std::vector<float>& values,
-                float tolerance,float origin,float multiplier,int offset=0,int interval=20)
+                float tolerance,float origin,float multiplier,int offset=0,int interval=20,bool quietDetail=false)
 {
     points.clear();
     if(values.size()<2)return;
@@ -1127,8 +1128,11 @@ void writeCurve(std::vector<std::pair<int,float>>& points,const std::vector<floa
             const float difference=values[i]-values[start];
             const float slope=difference/span;
             if(slope<low || slope>high)break;
-            low=std::max(low,(difference-tolerance)/span);
-            high=std::min(high,(difference+tolerance)/span);
+            // An absolute error can raise the end of a quiet phrase
+            // by many dB, then abruptly mute a still-sounding release.
+            const float exact=quietDetail?std::min(tolerance,.00012f+.065f*values[i]):tolerance;
+            low=std::max(low,(difference-exact)/span);
+            high=std::min(high,(difference+exact)/span);
         }
         start=i-1;
         put(start);
@@ -3435,8 +3439,9 @@ bool matchSustains(const Signal& pcm,const Analysis& analysis,const Selection& o
             {
                 const char* parameter=f.bowing>0?"Section Bowing":"Recorded Voice";
                 const auto value=take.adjustments.find(parameter);
-                if(value!=take.adjustments.end() &&
-                   std::abs(value->second-100.f*std::max(f.bowing,f.recordedVoice))<.1f)take.profile=f.name;
+                const float selection=std::max({f.bowing,f.recordedVoice,f.adagioVoice});
+                if(value!=take.adjustments.end() && std::abs(value->second-100.f*selection)<.1f &&
+                   (f.adagioVoice<=0 || take.adjustments.count("Adagio Blend")))take.profile=f.name;
             }
             bins[groups[i-song.lines.size()]].push_back(std::move(take));
         }
@@ -3511,6 +3516,68 @@ void master(const Analysis& a,Arrangement& song,const Report& report)
         wet[i].push_back(std::move(p));
     }
     const auto mix=compare(target,wet);
+    if(song.adagio)
+    {
+        // Fit the measured energy of each desk against that desk's actual
+        // VST response, including the natural bow rise and release. One
+        // shared correction follows the original orchestral crescendo.
+        const size_t n=a.spectrum.size();
+        std::vector<float> goal(n),captured(n);
+        double side=0,wide=0,total=0,synth=0;
+        if(song.bowedFraction.size()!=n)return;
+        for(size_t t=0;t<n;++t)
+        {
+            const float audible=song.bowedFraction[t];
+            goal[t]=audible*(square(a.spectrum[t].rms)+square(a.spectrum[t].side));
+            total+=goal[t];
+            side+=audible*square(a.spectrum[t].side);
+        }
+        for(const auto& part:song.lines)
+        {
+            if(part.referencePower.size()!=n)return;
+            for(size_t t=0;t<n;++t)captured[t]+=part.referencePower[t];
+        }
+        std::vector<std::vector<float>> contours(count,std::vector<float>(n));
+        for(size_t i=0;i<count;++i)
+        {
+            auto& part=song.lines[i];
+            part.gain=1.f;
+            const auto& power=wet[i][0].wetPower;
+            auto& curve=contours[i];
+            const float floor=1.e-12f+*std::max_element(power.begin(),power.end())*.0003f;
+            for(size_t t=0;t<n;++t)
+            {
+                const auto current=localPower(power,t,1);
+                const auto portion=localPower(part.referencePower,t,1);
+                const auto lift=cap(localPower(goal,t,2)/(localPower(captured,t,2)+1.e-14f),.04f,3.2f);
+                curve[t]=std::min(9.f,std::sqrt(portion*lift/(current+floor)));
+            }
+        }
+        // Match the contribution of overlapping registers against their
+        // actual pitch energy, retaining the measured ensemble swells.
+        pitchBalance(song,wet,a,contours);
+        for(size_t i=0;i<count;++i)
+        {
+            auto& part=song.lines[i];
+            const auto& response=wet[i][0];
+            const auto& power=response.wetPower;
+            auto& curve=contours[i];
+            double sum=0;
+            for(size_t t=0;t<n;++t)sum+=square(curve[t])*power[t];
+            const auto gain=std::max(.001f,*std::max_element(curve.begin(),curve.end()));
+            part.gain=gain;
+            for(auto& v:curve)v/=gain;
+            writeCurve(part.contour,curve,.006f,0.f,1.f,10,20,true);
+            synth+=sum;
+            wide+=sum*response.wetSide/(std::accumulate(power.begin(),power.end(),0.)+1.e-12);
+            ++part.previews;
+        }
+        const auto scale=cap(float(std::sqrt(total/(synth+1.e-14))),.55f,1.8f);
+        for(auto& part:song.lines)part.gain=cap(part.gain*scale,.00064f,12.f);
+        song.width=cap(float(std::sqrt(side/(wide*square(scale)+1.e-12))),0.f,1.85f);
+        song.similarity=cap(1.f-float(mix.error));
+        return;
+    }
     for(size_t i=0;i<count;++i)
     {
         const auto profile=residual(target,wet,mix,i);

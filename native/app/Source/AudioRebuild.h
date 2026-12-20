@@ -618,6 +618,21 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                 progress(fn,.265+.014*p,"Listening for layered drum hits");
             });
         auto arrangement=performance::match(signal,observations,selected);
+        if(settings.stemFolder==juce::File() &&
+           (settings.separation==stems::Mode::automatic || settings.separation==stems::Mode::direct) &&
+           performance::adagio::arrange(signal,selected,arrangement,[&](double p){
+               progress(fn,.279+.38*p,"Following bowed parts, concert tuning and phrasing");
+           }))
+        {
+            observations.timbre={};
+            observations.series={};
+            observations.image={};
+            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,[&](double p){
+                progress(fn,.66+.23*p,"Matching the string section to the original dynamics");
+            });
+            progress(fn,.90,"Building editable string parts");
+            return result;
+        }
         if(settings.stemFolder==juce::File() && (settings.separation==stems::Mode::automatic ||
            settings.separation==stems::Mode::direct))
             performance::checkIndividual(signal,observations,selected,arrangement,[&](double p){

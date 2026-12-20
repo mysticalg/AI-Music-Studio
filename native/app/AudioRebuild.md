@@ -16,6 +16,10 @@ The importer uses decoded audio and the bundled instruments. You do not need a C
 
 On exposed parts, the importer compares the envelope of the played instrument with the recording. It can adjust the MIDI gate, the patch release and the wet level separately. For dense sustained harmony, it also tries combinations of strings, choir, organ and short accents. **Choir Depth** blends in four additional singers. Set it to zero to keep the original choir sound. **Chime Bars** uses an adjustable non-integer resonance on AI Mallets.
 
+For a stereo recording of slow, sustained strings, **Auto / Full arrangement** can follow overlapping parts directly. It estimates the ensemble tuning and measures the pitches, harmonics, vibrato, stereo spread and swells across the performance. The resulting violin, viola, cello and low bowed parts remain separate MIDI tracks. **AI Strings** with harmony enabled can help if the automatic decision is uncertain. An explicit stem folder, a fixed fingerprint or quick mode bypasses this analysis.
+
+Use **Adagio** in the Strings editor to adjust the bow rise, legato, swell, spread, width, vibrato and warmth. **Bow Spectrum** applies the changing Match partials to the recorded bows. **Bow Air** brings out the texture of the recordings. Check the automation lanes before changing a moving control. The instruments use their own recorded notes. An imported excerpt and its room noise are never embedded in a reconstructed string part.
+
 When you leave the instrument and effects on Auto, eligible arrangements get a final playback check through the sequencer used for export. Mutagen tests changes to volume automation, corrective EQ and stereo width. It keeps the original mix if the trial does not improve the measured result. That extra playback takes time. Manual settings, fixed tones and quick imports bypass this step.
 
 Mastering, sidechain compression, doubled parts and room reflections make the original patch and note lengths ambiguous. A good level or spectrum match can still have a wrong note or instrument. Listen to the transitions with the drums enabled and solo any unclear part before editing it.
@@ -44,7 +48,7 @@ Leave the tempo blank to measure the performance or supply a known value from 40
 
 ## Find a closer sound
 
-The **355 selectable fingerprints** include 281 measured instrument and kit responses, 69 modelled tones and five profiles measured directly from the embedded recordings. Some entries select a recorded voice or specific controls within a program. This gives the fingerprint library more choices than the program menus.
+The **358 selectable fingerprints** include 281 measured instrument and kit responses, 69 modelled tones and eight profiles measured directly from the embedded recordings. Some entries select a recorded voice or specific controls within a program. This gives the fingerprint library more choices than the program menus.
 
 Compare the recorded Studio Grand and Close Grand with the upright on the same piano part. On organ, compare Church Diapason with Quiet Chapel, then adjust the registration. The recorded voices guide lists all 46 voices, recording credits and instrument controls.
 

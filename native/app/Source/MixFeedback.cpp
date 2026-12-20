@@ -408,7 +408,7 @@ struct Correction
 // Preserve all the existing variation by evaluating the track's own
 // fader first. Simplify the result in fader units, so sustained notes
 // with little change don't acquire thousands of redundant points.
-var adjustedLane(const var& lane,double fader,const Values& gain,double bpm)
+var adjustedLane(const var& lane,double fader,const Values& gain,double bpm,bool quietDetail)
 {
     const auto* source=lane.getArray();
     const auto hasPoints=source && !source->isEmpty();
@@ -442,8 +442,9 @@ var adjustedLane(const var& lane,double fader,const Values& gain,double bpm)
             const double dt=tickAt(j)-tickAt(start);
             const double diff=curve[j]-curve[start];
             if(diff<dt*minimum || diff>dt*maximum)break;
-            minimum=std::max(minimum,(diff-.009)/dt);
-            maximum=std::min(maximum,(diff+.009)/dt);
+            const double tolerance=quietDetail?std::min(.006,.0001+.06*curve[j]):.009;
+            minimum=std::max(minimum,(diff-tolerance)/dt);
+            maximum=std::min(maximum,(diff+tolerance)/dt);
         }
         start=j-1;
         put(start);
@@ -451,7 +452,7 @@ var adjustedLane(const var& lane,double fader,const Values& gain,double bpm)
     return var(points);
 }
 
-void correct(Operations& ops,const Correction& delta,double bpm,bool width)
+void correct(Operations& ops,const Correction& delta,double bpm,bool width,bool quietDetail)
 {
     // A master width of 200% cannot restore missing side energy
     // if the chorus on a broad accompaniment was mixed too quietly.
@@ -474,7 +475,7 @@ void correct(Operations& ops,const Correction& delta,double bpm,bool width)
         {
             auto at=faders.find(int(op["track"]));
             if(at==faders.end())continue;
-            set(op,"points",adjustedLane(op["points"],at->second,delta.gain,bpm));
+            set(op,"points",adjustedLane(op["points"],at->second,delta.gain,bpm,quietDetail));
             faders.erase(at);
         }
         if(action=="master" && width)
@@ -501,7 +502,7 @@ void correct(Operations& ops,const Correction& delta,double bpm,bool width)
     }
     for(auto [track,fader]:faders)
     {
-        auto points=adjustedLane({},fader,delta.gain,bpm);
+        auto points=adjustedLane({},fader,delta.gain,bpm,quietDetail);
         var op(new juce::DynamicObject());
         set(op,"op","automation");
         set(op,"track",track);
@@ -532,7 +533,7 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
     // declining a trial really does leave the first mix untouched.
     Operations attempt;
     for(const auto& op:ops)attempt.add(op.clone());
-    correct(attempt,Correction(original,first,available),bpm,width);
+    correct(attempt,Correction(original,first,available),bpm,width,parts.adagio);
     const Meter second(playback(attempt,frames,[&](double f){if(report)report((1.+f)/3.);}));
     if(second.level.size()!=original.level.size() || !(second.total()>small))return info;
     const auto after=compare(original,second,available);

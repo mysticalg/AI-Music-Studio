@@ -762,6 +762,14 @@ std::map<std::string,float> voiceParameters(const Fingerprint& f,float percent)
         values["Recorded Mix"]=100.f;
         values["Match Blend"]=0.f;
     }
+    if(f.adagioVoice>0 && f.program>=0 && programFamily(f.program)==strings)
+    {
+        values["Adagio Blend"]=100.f;
+        values["Recorded Voice"]=100.f*cap(f.adagioVoice);
+        values["Recorded Mix"]=100.f;
+        values["Section Bowing"]=0.f;
+        values["Match Blend"]=0.f;
+    }
     if(f.bowing>0 && f.program>=0 && programFamily(f.program)==strings)
     {
         values["Section Bowing"]=100.f*cap(f.bowing);

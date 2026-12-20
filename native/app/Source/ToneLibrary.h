@@ -25,6 +25,7 @@ inline var describeTone(const Tone& f)
         {"air",f.air},{"stretch",f.stretch},{"beating",f.beating},
         {"touch",f.touch},{"key_tilt",f.keyTilt},{"choir_depth",f.choirDepth},
         {"vowel",f.vowel},{"recorded_voice",f.recordedVoice},{"section_bowing",f.bowing},
+        {"adagio_voice",f.adagioVoice},
         {"resonances",var(resonances)}});
 }
 

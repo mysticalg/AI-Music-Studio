@@ -514,7 +514,7 @@ class Studio(unittest.TestCase):
         self.cli("render", dest, "--out", "Voices.wav", "--check-signal")
 
     def test_fingerprint_bank(self):
-        self.assertEqual(self.cli("fingerprints")["total"], 355)
+        self.assertEqual(self.cli("fingerprints")["total"], 358)
         for source, expected in (
             ("AI Choir", {"Full Ahs", "Symphonic Oohs", "Recorded Short Ah",
                           "Recorded Sustained Ah", "Recorded Choral Ah"}),
@@ -544,12 +544,14 @@ class Studio(unittest.TestCase):
         cases = (("AI Choir", "recorded_voice", "Recorded Voice", (
                      ("Sustained Ah", 21, 1/3), ("Short Ah", 21, 2/3), ("Choral Ah", 16, 1))),
                  ("AI Strings", "section_bowing", "Section Bowing", (
-                     ("Spiccato Section", 22, .5), ("Tremolo Section", 21, 1))))
+                     ("Spiccato Section", 22, .5), ("Tremolo Section", 21, 1))),
+                 ("AI Strings", "adagio_voice", "Recorded Voice", (
+                     ("Adagio Violins", 20, .25), ("Adagio Violas", 24, .5), ("Adagio Cellos", 26, .75))))
         for instrument, field, control, tests in cases:
             rows = self.cli("fingerprints", "--source", instrument)["items"]
             bank = {x["name"]: x for x in rows if x["origin"] == "recorded"}
             for label, count, selector in tests:
-                record = bank["Recorded " + label]
+                record = bank[label if field == "adagio_voice" else "Recorded " + label]
                 self.assertEqual(record["notes"], count)
                 self.assertNotIn("registers", record)
                 self.assertAlmostEqual(record["tone"][field], selector, places=5)
@@ -560,11 +562,58 @@ class Studio(unittest.TestCase):
                 self.assertEqual(result["tracks"][0]["instrument"], instrument)
                 values = result["instrument_matches"][0]["adjustments"]
                 self.assertAlmostEqual(values[control], 100*selector, places=3)
+                if field == "adagio_voice":
+                    self.assertAlmostEqual(values["Adagio Blend"], 100)
+                    self.assertAlmostEqual(values["Section Bowing"], 0)
                 self.assertAlmostEqual(values["Recorded Mix"], 100)
                 self.assertAlmostEqual(values["Match Blend"], 0)
                 self.cli("validate", path+".aims")
                 self.cli("render", path+".aims", "--check-signal", "--out", path+".wav")
                 self.assertFalse(self.pcm(path+".wav") == self.pcm("phrase.wav"))
+
+    def test_bowed_ensemble(self):
+        import math
+        import struct
+        # Independent stereo oscillator group. Two legato lines move at
+        # different speeds, sit off concert tuning and end above room rumble.
+        rate = 16000
+        voices = ((48, 50, 53, 52), (69, 71, 72, 74))
+        output = bytearray()
+        for i in range(rate * 8):
+            t = i / rate
+            sides = [340 * math.sin(math.tau * 12 * t)] * 2
+            for j, keys in enumerate(voices):
+                s = t - j * .21
+                index = int(s / 1.65)
+                f = 444 * 2 ** ((keys[min(3, index)] - 69) / 12)
+                level = 2400 * max(0, min(1, 5*s, 3*(6.6-s))) * (1 + .53*math.sin(t*2.7 + j*2))
+                for mic in (0, 1):
+                    a = 1 + mic + 2*j
+                    phase = math.tau*f*s*(.995+.003*a) + .42*math.sin((28+a*1.8)*s)
+                    bow = sum(math.sin(h * phase + a) / h for h in range(1, 8))
+                    sides[mic] += level * bow
+                    sides[1-mic] += .28 * level * bow
+            output.extend(struct.pack("<hh", *map(int, sides)))
+        with wave.open(str(self.cwd / "duet.wav"), "wb") as audio:
+            audio.setparams((2, 2, rate, 0, "NONE", ""))
+            audio.writeframes(output)
+        self.cli("rebuild", "duet.wav", "--bpm", 90, "--separation", "off", "--out", "duet.aims")
+        self.cli("validate", "duet.aims")
+        project = self.cli("inspect", "duet.aims", "--raw")["project"]
+        tracks = project["tracks"]
+        self.assertFalse(project["sample_clips"] or project["sample_assets"])
+        self.assertEqual({t["instrument"] for t in tracks}, {"AI Strings"})
+        self.assertEqual(len(tracks), 2)
+        tracks.sort(key=lambda t: t["notes"][0]["pitch"])
+        for j, track in enumerate(tracks):
+            self.assertEqual(track["vsti_parameters"].get("Adagio Blend"), 100)
+            self.assertEqual(tuple(note["pitch"] for note in track["notes"]), voices[j])
+            for i, note in enumerate(track["notes"]):
+                self.assertAlmostEqual(note["start_tick"] / 720, 1.65*i + .21*j, delta=.08)
+                self.assertAlmostEqual(note["duration_tick"] / 720, 1.65, delta=.13)
+        self.cli("render", "duet.aims", "--check-signal", "--out", "duet-out.wav")
+        self.cli("render", "duet.aims", "--check-signal", "--out", "second.wav")
+        self.assertTrue(self.pcm("duet-out.wav") == self.pcm("second.wav"))
 
     def test_fm_strike_recall(self):
         controls = {"FM Blend": 87, "FM Ratio": 26, "FM Index": 46, "FM Velocity": 52,
