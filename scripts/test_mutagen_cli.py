@@ -254,6 +254,57 @@ class Studio(unittest.TestCase):
                 self.assertTrue(60 < note["duration_tick"] < 150)
             self.cli("render", project, "--track", lines[0]["track"], "--check-signal", "--out", "bass.wav")
 
+    def test_rebuild_kick_tail_with_layered_attack(self):
+        # The pitched tail should survive a click and a second, faster
+        # pitch drop which disturb the first few zero crossings.
+        import array
+        import math
+        import random
+        import statistics
+        rate = 16000
+        rng = random.Random(824)
+        samples = array.array("h")
+        for n in range(6 * rate):
+            t = n / rate
+            u = t % .5
+            envelope = min(1, u * 700, max(0, (.241 - u) * 22))
+            phase = 63 * u + 5.3 * (1 - math.exp(-u / .031))
+            aux = 104 * u + 2.4 * (1 - math.exp(-76 * u))
+            x = math.sin(math.tau * phase) + .28 * math.sin(math.tau * aux) * math.exp(-18 * u)
+            drum = .54 * x * envelope * math.exp(-2 * u) + .27 * math.sin(19000 * u) * math.exp(-174 * u)
+            hat = .18 * rng.uniform(-1, 1) * math.exp(-44 * (t % .25))
+            snare = .28 * rng.uniform(-1, 1) * math.exp(-23 * ((t + .5) % 1))
+            samples.append(int(30000 * max(-1, min(1, drum + hat + snare))))
+        if sys.byteorder == "big":
+            samples.byteswap()
+        with wave.open(str(self.cwd / "beats.wav"), "wb") as writer:
+            writer.setparams((1, 2, rate, 0, "NONE", ""))
+            writer.writeframes(samples.tobytes())
+        self.cli("rebuild", "beats.wav", "--separation", "off", "--out", "kit.aims")
+        project = self.cli("inspect", "kit.aims", "--raw")["project"]
+        self.assertFalse(project["sample_clips"])
+        self.assertTrue(any(len(t["notes"]) >= 12 for t in project["tracks"]))
+        self.cli("render", "kit.aims", "--rate", 48000, "--check-signal", "--out", "out.wav")
+        pcm = self.pcm("out.wav")
+
+        # Measure the fundamental in the actual render from 112 to
+        # 208 ms after the onset. Keep a full cycle away from the hats.
+        size = 384
+        window = [math.sin(math.pi * i / size)**2 for i in range(size)]
+        def peak(start):
+            a = round(48000 * start) * 6
+            y = [w * int.from_bytes(pcm[j:j+3], "little", signed=True)
+                 for w, j in zip(window, range(a, a + size * 72, 72))]
+            def power(hz):
+                c = 2 * math.cos(math.tau * hz / 4000)
+                u = v = 0.
+                for x in y:
+                    u, v = x + c*u - v, u
+                return u*u + v*v - c*u*v
+            return max(range(30, 115), key=power)
+        measured = [peak(i * .5 + .112) for i in range(12)]
+        self.assertLessEqual(abs(statistics.median(measured) - 63), 4, measured)
+
     def test_resonant_filter_attacks(self):
         # A stationary pitch with a closing low filter. The separator assigns
         # the independent, faster resonance to the kit, along with real hats.

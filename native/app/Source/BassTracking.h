@@ -241,6 +241,21 @@ inline std::vector<presets::ResponseMatch> patches(const Selection& selection,co
     if(learned.recipe)add(learned);
     for(size_t j=0;j<std::min<size_t>(2,part.choices.size());++j)
         add({part.choices[j].program,0,0,0.f,0.f,nullptr});
+    // A dense sequence can lose its upper partials in separation.
+    // Audition the oscillator alternatives on the tracked fundamentals
+    // even when the initial transcription voted only for acoustic bass.
+    if(selection.stem=="bass" && selection.instrument<0 && selection.library.empty() &&
+       !selection.guided && !part.fingerprint.custom && isBass(part.family) &&
+       part.family!=bassSynth && notes.size()>=10 &&
+       notes.back().start-notes.front().start<24*int(notes.size()) &&
+       std::count_if(notes.begin(),notes.end(),[](const auto& e){
+           return e.pitch<49.5f && e.end-e.start<=19;
+       })>=.63*notes.size())
+    {
+        for(int i=0;i<programCount();++i)
+            if(programFamily(i)==bassSynth && programIndex(i)<3)
+                add({i,0,0,0.f,0.f,nullptr});
+    }
     if(!selection.survey)return proposals;
     std::vector<std::pair<float,const presets::Patch*>> scored;
     for(auto& patch:selection.survey->patches)

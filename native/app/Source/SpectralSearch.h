@@ -107,6 +107,7 @@ struct Fit
 };
 
 #include "BowFrictionFit.h"
+#include "KickTailFit.h"
 
 inline Spectrum component(const Spectrum& original,const Trials& parts,const Solution& mix,size_t index)
 {
@@ -158,7 +159,10 @@ inline Parameters overtoneShape(const Line& line,const std::vector<Segment>& reg
             for(int key:active[t])
             {
                 const float root=bin(key);
-                if(root<10.f)continue;
+                // A 128 ms window still resolves five bins between the
+                // partials of a 40 Hz monophonic bass. Avoid shared bins
+                // in chords and very low notes with unresolved harmonics.
+                if(root<10.f && (root<4.8f || line.family!=bassSynth || active[t].size()!=1))continue;
                 std::array<float,count> x{},y{};
                 float xx=0,yy=0;
                 for(size_t j=0;j<count;++j)
@@ -364,7 +368,8 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
         const auto adjusted=shape(part,voice,profile,objective,regions);
         Patch winner{part.parameters,part.presetInserts,{},{}};
         const auto modes=striking::analyse(pcm,part,dials);
-        const auto thumps=shortKick::candidates(pcm,part,dials);
+        auto thumps=shortKick::candidates(pcm,part,dials);
+        if(thumps.empty())thumps=kickTail::candidates(part,dials,regions,mask,voice.magnitudes);
         const int rounds=2+int(modes.size())*2+int(!thumps.empty());
         const Movement motion(regions,part,voice,objective,solo && synth);
         int attempts=0;
@@ -531,6 +536,31 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
                     auto moving=winner;
                     moving.sweep=motion.sweep;
                     patches.push_back(std::move(moving));
+                }
+                if(part.family==bassSynth && part.stem=="bass" && part.responseVotes<3)
+                {
+                    // A dry low oscillator often sits under a wide riff.
+                    // Compare the actual insert removed, not just a lower
+                    // send into the same long room. The original remains
+                    // available if the tails really are part of the voice.
+                    auto dry=winner;
+                    if(std::erase_if(dry.rack,[](const auto& fx){return fx.id=="AI Reverb";}))
+                        patches.push_back(dry);
+                    for(float release:{.5f,1.f})
+                    {
+                        auto tight=dry;
+                        auto edit=[&](const char* id,float value)
+                        {
+                            if(dials.count(id) && !part.motion.count(id))
+                                tight.controls[id]=cap(value,0.f,100.f);
+                        };
+                        edit("Amp Release",release*get("Amp Release"));
+                        edit("Amp Attack",std::min(.19f,.065f+get("Amp Attack")));
+                        edit("Amp Sustain",std::max(72.f,sustain));
+                        edit("Filter Decay",.56f*get("Filter Decay"));
+                        edit("Filter Env Amount",.48f*get("Filter Env Amount"));
+                        patches.push_back(std::move(tight));
+                    }
                 }
                 if(!winner.rack.empty())
                     for(float scale:{.54f,1.39f})
