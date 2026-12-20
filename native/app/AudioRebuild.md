@@ -10,6 +10,16 @@ The result contains MIDI, instruments, automation, mixer settings and effects. L
 - On a steady separated drum track Mutagen checks for repeated attacks in different frequency bands. It can recover quiet hats under a snare and reject a tom mistaken for a kick. The check needs many matching hits. It leaves unconfirmed rhythms alone.
 - In a busy accompaniment Mutagen can compare a fast guitar line with the chord reading, try shorter releases on sounds with long echoes and test a separate bass voice under sustained chords. It compares the rendered dynamics and overtones with the recording. Solo each part to check the result. Doubled notes, unusual tunings and dense arrangements can still confuse the analysis.
 
+## Matching the sound
+
+The importer uses decoded audio and the bundled instruments. You do not need a Cubase project, MIDI file or the original plug-ins. With the default settings it can test separate readings of the same accompaniment. A bowed melody has several harmonics that move together. A keyboard chord can dip in level under every kick without restarting. A struck bar has a short bright resonance above the longer ring. The importer measures both channels so wide sounds can survive cancellation in mono.
+
+On exposed parts, the importer compares the envelope of the played instrument with the recording. It can adjust the MIDI gate, the patch release and the wet level separately. For dense sustained harmony, it also tries combinations of strings, choir, organ and short accents. **Choir Depth** blends in four additional singers. Set it to zero to keep the original choir sound. **Chime Bars** uses an adjustable non-integer resonance on AI Mallets.
+
+When you leave the instrument and effects on Auto, eligible arrangements get a final playback check through the sequencer used for export. Mutagen tests changes to volume automation, corrective EQ and stereo width. It keeps the original mix if the trial does not improve the measured result. That extra playback takes time. Manual settings, fixed tones and quick imports bypass this step.
+
+Mastering, sidechain compression, doubled parts and room reflections make the original patch and note lengths ambiguous. A good level or spectrum match can still have a wrong note or instrument. Listen to the transitions with the drums enabled and solo any unclear part before editing it.
+
 ## Editing imported clips
 
 All instruments share four-bar boundaries. **Bars 1–4** starts at bar 1 even if the first note comes in on the offbeat. A held note stays in the clip where it began and can ring into the next clip. Open the earlier clip to edit that note. A whole phrase with no new notes stays empty. The last clip may be shorter if the recording ends partway through a phrase.
@@ -34,7 +44,7 @@ Leave the tempo blank to measure the performance or supply a known value from 40
 
 ## Find a closer sound
 
-The **347 selectable fingerprints** include 281 measured instrument and kit responses and 66 modelled tones. Some entries select a recorded voice or specific controls within a program. This gives the fingerprint library more choices than the program menus.
+The **350 selectable fingerprints** include 281 measured instrument and kit responses and 69 modelled tones. Some entries select a recorded voice or specific controls within a program. This gives the fingerprint library more choices than the program menus.
 
 Compare the recorded Studio Grand and Close Grand with the upright on the same piano part. On organ, compare Church Diapason with Quiet Chapel, then adjust the registration. The recorded voices guide lists all 41 voices, recording credits and instrument controls.
 

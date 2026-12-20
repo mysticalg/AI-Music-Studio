@@ -756,6 +756,12 @@ std::map<std::string,float> voiceParameters(const Fingerprint& f,float percent)
         {"Match Touch",100.f*f.touch},
         {"Match Key Tilt",100.f*f.keyTilt}
     };
+    if(f.choirDepth>0 && f.program>=0 && programFamily(f.program)==choir)
+    {
+        values["Choir Depth"]=100.f*cap(f.choirDepth);
+        values["Vowel"]=100.f*cap(f.vowel);
+        values["Match Blend"]=cap(percent*(16.f/86.f),0.f,100.f);
+    }
     for(size_t k=1;k<f.partials.size();++k)
         values["Match Partial "+std::to_string(k==13?16:k==14?20:int(k))]=100.f*cap(f.partials[k]);
     for(size_t k=0;k<f.modes.size();++k)

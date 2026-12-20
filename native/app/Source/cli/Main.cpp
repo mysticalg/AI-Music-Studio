@@ -241,6 +241,7 @@ var execute(Args& args)
         put(result, "source_parts", var(analysis.stemInfo));
         put(result, "instrument_matches", var(analysis.instruments));
         put(result, "audition_fit", analysis.similarity);
+        if(!analysis.feedback.isVoid())put(result, "render_feedback", analysis.feedback);
         put(result, "kit_fallbacks", analysis.kitFallbacks);
         put(result, "motion_match", analysis.sweepMatch);
         put(result, "room_match", analysis.tailMatch);

@@ -135,7 +135,7 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
         const auto preset=String(programName(part.program));
         const bool low=isBass(part.family) || part.stem=="bass";
         const bool sustained=part.family==pad || part.family==strings || part.family==stringSynth || part.family==choir;
-        const auto folder=String(part.stem=="vocals" || part.family==choir ? "Vocal melody" :
+        const auto folder=String(part.stem=="vocals" ? "Vocal melody" : part.family==choir ? "Choir" :
                 part.family==brass ? "Brass" : part.family==mallets ? "Mallets" :
                 part.drums ? "Rhythm" : low ? "Bass" :
                 isKeyboard(part.family) ? "Keys" : part.family==guitar?"Guitars":
@@ -276,8 +276,10 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
         result.instruments.add(entry);
     }
     expect(result.notes>0,"No clear notes or drum hits detected.");
+    const bool verify=settings.audition && sourceSelection(requested,result.bpm).autoInserts &&
+                      a.similarity>0.f && settings.source==0 && !requested.tone.custom;
     if(settings.audition)
-        performance::master(analysis,a,report);
+        performance::master(analysis,a,[&](double p){if(report)report(verify?.42*p:p);});
     result.similarity=a.similarity;
     for(int i=0;i<result.tracks;++i)
     {
@@ -325,5 +327,16 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
     ops.add(object({{"op","master"},{"volume",a.master},{"ceiling_db",-1.},
                     {"stereo_width",settings.masterWidth?a.width:1.f}}));
     ops.add(object({{"op","range"},{"start",0},{"end",length}}));
+    if(verify)
+    {
+        result.feedback=matchMix(ops,analysis,result.bpm,settings.masterWidth,[&](double p){
+            if(report)report(.42+.58*p);
+        });
+        if(bool(result.feedback["accepted"]))
+            for(auto& op:ops)
+                if(op["op"].toString()=="automation" && op["target"].toString()=="volume")
+                    result.instruments.getReference(int(op["track"])).getDynamicObject()->setProperty(
+                        "volume_points",op["points"].getArray()->size());
+    }
 }
 } // namespace aims::rebuild

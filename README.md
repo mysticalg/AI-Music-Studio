@@ -16,13 +16,15 @@ Download an **.aims** file beside any song on the [demo player](https://mystical
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.12 · Audio To VST/Midi
+## Mutagen 0.4.13 · Audio To VST/Midi
 
 This source tree includes the revised importer. The downloads above are for 0.4.9.
 
 Have a recording but lost the sequence? Choose **File → Audio To VST/Midi...**, pick a WAV, FLAC, MP3 or AIFF file, then choose **Open in sequencer**. Solo a part, correct the notes and change its instrument. Choose **Save** to keep the result. You can also run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) offline.
 
-Auto can separate a mix and compare the instruments on each part. It tries presets, filters, dynamics and effects against the recording. A library of 347 tone fingerprints includes multiple grands, upright pianos and church organs. Learn a new fingerprint from a solo performance or pick a specific voicing. The result is an estimate. Overlaps can produce missing or extra notes. See the [import guide and credits](native/app/AudioRebuild.md).
+Auto can separate a mix and compare the instruments on each part. It tries presets, filters, dynamics and effects against the recording. A library of 350 tone fingerprints includes multiple grands, upright pianos and church organs. Learn a new fingerprint from a solo performance or pick a specific voicing. The result is an estimate. Overlaps can produce missing or extra notes. See the [import guide and credits](native/app/AudioRebuild.md).
+
+Auto can compare a sustained string melody, a moving keyboard chord and ringing mallet strikes within the same stem. It also auditions choir sections and held orchestral parts. For eligible automatic imports it renders the assembled project through the offline sequencer and checks the timing of attacks, tails, EQ and stereo width before keeping mix changes.
 
 On steady drum parts the importer checks repeated hits to catch missing hats and distinguish kicks from toms. It compares lead guitar tones, chord overtones and note releases through the instruments. Short loops use the measured length and rhythm to check the bar count. You can still set the tempo yourself.
 
@@ -171,13 +173,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.12
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.13
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.12
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.13
 ```
 
 The Windows build includes 26 instruments, 213 programs, 41 recorded voices, 14 effects, ten editable songs, 12 embedded kit configurations and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.

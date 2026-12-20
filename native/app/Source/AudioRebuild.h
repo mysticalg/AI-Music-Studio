@@ -14,6 +14,7 @@
 #include "Fingerprint.h"
 #include "ImportTiming.h"
 #include "InstrumentMatch.h"
+#include "MixFeedback.h"
 #include "KickResponse.h"
 #include "PresetMatch.h"
 #include "StemSeparation.h"
@@ -47,6 +48,7 @@ struct Estimate
 {
     Array<var> operations, matches, dynamics, instruments;
     Array<var> stemInfo;
+    var feedback;
     String separation = "direct", separationNote;
     String style = "General";
     String genre = "Unclassified";
@@ -697,11 +699,14 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                 progress(fn,.32+.43*p,"Comparing bundled instruments, presets and dynamics");
             });
             if(settings.audition)
-                performance::refineAmbience(signal,observations,arrangement,
+                performance::refineAmbience(signal,observations,sourceSelection(requested,result.bpm),arrangement,
                     settings.space==fingerprint::automatic,settings.chorus==fingerprint::automatic,
                     [&](double p){progress(fn,.75+.06*p,"Comparing stereo width and note tails");});
+            performance::matchSustains(signal,observations,selected,arrangement,[&](double p){
+                progress(fn,.81+.03*p,"Checking held chords and short attacks against the recording");
+            });
             writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,[&](double p){
-                progress(fn,.81+.08*p,"Matching the rendered mix and expression");
+                progress(fn,.84+.05*p,"Matching the rendered mix and expression");
             });
             progress(fn,.90,"Building editable tracks");
             return result;

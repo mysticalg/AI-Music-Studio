@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(AIMusicStudioNative VERSION 0.4.12)
+project(AIMusicStudioNative VERSION 0.4.13)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -123,6 +123,7 @@ target_sources(AIMusicStudioNative
         Source/StemSeparation.cpp
         Source/StemSeparation.h
         Source/RenderMatch.cpp
+        Source/MixFeedback.cpp
         Source/PresetMatch.cpp
         Source/PresetMatch.h
         Source/PersonalPads.cpp
@@ -215,6 +216,7 @@ if(MUTAGEN_BUILD_CLI)
         Source/cli/Main.cpp
         Source/StemSeparation.cpp
         Source/RenderMatch.cpp
+        Source/MixFeedback.cpp
         Source/PresetMatch.cpp
         Source/PersonalPads.cpp
         Source/DrumResponses.cpp

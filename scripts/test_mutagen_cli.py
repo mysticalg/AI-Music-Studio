@@ -429,8 +429,10 @@ class Studio(unittest.TestCase):
         self.cli("render", dest, "--out", "Voices.wav", "--check-signal")
 
     def test_fingerprint_bank(self):
-        self.assertEqual(self.cli("fingerprints")["total"], 347)
+        self.assertEqual(self.cli("fingerprints")["total"], 350)
         for source, expected in (
+            ("AI Choir", {"Full Ahs", "Symphonic Oohs"}),
+            ("AI Mallets", {"Chime Bars", "Vibraphone", "Glockenspiel"}),
             ("AI Organ", {"Church Organ", "Recorded Church Diapason", "Recorded Quiet Chapel"}),
             ("AI Piano", {"Grand Piano", "Recorded Studio Grand", "Recorded Close Grand", "Recorded Upright"}),
             ("AI Clean Guitar", {"Recorded Nylon strings", "Recorded Steel strings"}),
@@ -444,6 +446,34 @@ class Studio(unittest.TestCase):
                     self.assertEqual([x["requested_key"] for x in item["registers"]], [36, 60, 84])
                     self.assertGreater(item["notes"], 0)
         self.cli("fingerprints", "--source", "Unknown instrument", code=2)
+
+    def test_choir_section_recall(self):
+        rows = self.cli("fingerprints", "--source", "AI Choir")["items"]
+        tones = {x["name"]: x["tone"] for x in rows if "tone" in x}
+        for name, depth, vowel in (("Full Ahs", .92, .06), ("Symphonic Oohs", .78, .47)):
+            self.assertAlmostEqual(tones[name]["choir_depth"], depth, places=5)
+            self.assertAlmostEqual(tones[name]["vowel"], vowel, places=5)
+        self.cli("create", "--bpm", 120, "--ops", "-", "--out", "original.aims", ops=[
+            dict(op="track", name="Section", instrument="AI Choir", preset=3),
+            dict(op="pattern", track=0, id="A", length=3840,
+                 notes=[[4 + i * 960, 830, key, 94] for i, key in enumerate([60, 67, 64, 62])]),
+            dict(op="range", start=0, end=3840)])
+        self.cli("render", "original.aims", "--check-signal", "--out", "original.wav")
+        for name, depth in (("dry", 0), ("section", 92)):
+            self.cli("edit", "original.aims", "--out", name + ".aims", "--ops", "-", ops=[
+                dict(op="params", track=0, values={"Choir Depth": depth})])
+            self.cli("validate", name + ".aims")
+            self.cli("render", name + ".aims", "--check-signal", "--out", name + ".wav")
+        self.assertTrue(self.pcm("original.wav") == self.pcm("dry.wav"))
+        self.assertTrue(self.pcm("original.wav") != self.pcm("section.wav"))
+        self.cli("render", "section.aims", "--out", "again.wav")
+        self.assertTrue(self.pcm("section.wav") == self.pcm("again.wav"))
+        (self.cwd / "choir.json").write_text(json.dumps(tones["Full Ahs"]), encoding="utf-8")
+        result = self.cli("rebuild", "section.wav", "--fingerprint", "choir.json", "--out", "recall.aims")
+        settings = result["instrument_matches"][0]["adjustments"]
+        self.assertAlmostEqual(settings["Choir Depth"], 92, places=3)
+        self.assertAlmostEqual(settings["Vowel"], 6, places=3)
+        self.assertNotIn("render_feedback", result)
 
     def test_learn_and_replay_piano_tone(self):
         keys = [60, 64, 67, 72, 69, 65, 62, 60]
@@ -485,6 +515,13 @@ class Studio(unittest.TestCase):
             shutil.copyfile(self.cwd / "mix.wav", parts / filename)
         data = self.cli("rebuild", "mix.wav", "--stem-folder", "parts", "--skip-vocals", "--out", "bass.aims")
         self.assertEqual(data["separation"], "provided")
+        measured = data["render_feedback"]
+        self.assertGreaterEqual(measured["before"]["envelope_rmse_db"], 0)
+        if measured["accepted"]:
+            self.assertLessEqual(measured["trial"]["envelope_rmse_db"],
+                                 measured["before"]["envelope_rmse_db"] + .025)
+        self.cli("validate", "bass.aims")
+        self.cli("render", "bass.aims", "--out", "bass.wav", "--check-signal")
         self.assertEqual({x["stem"]: x["status"] for x in data["source_parts"]},
                          {"bass": "analysed", "vocals": "disabled"})
         self.assertTrue(data["instrument_matches"])

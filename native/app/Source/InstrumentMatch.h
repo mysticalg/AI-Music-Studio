@@ -134,6 +134,7 @@ struct Line
     int responseVotes = 0;
     int recovered=0, aligned=0, excluded=0;
     float waveformFit = 0; // energy explained by verified personal samples
+    bool isolatedContour = false; // simultaneous partials identify the same source through a level dip
     bool resonantFills = false; // multiple independently repeating tom pitches
     // Marginal reduction of the full comparison error when this part
     // is enabled, after balancing the other parts without it.
@@ -234,7 +235,9 @@ public:
 void refine(const Signal&, const Analysis&, const Selection&, Arrangement&, const Report&,
             const Arrangement* passages=nullptr);
 float phraseFit(const Analysis&,const Line&,const std::vector<Insert>&);
+bool matchEnsemble(const Signal&,const Analysis&,const Selection&,const Arrangement&,Arrangement&,const Report&);
+bool matchSustains(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 void master(const Analysis&, Arrangement&, const Report&);
-void refineAmbience(const Signal&,const Analysis&,Arrangement&,bool room,bool chorus,const Report&);
+void refineAmbience(const Signal&,const Analysis&,const Selection&,Arrangement&,bool room,bool chorus,const Report&);
 void recheck(const Analysis&,const Selection&,Arrangement&,const Report&,const Arrangement* phrases=nullptr);
 } // namespace aims::rebuild::performance

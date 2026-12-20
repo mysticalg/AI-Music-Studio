@@ -14,6 +14,7 @@
 #include "GatedChords.h"
 #include "BassTracking.h"
 #include "PitchContours.h"
+#include "EnsembleLayers.h"
 #include "FilterMotion.h"
 #include "cli/Plugins.h"
 
@@ -21,6 +22,7 @@
 #include <cmath>
 #include <cstring>
 #include <future>
+#include <deque>
 #include <limits>
 #include <map>
 #include <numeric>
@@ -1313,13 +1315,14 @@ void dynamics(Arrangement& song,const Trials& wet,const Analysis& a)
             const auto predicted=std::accumulate(rendered.begin(),rendered.end(),0.);
             const auto anchor=*std::max_element(source.begin(),source.end())*square(.049f)+1.e-12f;
             const float scale=float(sum/(predicted+1.e-12));
-            const int radius=part.drums?1:2;
+            const int radius=part.isolatedContour || part.drums?1:2;
             for(size_t t=0;t<std::min(frames,source.size());++t)
             {
                 const auto r=localPower(rendered,t,radius)*scale;
                 const auto q=localPower(source,t,radius);
-                const auto ratio=cap((q+anchor)/(r+anchor),.18f,3.16f);
-                const auto amount=cap((.35f+.48f*part.similarity)*r/(r+.38f*anchor));
+                const auto ratio=cap((q+anchor)/(r+anchor),part.isolatedContour?.018f:.18f,3.16f);
+                const auto trust=part.isolatedContour?.94f:.35f+.48f*part.similarity;
+                const auto amount=cap(trust*r/(r+.38f*anchor));
                 correction[t]=std::pow(ratio,.5f*amount);
             }
         }
@@ -1348,7 +1351,7 @@ void dynamics(Arrangement& song,const Trials& wet,const Analysis& a)
             const float expected=(1.f-attack)*localPower(target,t,radius)+attack*target[t];
             const float actual=(1.f-attack)*localPower(combined,t,radius)+attack*combined[t];
             const float contribution=localPower(rendered,t,radius)*square(part.gain*correction[t]);
-            const float responsibility=tracks==1?.92f:.54f+.40f*cap(std::sqrt(contribution/(actual+floor)));
+            const float responsibility=tracks==1?.92f:part.isolatedContour?.31f:.54f+.40f*cap(std::sqrt(contribution/(actual+floor)));
             const float db=10.f*std::log10((expected+floor)/(actual+floor));
             const float delta=cap(decibels(correction[t])+cap(db,-11.f,7.f)*responsibility,-12.f,6.f);
             effort+=square(delta)*rendered[t];
@@ -1611,6 +1614,7 @@ Parameters sculpt(const Line& part,const Trial& voice,float amount)
     return values;
 }
 #include "RoomMatch.h"
+#include "EnvelopeMatch.h"
 } // namespace
 
 // The dry preset search compares a whole passage at once. For fast
@@ -1659,10 +1663,11 @@ float phraseFit(const Analysis& a,const Line& part,
     return float(value/(weight+1.e-10));
 }
 
-void refineAmbience(const Signal& pcm,const Analysis& a,Arrangement& song,
+void refineAmbience(const Signal& pcm,const Analysis& a,const Selection& options,Arrangement& song,
                     bool room,bool chorus,const Report& report)
 {
-    ambience::match(pcm,a,song,room,chorus,report);
+    ambience::match(pcm,a,song,room,chorus,[&](double p){if(report)report(.56*p);});
+    envelope::refine(a,options,song,[&](double p){if(report)report(.56+.44*p);});
 }
 
 void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrangement& song,const Report& report,
@@ -3088,6 +3093,177 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
         if(chosen.program<0 && !chosen.performance)song.lines.erase(song.lines.begin()+i);
     }
     if(report)report(1.);
+}
+
+#include "LayerMatch.h"
+
+// Validate the continuous-tone interpretation by rendering the actual
+// installed patches. Compare both orchestrations on identical passages,
+// keeping the separated kit and any explicit source selection intact.
+bool matchSustains(const Signal& pcm,const Analysis& analysis,const Selection& options,
+                   Arrangement& song,const Report& report)
+{
+    if(!options.audition || options.solo || options.drumsOnly || !options.harmony ||
+       options.instrument>=0 || options.requested.custom || !options.library.empty() ||
+       song.individual || song.pureTone || analysis.spectrum.empty() ||
+       std::count_if(song.lines.begin(),song.lines.end(),[](const Line& p){return !p.drums;})<2 ||
+       std::any_of(song.lines.begin(),song.lines.end(),[](const Line& p){return p.stem=="vocals";}))
+        return false;
+    sustained::Layers layers;
+    if(!sustained::analyse(pcm,layers,[&](double p){if(report)report(.12*p);}))return false;
+
+    const int length=int(analysis.spectrum.size());
+    std::vector<Segment> regions;
+    if(length<1400)regions.push_back({0,length});
+    else for(int i=0;i<6;++i)regions.push_back({(length-200)*i/5,200});
+    Objective target(analysis,regions);
+    Comparisons batch;
+    for(auto& p:song.lines)batch.add(p,p.program,p.parameters,&p.presetInserts);
+
+    // The choir and the section have different registers, starts and
+    // expression. Only keep a supporting layer if it explains additional
+    // energy once the other instruments have been rebalanced.
+    std::vector<size_t> groups;
+    using namespace sustained;
+    const float swell=cap(layers.attack*.008f,.31f,1.3f);
+    double side=0,mid=0;
+    for(const auto& frame:target.target){side+=square(frame.side);mid+=square(frame.rms);}
+    const float width=cap(float(std::sqrt(side/(mid+1.e-14))),0.f,.83f);
+    // Preserve the mid/side balance of the ensemble without a long,
+    // synthetic room. Keep the lowest register in the centre.
+    layers.parts[section].pan=.83f*width;
+    layers.parts[voices].pan=-.68f*width;
+    layers.parts[doubling].pan=.28f*width;
+    layers.parts[sustained::articulation].pan=-.24f*width;
+    auto propose=[&](Part index,int family,std::initializer_list<std::string_view> names,bool shapeStrike=false)
+    {
+        auto& part=layers.parts[index];
+        if(part.notes.empty())return;
+        const bool low=index==foundation || index==doubling;
+        const bool hit=index==sustained::articulation;
+        for(int p=0;p<programCount();++p)
+        {
+            if(programFamily(p)!=family || std::find(names.begin(),names.end(),programName(p))==names.end())
+                continue;
+            Parameters values{{"Amp Attack",hit?.036f:low?.24f:swell},
+                              {"Amp Release",hit?.39f+.86f*layers.decay:low?.87f:1.3f+.55f*swell},
+                              {"Amp Sustain",hit?47.f+35.f*layers.decay:96.f},
+                              {"Reverb Mix",0.f},{"FX Mix",low?0.f:cap(32.f*width,0.f,24.f)},{"Delay Send",0.f}};
+            if(family==choir && shapeStrike)
+            {
+                const auto profile=std::find_if(references().begin(),references().end(),
+                    [&](const auto& f){return f.program==p && f.choirDepth>0;});
+                if(profile==references().end())continue;
+                auto tone=voiceParameters(*profile,86.f);
+                values.insert(tone.begin(),tone.end());
+                values["Breath"]=32.f;
+                values["Voice Spread"]=71.f;
+            }
+            if(hit)values["Amp Decay"]=.85f+2.15f*layers.decay;
+            if(hit && shapeStrike)
+            {
+                // Estimate the transient colour after the sustained part
+                // has been subtracted, leaving the patch's natural body.
+                const float maximum=*std::max_element(layers.strike.begin(),layers.strike.end());
+                if(maximum<1.e-6f)continue;
+                for(size_t j=0;j<layers.strike.size();++j)
+                    values["Match Partial "+std::to_string(j+1)]=
+                        100.f*cap((.32f+.18f*j)*layers.strike[j]/maximum);
+                values["Match Partial 16"]=14.f;
+                values["Match Blend"]=73.f;
+                values["Match Beating"]=23.f;
+                values["Match Strike"]=92.f;
+                values["Match Air"]=51.f;
+                values["Match Decay"]=43.f-27.f*layers.decay;
+                values["Match Damping"]=31.f-17.f*layers.decay;
+            }
+            batch.add(part,p,values);
+            groups.push_back(index);
+        }
+    };
+    propose(foundation,organ,{"Cathedral Principal","Soft Stops","Warm Diapason","Recorded Full Organ"});
+    propose(foundation,strings,{"Recorded Cello Section"});
+    propose(doubling,strings,{"Chamber Ensemble","Recorded Cello Section","Recorded Viola Section"});
+    propose(doubling,organ,{"Soft Stops","Recorded Church Diapason"});
+    propose(voices,choir,{"Solo Ah","Chamber Oo","Bright Ee","Mixed Choir","Hummed Mm"});
+    propose(voices,choir,{"Chamber Oo","Mixed Choir"},true);
+    propose(section,strings,{"Chamber Ensemble","Lush Section","Recorded Violin Section","Recorded Viola Section"});
+    propose(section,organ,{"Recorded Full Organ"});
+    propose(sustained::articulation,organ,{"Bright Mixture","Recorded Full Organ","Cathedral Principal"});
+    propose(sustained::articulation,organ,{"Bright Mixture","Cathedral Principal"},true);
+    propose(sustained::articulation,mallets,{"Glockenspiel","Celesta","Recorded Orchestral Bells"});
+    propose(sustained::articulation,mallets,{"Celesta"},true);
+    propose(sustained::articulation,strings,{"Recorded Plucked Section"});
+    auto rendered=batch.listen(regions,[&](double p){if(report)report(.12+.80*p);});
+    Trials original,alternatives;
+    Arrangement candidate=song;
+    candidate.lines.clear();
+    std::array<std::vector<Trial>,sustained::count> bins;
+    for(size_t i=0;i<rendered.size();++i)
+    {
+        auto& take=rendered[i];
+        target.evaluate(take);
+        if(take.power<1.e-10)continue;
+        if(i<song.lines.size())
+        {
+            original.emplace_back().push_back(std::move(take));
+            if(song.lines[i].drums)
+            {
+                alternatives.push_back(original.back());
+                candidate.lines.push_back(song.lines[i]);
+            }
+        }
+        else
+        {
+            if(take.adjustments.count("Choir Depth"))
+                take.profile=take.adjustments.at("Vowel")<30.f?"Full Ahs":"Symphonic Oohs";
+            bins[groups[i-song.lines.size()]].push_back(std::move(take));
+        }
+    }
+    if(original.empty() || bins[foundation].empty() || bins[voices].empty())return false;
+    for(size_t i=0;i<sustained::count;++i)
+    {
+        if(bins[i].empty())continue;
+        auto& part=layers.parts[i];
+        part.program=bins[i].front().program;
+        part.family=programFamily(part.program);
+        part.previews=int(bins[i].size());
+        for(auto& take:bins[i])
+        {
+            const auto score=float(dot(take.features,target.source)/std::sqrt(take.power*target.norm));
+            part.choices.push_back({take.program,cap(score),cap(score)});
+        }
+        alternatives.push_back(std::move(bins[i]));
+        candidate.lines.push_back(std::move(part));
+    }
+    if(report)report(.94);
+    auto first=compare(target,original);
+    auto mix=compare(target,alternatives);
+    if(mix.error+.001>=first.error)return false;
+    for(size_t i=0;i<alternatives.size();++i)
+    {
+        auto& line=candidate.lines[i];
+        if(line.drums)continue;
+        const auto& chosen=alternatives[i][mix.indices[i]];
+        const auto share=square(mix.gain[i])*chosen.power/target.norm;
+        if(share<.001){line.notes.clear();continue;}
+        const auto profile=residual(target,alternatives,mix,i);
+        line.family=programFamily(chosen.program);
+        trackMix(line,chosen,profile,mix.gain[i],mix.error);
+        line.fingerprint=measured(line.program,line.notes[line.notes.size()/2].key);
+        if(!chosen.profile.empty())
+            for(const auto& f:references())if(f.name==chosen.profile)line.fingerprint=f;
+        addControls(line);
+    }
+    std::erase_if(candidate.lines,[](const Line& p){return p.notes.empty();});
+    if(candidate.lines.size()<2)return false;
+    candidate.similarity=cap(1.f-float(mix.error));
+    candidate.layered=true;
+    candidate.genre="Orchestral / sustained";
+    candidate.genreSupport=std::min(.91f,candidate.similarity);
+    song=std::move(candidate);
+    if(report)report(1.);
+    return true;
 }
 
 void master(const Analysis& a,Arrangement& song,const Report& report)
