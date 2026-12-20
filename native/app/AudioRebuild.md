@@ -6,6 +6,8 @@ The result contains MIDI, instruments, automation, mixer settings and effects. L
 
 ## Checking the performance
 
+- For an exposed wind or bowed string instrument, listen to how the player approaches each pitch. When the harmonics agree, Mutagen writes small changes in tuning and vibrato to **Pitch Offset** and turns down the preset's own pitch modulation. Edit that lane to adjust the performance. Chords and wide slides use the existing pitch analysis.
+
 - For a short loop, compare the end of the last bar with the start of the next repeat. When the length and attacks agree, Mutagen can infer an exact bar count and fractional BPM. A manual BPM takes priority. Free playing and clipped excerpts can give ambiguous results.
 - On a steady separated drum track Mutagen checks for repeated attacks in different frequency bands. It can recover quiet hats under a snare and reject a tom mistaken for a kick. The check needs many matching hits. It leaves unconfirmed rhythms alone.
 - In a busy accompaniment Mutagen can compare a fast guitar line with the chord reading, try shorter releases on sounds with long echoes and test a separate bass voice under sustained chords. It compares the rendered dynamics and overtones with the recording. Solo each part to check the result. Doubled notes, unusual tunings and dense arrangements can still confuse the analysis.

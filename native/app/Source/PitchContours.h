@@ -35,10 +35,15 @@ inline bool expressive(const Line& line)
 // Instantaneous frequency by the time derivative of a Hann window.
 // Estimate a small deviation around a known key, with a phase-coherent
 // second and third partial to follow a weak or missing fundamental.
-inline Reading measure(const Signal& pcm,int at,int key)
+template<int N>
+inline Reading harmonicPitch(const Signal& pcm,int at,int key)
 {
     const double hz=440.*std::exp2((key-69)/12.);
-    const int half=std::clamp(int(5.5*rate/hz),348,1536);
+    // With several coherent harmonics the high notes permit shorter
+    // frames, resolving the first breath or bow motion instead of
+    // averaging it into the sustained part.
+    const int half=N==3 ? std::clamp(int(5.5*rate/hz),348,1536)
+                        : std::clamp(int(4.35*rate/hz),204,1356);
     const auto first=std::max(-half,-at);
     const auto last=std::min(half,int(pcm.mid.size())-at-1);
     if(last-first<half)return {};
@@ -50,7 +55,7 @@ inline Reading measure(const Signal& pcm,int at,int key)
     double u=std::cos(delta*first),v=std::sin(delta*first);
     double x=1,y=0;
     struct Sum {double c=0,s=0,dc=0,ds=0;};
-    Sum harmonics[3]{};
+    Sum harmonics[N]{};
     double energy=0,total=0;
     for(int i=first;i<=last;++i)
     {
@@ -74,8 +79,8 @@ inline Reading measure(const Signal& pcm,int at,int key)
         v=u*sw+v*dw;u=uu;
     }
     if(energy/total<1.e-10)return {};
-    float scores[3]{},shifts[3]{};
-    for(int i=0;i<3 && (i+1)*hz<rate*.445;++i)
+    float scores[N]{},shifts[N]{};
+    for(int i=0;i<N && (i+1)*hz<rate*.445;++i)
     {
         const auto h=harmonics[i];
         const auto magnitude=h.c*h.c+h.s*h.s;
@@ -88,15 +93,20 @@ inline Reading measure(const Signal& pcm,int at,int key)
         shifts[i]=float(12.*std::log2(ratio));
         scores[i]=float(confidence/(1.+.15*i));
     }
-    const auto best=int(std::max_element(scores,scores+3)-scores);
+    const auto best=int(std::max_element(scores,scores+N)-scores);
     float sum=0,mass=0;
-    for(int j=0;j<3;++j)
+    for(int j=0;j<N;++j)
     {
         const auto d=shifts[best]-shifts[j];
-        const auto w=scores[j]/(1.f+42.f*d*d);
+        const auto w=scores[j]/(1.f+(N==3?42.f:370.f)*d*d);
         mass+=w;sum+=shifts[j]*w;
     }
     return {key,sum/(mass+1.e-9f),std::clamp(mass,0.f,1.f)};
+}
+
+inline Reading measure(const Signal& pcm,int at,int key)
+{
+    return harmonicPitch<3>(pcm,at,key);
 }
 
 // Around a long pitch bend the true fundamental can cross several MIDI
@@ -314,6 +324,93 @@ inline float median(std::vector<float>& values)
     const auto middle=values.begin()+values.size()/2;
     std::nth_element(values.begin(),middle,values.end());
     return *middle;
+}
+
+// A wind or string player may approach the note from just a few cents below it.
+// A threshold for wheel bends would turn those inflections into
+// level, equal-tempered notes. Follow one clearly exposed performance
+// with its own finer pitch contour. Keep chords and slides on the
+// existing path, which understands keys crossed during a wide bend.
+inline std::vector<float> inflections(const Signal& pcm,const Line& part)
+{
+    if(!expressive(part) ||
+       !(isWind(part.family) || part.family==violin || part.family==strings))return {};
+    int stop=0;
+    for(const auto& note:part.notes)
+    {
+        if(note.slide || note.start+48<stop)return {};
+        stop=note.end;
+    }
+    const int size=int((pcm.mid.size()+hop-1)/hop);
+    std::vector<float> result(size_t(size)*2);
+    int potential=0,sure=0,expressed=0;
+    struct Point { int at; float move,weight; };
+    std::vector<Point> curve;
+    for(size_t i=0;i<part.notes.size();++i)
+    {
+        const auto& n=part.notes[i];
+        const int a=std::clamp((n.start+5)/10,0,2*size);
+        const int next=i+1<part.notes.size()?part.notes[i+1].start:n.end;
+        const int b=std::clamp((std::min(n.end,next)+5)/10,a,2*size);
+        if(b-a<8)continue;
+        potential+=b-a;
+        if(n.confidence<.42f)continue;
+        curve.clear();
+        for(int k=a;k<b-1;++k)
+        {
+            auto s=harmonicPitch<7>(pcm,k*(hop/2),n.key);
+            if(s.reliability<.16f || std::abs(s.offset)>.68f)continue;
+            curve.push_back({k,s.offset,s.reliability});
+        }
+        // A noisy consonant or the previous note's tail can briefly
+        // pull the first or last estimate towards a different partial.
+        if(curve.size()>3)
+        {
+            auto limit=[](Point& head,const Point& body,const Point& after)
+            {
+                const auto width=.055f+1.5f*std::abs(body.move-after.move);
+                head.move=std::clamp(head.move,body.move-width,body.move+width);
+            };
+            limit(curve[0],curve[1],curve[2]);
+            limit(curve.back(),curve[curve.size()-2],curve[curve.size()-3]);
+        }
+        if(curve.size()<4 || int(curve.size())*2<b-a)continue;
+        sure+=int(curve.size());
+        int last=a-1;
+        float former=0;
+        for(size_t j=0;j<curve.size();++j)
+        {
+            const auto& p=curve[j];
+            auto v=p.move;
+            float sum=0,mass=0;
+            if(j && j+1<curve.size())
+            {
+                const auto l=curve[j-1].move,r=curve[j+1].move;
+                v=std::clamp(v,std::min(l,r)-.020f,std::max(l,r)+.020f);
+            }
+            for(size_t h=j?j-1:0;h<=j+1 && h<curve.size();++h)
+            {
+                if(std::abs(curve[h].at-p.at)>2)continue;
+                const auto w=curve[h].weight*(j==h?5.f:1.f);
+                sum+=w*(j==h?v:curve[h].move);mass+=w;
+            }
+            v=sum/mass;
+            if(!j)
+            {
+                former=v;
+                if(a>0 && (!i || part.notes[i-1].end<=a*10-16))
+                    result[size_t(a-1)]=v;
+            }
+            if(std::abs(v)>.014f)++expressed;
+            for(int k=last+1;k<=p.at;++k)
+                result[size_t(k)]=former+(v-former)*float(k-last)/(p.at-last);
+            former=v;
+            last=p.at;
+        }
+        for(int k=last+1;k<b;++k)result[size_t(k)]=former;
+    }
+    if(sure<12 || sure*3<potential*2 || expressed<std::max(4,sure/18))return {};
+    return result;
 }
 
 template<class Segments>

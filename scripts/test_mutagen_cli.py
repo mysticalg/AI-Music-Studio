@@ -575,6 +575,65 @@ class Studio(unittest.TestCase):
                 self.cli("render", path+".aims", "--check-signal", "--out", path+".wav")
                 self.assertFalse(self.pcm(path+".wav") == self.pcm("phrase.wav"))
 
+    def test_solo_inflections(self):
+        # One continuous reed-like tone per note. The fourth partial
+        # dominates and the player's excursions are small enough to
+        # disappear under a threshold intended for pitch-wheel gestures.
+        import math
+        import struct
+        rate = 24000
+        keys = (62, 65, 69, 72, 69, 67, 65, 62)
+        pcm = bytearray()
+        for index, key in enumerate(keys):
+            phase = 0
+            hz = 440 * 2 ** ((key - 69)/12)
+            for i in range(rate//2):
+                t = i/rate - .042
+                env = max(0, min(1, t/.034, (.412-t)/.042))
+                cents = (2.9 if index % 2 else -3.2) - 8*math.exp(-max(0, t)/.056)
+                cents += 1.45*math.sin(math.tau*5.4*t)
+                phase += math.tau * hz * 2 ** (cents/1200) / rate
+                reed = sum(level*math.sin(h*phase+.37*h) for h, level in
+                           enumerate((.29, .37, .50, 1, .55, .15, .083, .029), 1))
+                pcm.extend(struct.pack("<h", int(6000*env*reed)))
+        with wave.open(str(self.cwd / "wind.wav"), "wb") as wav:
+            wav.setparams((1, 2, rate, 0, "NONE", ""))
+            wav.writeframes(pcm)
+        self.cli("rebuild", "wind.wav", "--bpm", 120, "--separation", "off", "--out", "wind.aims")
+        self.cli("validate", "wind.aims")
+        project = self.cli("inspect", "wind.aims", "--raw")["project"]
+        self.assertFalse(project["sample_assets"] or project["sample_clips"])
+        self.assertEqual(len(project["tracks"]), 1)
+        track = project["tracks"][0]
+        self.assertEqual(track["instrument"], "AI Reeds")
+        self.assertEqual(tuple(note["pitch"] for note in track["notes"]), keys)
+        lane = next(l for l in track["automation_lanes"] if l["target"] == "vsti_parameter:Pitch Offset")
+        self.assertTrue(lane["enabled"])
+        self.assertGreater(len(lane["points"]), len(keys))
+        self.assertEqual(track["vsti_parameters"].get("Vibrato Depth", 0), 0)
+        self.cli("render", "wind.aims", "--out", "follow.wav", "--check-signal")
+        # Measure the played fourth harmonic at two positions. Its phase
+        # drift in the rendered WAV must follow the player's tuning.
+        import cmath
+        with wave.open(str(self.cwd / "follow.wav")) as wav:
+            sr = wav.getframerate()
+            self.assertEqual(wav.getsampwidth(), 3)
+            self.assertEqual(wav.getnchannels(), 2)
+            width = int(sr*.055)
+            for index, key in enumerate(keys):
+                hz = 4*440 * 2 ** ((key-69)/12)
+                def phasor(at):
+                    start = round((index*.5 + at)*sr)
+                    wav.setpos(start)
+                    x = wav.readframes(width)
+                    return sum(int.from_bytes(x[j*6:j*6+3], "little", signed=True)
+                               * math.sin(math.pi*j/width)**2 * cmath.exp(-1j*math.tau*hz*(start+j)/sr)
+                               for j in range(width))
+                first, second = phasor(.16), phasor(.215)
+                drift = cmath.phase(second*first.conjugate()) / (math.tau*.055*hz)
+                measured = 1200*math.log2(1+drift)
+                self.assertAlmostEqual(measured, 2.9 if index % 2 else -3.2, delta=1.4)
+
     def test_bowed_ensemble(self):
         import math
         import struct

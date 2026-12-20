@@ -2720,6 +2720,25 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
         refineVelocity(part,i,objective,trials,mix,segments);
         if(!part.drums && part.bends.empty()) refineTiming(part,i,reference,trials,mix,segments);
         const auto& winner=trials[i][mix.indices[i]];
+        if(count==1 && part.bends.empty() && !part.steadyPulse && !winner.tuning.empty() &&
+           !options.requested.custom && options.requested.program<0 && part.voicing.empty() && !winner.response.recipe &&
+           winner.controls.count("Pitch Offset"))
+        {
+            // Do not add the preset's free-running pitch modulation on
+            // top of the player's measured vibrato. Its phase depends on
+            // the starting point, so subtracting a preview is unreliable.
+            auto fine=pitch::inflections(pcm,part);
+            if(!fine.empty())
+            {
+                for(auto name:{"Vibrato Depth","LFO1 -> Pitch"})
+                    if(winner.controls.count(name))part.parameters[name]=0.f;
+                part.parameters["Pitch Offset"]=50.f;
+                // Advance the lane by the pitch smoother and half an
+                // automation block. Keep the first point in the song.
+                writeCurve(part.bends,fine,.004f,50.f,100.f/24.f,-3,10);
+                part.bends.front().first=0;
+            }
+        }
         if(part.bends.empty() && !part.steadyPulse && !winner.tuning.empty() && (count==1 || part.confidence>.47f))
         {
             auto changes=pitch::correction(pcm,part,winner.tuning,segments);
