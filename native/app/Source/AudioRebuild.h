@@ -624,6 +624,11 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                progress(fn,.279+.38*p,"Following bowed parts, concert tuning and phrasing");
            }))
         {
+            if(!selected.tempoLocked && arrangement.beatSupport>0. && arrangement.tempo>=20.)
+            {
+                result.bpm=arrangement.tempo;
+                result.confidence=arrangement.beatSupport;
+            }
             observations.timbre={};
             observations.series={};
             observations.image={};

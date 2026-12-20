@@ -2,7 +2,7 @@
 #include "PlayerEvidence.h"
 #include "HarmonicFit.h"
 #include "PartialContours.h"
-#include "AdagioParts.h"
+#include "BowResponse.h"
 #include "TonalFingerprints.h"
 #include "PersonalPads.h"
 #include "KickResponse.h"
@@ -117,6 +117,7 @@ struct Trial
     std::shared_ptr<const Line> performance;
     std::vector<Response> frames;
     std::vector<float> wetPower, firstHalf;
+    bow::Profile bowResponse;
     std::vector<Octaves> wetBands;
     double wetSide=0;
     std::vector<float> envelope;
@@ -469,6 +470,8 @@ Trial playPreview(Preview& preview,const Line& part,const std::vector<Segment>& 
             return trial;
         }
         if(measurePreview)measurePreview(pcm,trial);
+        if(wet && !part.bowTarget.empty())
+            bow::listen(trial.bowResponse,pcm,part,first,n,overlap);
         if(!wet && !part.drums)
         {
             trial.envelope=energyCurve(pcm);
@@ -3439,9 +3442,10 @@ bool matchSustains(const Signal& pcm,const Analysis& analysis,const Selection& o
             {
                 const char* parameter=f.bowing>0?"Section Bowing":"Recorded Voice";
                 const auto value=take.adjustments.find(parameter);
-                const float selection=std::max({f.bowing,f.recordedVoice,f.adagioVoice});
+                const float selection=std::max({f.bowing,f.recordedVoice,f.adagioVoice,f.soloVoice});
                 if(value!=take.adjustments.end() && std::abs(value->second-100.f*selection)<.1f &&
-                   (f.adagioVoice<=0 || take.adjustments.count("Adagio Blend")))take.profile=f.name;
+                   (f.adagioVoice<=0 || take.adjustments.count("Adagio Blend")) &&
+                   (f.soloVoice<=0 || take.adjustments.count("Solo Bow Blend")))take.profile=f.name;
             }
             bins[groups[i-song.lines.size()]].push_back(std::move(take));
         }
@@ -3508,9 +3512,29 @@ void master(const Analysis& a,Arrangement& song,const Report& report)
     for(size_t i=0;i<count;++i)
     {
         auto& part=song.lines[i];
+        const double pass=part.bowTarget.empty()?1.:.5;
         auto p=audition(part,part.program,regions,part.parameters,true,stride,[&](double fraction){
-            if(report)report((double(i)+fraction)/double(count));
+            if(report)report((double(i)+pass*fraction)/double(count));
         });
+        if(!p.bowResponse.empty())
+        {
+            auto revised=part;
+            if(bow::adjust(revised,p.bowResponse))
+            {
+                auto take=audition(revised,revised.program,regions,revised.parameters,true,stride,[&](double f){
+                    if(report)report((double(i)+.5+.5*f)/double(count));
+                });
+                if(take.wetPower.size()==p.wetPower.size() &&
+                   bow::loss(part.bowTarget,take.bowResponse)<.998*bow::loss(part.bowTarget,p.bowResponse))
+                {
+                    p=std::move(take);
+                    part=std::move(revised);
+                }
+                ++part.previews;
+            }
+            part.bowTarget={};
+            p.bowResponse={};
+        }
         target.evaluate(p);
         if(p.power<1.e-11 || p.wetPower.size()!=a.spectrum.size())return;
         wet[i].push_back(std::move(p));
@@ -3548,14 +3572,50 @@ void master(const Analysis& a,Arrangement& song,const Report& report)
             for(size_t t=0;t<n;++t)
             {
                 const auto current=localPower(power,t,1);
-                const auto portion=localPower(part.referencePower,t,1);
+                const bool single=part.parameters.count("Solo Bow Blend")!=0;
+                const auto portion=single ? .50f*(part.referencePower[t]+part.referencePower[std::min(t+1,n-1)]) :
+                                            localPower(part.referencePower,t,1);
                 const auto lift=cap(localPower(goal,t,2)/(localPower(captured,t,2)+1.e-14f),.04f,3.2f);
-                curve[t]=std::min(9.f,std::sqrt(portion*lift/(current+floor)));
+                const auto measured=single ? .74f*power[t]+.26f*current : current;
+                curve[t]=std::min(9.f,std::sqrt(portion*lift/(measured+floor)));
             }
         }
         // Match the contribution of overlapping registers against their
         // actual pitch energy, retaining the measured ensemble swells.
         pitchBalance(song,wet,a,contours);
+        // A momentary dip between recorded players should not become a
+        // fader spike. Keep the rest boundaries, smooth within each bow,
+        // then compensate the whole section for the source crescendo.
+        std::vector<float> predicted(n);
+        for(size_t i=0;i<count;++i)
+        {
+            const auto& power=wet[i][0].wetPower;
+            auto& curve=contours[i];
+            if(song.lines[i].family==strings)
+            {
+                const auto before=curve;
+                for(size_t t=0;t<n;++t)
+                {
+                    if(before[t]<=0)continue;
+                    float sum=0,weight=0;
+                    for(int k=std::max(0,int(t)-3);k<=std::min(int(n)-1,int(t)+3);++k)
+                    {
+                        if(before[k]<=0)continue;
+                        const float w=float(4-std::abs(k-int(t)))*std::sqrt(power[k]+1.e-14f);
+                        sum+=w*before[k];
+                        weight+=w;
+                    }
+                    curve[t]=.38f*before[t]+.62f*sum/(weight+1.e-13f);
+                }
+            }
+            for(size_t t=0;t<n;++t)predicted[t]+=square(curve[t])*power[t];
+        }
+        for(size_t t=0;t<n;++t)
+        {
+            const float factor=cap(std::sqrt((localPower(goal,t,1)+1.e-11f)/
+                                              (localPower(predicted,t,1)+1.e-11f)),.73f,1.26f);
+            for(auto& curve:contours)curve[t]*=factor;
+        }
         for(size_t i=0;i<count;++i)
         {
             auto& part=song.lines[i];

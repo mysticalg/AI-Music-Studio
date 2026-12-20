@@ -123,6 +123,14 @@ struct Line
     std::array<float, 7> eqDb{};
     std::vector<std::pair<int, float>> contour;
     std::vector<float> referencePower;
+    // Transient measurements for matching a monophonic bowed voice.
+    struct BowFrame
+    {
+        std::array<float,6> power{};
+        int key=0;
+        float pitch=0,trust=0;
+    };
+    std::vector<BowFrame> bowTarget;
     using Curve = std::vector<std::pair<int, float>>;
     Curve bends;
     // Instrument controls use host units (0..100), keyed by parameter

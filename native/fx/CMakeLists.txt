@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(MutagenEffects VERSION 0.4.13 LANGUAGES C CXX)
+project(MutagenEffects VERSION 0.4.14 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -31,6 +31,21 @@ add_executable(MutagenDelayChecks EXCLUDE_FROM_ALL DelayTests.cpp GrooveTests.cp
 target_link_libraries(MutagenDelayChecks PRIVATE StudioEffectCore)
 add_executable(MutagenVisualChecks EXCLUDE_FROM_ALL VisualiserTests.cpp)
 target_link_libraries(MutagenVisualChecks PRIVATE StudioEffectCore)
+# JUCE 8.0.15 registers only the icon as a dependency of the Windows
+# resource. Reuse of a Visual Studio build tree after a version bump would
+# otherwise leave Explorer and the installer reporting the previous version.
+function(mutagen_resource_version target)
+    if(NOT WIN32 OR NOT TARGET ${target}_rc_lib)
+        return()
+    endif()
+    get_target_property(mutagen_code_dir ${target} JUCE_GENERATED_SOURCES_DIRECTORY)
+    get_target_property(mutagen_info_file ${target} JUCE_INFO_FILE)
+    add_custom_command(
+        OUTPUT "${mutagen_code_dir}/${target}_resources.rc"
+        APPEND DEPENDS "${mutagen_info_file}"
+    )
+endfunction()
+
 function(add_ai_music_fx_vst3 target_name product_name plugin_code flavor_code bundle_id)
     juce_add_plugin(${target_name}
         COMPANY_NAME "AI Music Studio" BUNDLE_ID "${bundle_id}"
@@ -39,6 +54,7 @@ function(add_ai_music_fx_vst3 target_name product_name plugin_code flavor_code b
         COPY_PLUGIN_AFTER_BUILD FALSE FORMATS VST3 PRODUCT_NAME "${product_name}")
     target_sources(${target_name} PRIVATE PluginEntry.cpp)
     target_compile_definitions(${target_name} PRIVATE STUDIO_EFFECT_ID=${flavor_code})
+    mutagen_resource_version(${target_name})
     target_link_libraries(${target_name} PRIVATE StudioEffectCore)
     if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
         target_link_options(${target_name}_VST3 PRIVATE
@@ -79,6 +95,7 @@ juce_add_plugin(AICleanGuitar
     VST3_CATEGORIES Instrument Guitar PLUGIN_MANUFACTURER_CODE AIms PLUGIN_CODE ACgt
     COPY_PLUGIN_AFTER_BUILD FALSE FORMATS VST3 PRODUCT_NAME "AI Clean Guitar")
 target_sources(AICleanGuitar PRIVATE GuitarEntry.cpp)
+mutagen_resource_version(AICleanGuitar)
 target_link_libraries(AICleanGuitar PRIVATE SessionVoices)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     target_link_options(AICleanGuitar_VST3 PRIVATE

@@ -18,7 +18,15 @@ On exposed parts, the importer compares the envelope of the played instrument wi
 
 For a stereo recording of slow, sustained strings, **Auto / Full arrangement** can follow overlapping parts directly. It estimates the ensemble tuning and measures the pitches, harmonics, vibrato, stereo spread and swells across the performance. The resulting violin, viola, cello and low bowed parts remain separate MIDI tracks. **AI Strings** with harmony enabled can help if the automatic decision is uncertain. An explicit stem folder, a fixed fingerprint or quick mode bypasses this analysis.
 
-Use **Adagio** in the Strings editor to adjust the bow rise, legato, swell, spread, width, vibrato and warmth. **Bow Spectrum** applies the changing Match partials to the recorded bows. **Bow Air** brings out the texture of the recordings. Check the automation lanes before changing a moving control. The instruments use their own recorded notes. An imported excerpt and its room noise are never embedded in a reconstructed string part.
+On a slow chord change, the attack and the decay may come from different instruments. Auto checks for a regular pattern of short plucked attacks alongside held notes. When it finds that pattern, it can assign the struck notes to a separate harpsichord track. Check the high voices at octave crossings. A strong harmonic can obscure a separate player. Repeated bright hammer attacks also help Auto distinguish a roomy piano from a string section.
+
+For a small ensemble, Auto can follow two crossing violin lines, a viola, the lower strings and the plucked keys separately. In these parts it compares the tuning and relative levels of the first six harmonics with a render of the selected instrument. It auditions a revised pitch curve and harmonic balance and keeps a change only if that comparison improves. A short release can continue after key-up if the recording supports it. An exact unison can still appear as only one part.
+
+For a single player, select **Recorded Solo Violin** on the AI Violin **Match** page and open **Solo bow**. The 22 stereo takes include natural motion. Start with **Vibrato** down. Raise **Pitch follow** for a part with measured pitch movement. **Pressure** and key velocity select the attack. Adjust **Rise** and **Legato** to shape the join between notes. In an imported solo part, listen for changes in pitch, volume and tone independently. The pitch, volume and Match Partial lanes remain editable.
+
+**Concert mics** in AI Strings plays 70 long stereo takes from VSCO 2 Community Edition. At full level, the bows come entirely from the recordings. **Bow release** blends the recorded ending into key-up. If the end sounds cut short, lengthen Amp Release. Keep additional vibrato low when the players already have enough motion. Set Concert mics to zero to hear the earlier section sound.
+
+Use **Adagio** in the Strings editor to adjust the bow rise, legato, swell, spread, width, vibrato and warmth. **Bow Spectrum** uses the changing Match partials to filter the recorded section. The centre and side signals follow the tone separately. Compare the stereo and mono sound as you edit. **Bow Air** brings out the texture of the recordings. Check the automation lanes before changing a moving control. The instruments use their own recorded notes. An imported excerpt and its room noise are never embedded in a reconstructed string part.
 
 When you leave the instrument and effects on Auto, eligible arrangements get a final playback check through the sequencer used for export. Mutagen tests changes to volume automation, corrective EQ and stereo width. It keeps the original mix if the trial does not improve the measured result. That extra playback takes time. Manual settings, fixed tones and quick imports bypass this step.
 
@@ -48,7 +56,7 @@ Leave the tempo blank to measure the performance or supply a known value from 40
 
 ## Find a closer sound
 
-The **358 selectable fingerprints** include 281 measured instrument and kit responses, 69 modelled tones and eight profiles measured directly from the embedded recordings. Some entries select a recorded voice or specific controls within a program. This gives the fingerprint library more choices than the program menus.
+The **359 selectable fingerprints** include 281 measured instrument and kit responses, 69 modelled tones and nine profiles measured directly from the embedded recordings. Some entries select a recorded voice or specific controls within a program. This gives the fingerprint library more choices than the program menus.
 
 Compare the recorded Studio Grand and Close Grand with the upright on the same piano part. On organ, compare Church Diapason with Quiet Chapel, then adjust the registration. The recorded voices guide lists all 46 voices, recording credits and instrument controls.
 

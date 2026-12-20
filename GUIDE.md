@@ -60,6 +60,8 @@ The profiles use measurements of attack, sustain and frequency balance to guide 
 
    Under **Master output**, enable **Remove DC** if a synth or sample pushes the waveform away from zero. Each channel gets a gentle 7.5 Hz high-pass filter. Try **Stereo width → Mono** to check the balance on one speaker, then return to **100% Original** or the song’s saved width. Values below 100% narrow the stereo signal. Higher settings add left-right difference above a gradual 120 Hz roll-off. Width cannot turn a mono source into stereo. Changes fade across 15 ms while playing.
 
+   Add, bypass and remove inserts during playback to hear the effect in context. Bypass the slot to compare at the same playhead position. Check the output level before switching. Undo or redo an insert change to restore the chain.
+
    You can change the master controls while a song plays and use **Undo** without moving the playhead. Channel and master faders now reach **+6 dB**. Double-click a volume fader to reset it to **0 dB**. Watch the peak meters when boosting a channel.
 
    Choose **Output ceiling (sample peak)** to catch transient peaks after the master fader, DC cut and width. The ten songs use −1.5 dBFS. Both channels share one gain envelope with instant attack and a 40 ms release. The ceiling adds no lookahead delay. Leave extra headroom for intersample peaks and lossy encoding. All three controls are saved with the project, apply to WAV export and follow Master bypass. Earlier sessions open at 100% width with DC removal off and retain any saved ceiling.
@@ -88,7 +90,11 @@ Set the grid to eighth notes, the tempo to 120 and both sides of Delay to **1/8*
 
 ## Audio To VST/Midi
 
-Mutagen 0.4.13 compares individual parts of a recording to the bundled VST instruments. Leave effects on Auto for the final playback comparison. For an orchestral sound, try **AI Choir / Full Ahs** or **Symphonic Oohs**, then adjust Choir Depth and Vowel in the instrument editor. Auto can separate full mixes locally. Pick **Solo instrument / Auto** or **Drums only** for an exposed part. Use **Tone fingerprint** for a particular sound, or choose a pitched instrument and fill in **Save solo tone as** to learn one. See the [import guide](native/app/AudioRebuild.md) for tips, optional Demucs setup and credits.
+For sustained strings, select an **Adagio** fingerprint on **AI Strings**. In its Adagio editor, bring up **Concert mics** for the stereo players. Turn up **Bow release** to hear the natural end of the stroke. Use **Amp Release** to give that ending room. If a line loses body in mono, check **Spread** and **Width** with added vibrato turned down.
+
+For an exposed melody, choose **Recorded Solo Violin** on the Match page of **AI Violin**. On **Solo bow**, start with **Vibrato** down. **Pitch follow** lets an imported pitch curve take over from the vibrato on the recording. Try **Pressure** to choose a lighter or stronger attack, then **Legato** to ease the next note into a phrase.
+
+Mutagen 0.4.14 compares individual parts of a recording to the bundled VST instruments. Leave effects on Auto for the final playback comparison. For an orchestral sound, try **AI Choir / Full Ahs** or **Symphonic Oohs**, then adjust Choir Depth and Vowel in the instrument editor. Auto can separate full mixes locally. Pick **Solo instrument / Auto** or **Drums only** for an exposed part. Use **Tone fingerprint** for a particular sound, or choose a pitched instrument and fill in **Save solo tone as** to learn one. See the [import guide](native/app/AudioRebuild.md) for tips, optional Demucs setup and credits.
 
 Choose **File → Audio To VST/Midi...** and pick a WAV, MP3, FLAC or AIFF file. Select the parts and effects to estimate. Leave the tempo blank for automatic detection or enter a known BPM. Choose **Open in sequencer**. Mutagen prompts you about unsaved edits before replacing your arrangement. The result opens as a new, unsaved project. Choose **Save** to keep it as an `.aims` file.
 
@@ -108,7 +114,7 @@ For **Extract Audio Stems**, install Demucs separately. Mutagen asks that Python
 - Pattern-based MIDI sequencer and piano roll editing
 - Live VST3 hosting with bundled instruments
 - AI-assisted composition and activity logging
-- Mutagen 0.4.13 includes ten editable songs, 26 instruments with 213 programs, 46 recorded voices, 14 effects, 12 embedded kit configurations and the Studio Kit with 59 original samples
+- Mutagen 0.4.14 includes ten editable songs, 26 instruments with 213 programs, 46 recorded voices, 14 effects, 12 embedded kit configurations and the Studio Kit with 59 original samples
 
 ## Build from source on Windows
 

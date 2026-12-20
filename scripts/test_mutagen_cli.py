@@ -514,7 +514,7 @@ class Studio(unittest.TestCase):
         self.cli("render", dest, "--out", "Voices.wav", "--check-signal")
 
     def test_fingerprint_bank(self):
-        self.assertEqual(self.cli("fingerprints")["total"], 358)
+        self.assertEqual(self.cli("fingerprints")["total"], 359)
         for source, expected in (
             ("AI Choir", {"Full Ahs", "Symphonic Oohs", "Recorded Short Ah",
                           "Recorded Sustained Ah", "Recorded Choral Ah"}),
@@ -545,6 +545,7 @@ class Studio(unittest.TestCase):
                      ("Sustained Ah", 21, 1/3), ("Short Ah", 21, 2/3), ("Choral Ah", 16, 1))),
                  ("AI Strings", "section_bowing", "Section Bowing", (
                      ("Spiccato Section", 22, .5), ("Tremolo Section", 21, 1))),
+                 ("AI Violin", "solo_voice", "Recorded Voice", (("Solo Violin", 22, .5),)),
                  ("AI Strings", "adagio_voice", "Recorded Voice", (
                      ("Adagio Violins", 20, .25), ("Adagio Violas", 24, .5), ("Adagio Cellos", 26, .75))))
         for instrument, field, control, tests in cases:
@@ -562,8 +563,11 @@ class Studio(unittest.TestCase):
                 self.assertEqual(result["tracks"][0]["instrument"], instrument)
                 values = result["instrument_matches"][0]["adjustments"]
                 self.assertAlmostEqual(values[control], 100*selector, places=3)
-                if field == "adagio_voice":
+                if instrument == "AI Violin":
+                    self.assertAlmostEqual(values["Solo Bow Blend"], 100)
+                elif field == "adagio_voice":
                     self.assertAlmostEqual(values["Adagio Blend"], 100)
+                    self.assertAlmostEqual(values["Concert Mics"], 100)
                     self.assertAlmostEqual(values["Section Bowing"], 0)
                 self.assertAlmostEqual(values["Recorded Mix"], 100)
                 self.assertAlmostEqual(values["Match Blend"], 0)
@@ -607,6 +611,8 @@ class Studio(unittest.TestCase):
         tracks.sort(key=lambda t: t["notes"][0]["pitch"])
         for j, track in enumerate(tracks):
             self.assertEqual(track["vsti_parameters"].get("Adagio Blend"), 100)
+            self.assertEqual(track["vsti_parameters"].get("Concert Mics"), 100)
+            self.assertGreater(track["vsti_parameters"].get("Bow Release", 0), 0)
             self.assertEqual(tuple(note["pitch"] for note in track["notes"]), voices[j])
             for i, note in enumerate(track["notes"]):
                 self.assertAlmostEqual(note["start_tick"] / 720, 1.65*i + .21*j, delta=.08)

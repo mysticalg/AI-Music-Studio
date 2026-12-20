@@ -16,13 +16,19 @@ Download an **.aims** file beside any song on the [demo player](https://mystical
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.13 · Audio To VST/Midi
+## Mutagen 0.4.14 · Audio To VST/Midi
 
 This source tree includes the revised importer. The downloads above are for 0.4.9.
 
+In 0.4.14, the **Adagio** page of AI Strings can play long stereo takes from real violin, viola and cello sections. Adjust **Concert mics** and **Bow release** to hear the players and the end of each stroke. The importer follows changes in bow pressure and can separate a plucked keyboard accompaniment from sustained strings.
+
+For a single player, choose **AI Violin → Match → Recorded Solo Violin**. The **Solo bow** page uses 22 stereo performances. Raise **Pitch follow** when the part has its own pitch automation. Leave it down to hear the recorded vibrato.
+
+You can add, bypass or remove mixer inserts during playback. Transport changes such as looping, metronome and tempo update without rebuilding every track. The mixer keeps the other instruments and their playback position intact.
+
 Have a recording but lost the sequence? Choose **File → Audio To VST/Midi...**, pick a WAV, FLAC, MP3 or AIFF file, then choose **Open in sequencer**. Solo a part, correct the notes and change its instrument. Choose **Save** to keep the result. You can also run [`mutagen-cli rebuild`](native/app/CLI.md#audio-to-vstmidi) offline.
 
-Auto can separate a mix and compare the instruments on each part. It tries presets, filters, dynamics and effects against the recording. A library of 358 tone fingerprints includes multiple grands, upright pianos and church organs. Learn a new fingerprint from a solo performance or pick a specific voicing. The result is an estimate. Overlaps can produce missing or extra notes. See the [import guide and credits](native/app/AudioRebuild.md).
+Auto can separate a mix and compare the instruments on each part. It tries presets, filters, dynamics and effects against the recording. A library of 359 tone fingerprints includes multiple grands, upright pianos and church organs. Learn a new fingerprint from a solo performance or pick a specific voicing. The result is an estimate. Overlaps can produce missing or extra notes. See the [import guide and credits](native/app/AudioRebuild.md).
 
 Auto can compare a sustained string melody, a moving keyboard chord and ringing mallet strikes within the same stem. It also auditions choir sections and held orchestral parts. For eligible automatic imports it renders the assembled project through the offline sequencer and checks the timing of attacks, tails, EQ and stereo width before keeping mix changes.
 
@@ -173,13 +179,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.13
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.14
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.13
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.14
 ```
 
 The Windows build includes 26 instruments, 213 programs, 46 recorded voices, 14 effects, ten editable songs, 12 embedded kit configurations and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.
