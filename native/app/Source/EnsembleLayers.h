@@ -76,7 +76,8 @@ struct Spectrum
 struct Span {int first,last,key;};
 struct Parts
 {
-    Line bowed,bed,chimes;
+    Line bowed,bed,chimes,accents;
+    float accentRise=0;
     float barRatio=0,ring=0,motion=0;
     std::vector<Span> spans;
     std::array<double,9> harmonics{};
@@ -323,11 +324,28 @@ inline bool harmony(const Spectrum& s,Parts& out)
     // Leave syncopated or freely played entries at their measured times.
     if(out.pulseFrames>0 && typical>out.pulseFrames*1.45f &&
        std::abs(typical/out.pulseFrames-std::round(typical/out.pulseFrames))<.22f)
+    {
+        const int beats=int(std::round(typical/out.pulseFrames));
+        const float period=beats*out.pulseFrames;
+        double x=0,y=0;
         for(size_t j=1;j+1<bounds.size();++j)
         {
-            const int snap=out.pulse(bounds[j]);
+            const auto angle=2.*std::numbers::pi*(bounds[j]-out.phaseFrames)/period;
+            x+=std::cos(angle);
+            y+=std::sin(angle);
+        }
+        const bool regular=bounds.size()>=11 && std::hypot(x,y)>.79*(bounds.size()-2);
+        const auto offset=out.phaseFrames+std::round(std::atan2(y,x)*beats/
+                                                    (2.*std::numbers::pi))*out.pulseFrames;
+        for(size_t j=1;j+1<bounds.size();++j)
+        {
+            int snap=out.pulse(bounds[j]);
+            const int near=int(std::lround(offset+period*std::round((bounds[j]-offset)/period)));
+            if(regular && std::abs(near-bounds[j])<.18f*period &&
+               near-bounds[j-1]>.58f*period && bounds[j+1]-near>.58f*period)snap=near;
             if(snap>bounds[j-1]+12 && snap<bounds[j+1]-12)bounds[j]=snap;
         }
+    }
     auto& line=out.bed;
     line.referencePower.resize(n);
     line.chords=true;
@@ -443,7 +461,138 @@ inline bool harmony(const Spectrum& s,Parts& out)
                 note.end=std::min(last-18,out.duration);
             }
         }
+    // Estimate how often a given sustained note follows the keyboard
+    // exactly. Use that evidence only on repeat performances of the same
+    // pitch and only if the observed note already overlaps that chord.
+    struct Sync {int seen=0,aligned=0;};
+    std::array<Sync,128> sync{};
+    for(auto& note:out.bowed.notes)
+    {
+        auto& stat=sync[note.key];
+        ++stat.seen;
+        for(auto& chord:chords)
+            if(std::abs(chord.first*20-note.start)<59 && std::abs(chord.last*20-note.end)<59)
+            {
+                ++stat.aligned;
+                break;
+            }
+    }
+    for(auto& note:out.bowed.notes)
+    {
+        const auto& stat=sync[note.key];
+        if(stat.aligned<4 || stat.aligned<.62f*stat.seen)continue;
+        for(auto& chord:chords)
+        {
+            const int a=std::max(0,chord.first*20-18),b=chord.last*20-18;
+            if(std::abs(a-note.start)>.28f*(b-a) || std::abs(b-note.end)>.28f*(b-a))continue;
+            note.start=a;
+            note.end=b;
+            break;
+        }
+    }
     return supported>.55f*n && line.notes.size()>=10;
+}
+
+// A strong string accent may reach its peak well after the MIDI note-on.
+// Find repeated swells of the same upper partials, anchored to the phase of
+// the isolated rhythm. A single swell or a pumping chord isn't a new part.
+inline void accents(const Spectrum& s,Parts& out)
+{
+    const float step=out.pulseFrames;
+    if(step<13.f || step>55.f || out.spans.empty())return;
+    struct Hit
+    {
+        int first=0,end=0,key=0,peak=0;
+        float level=0,odds=0,evens=0;
+    };
+    std::vector<Hit> candidates;
+    const float phase=out.phaseFrames<0?out.phaseFrames+step:out.phaseFrames;
+    for(int k=58;k<=84;++k)
+    {
+        std::vector<Hit> run;
+        auto finish=[&]{
+            if(run.size()>=3)
+            {
+                double delay=0,squared=0,odds=0,evens=0;
+                for(auto& hit:run)
+                {
+                    const float d=float(hit.peak-hit.first)/step;
+                    delay+=d;
+                    squared+=d*d;
+                    odds+=hit.odds;
+                    evens+=hit.evens;
+                }
+                delay/=run.size();
+                // Require a distinct octave component and similar bow
+                // attacks. Reject the subharmonic of the same phrase.
+                if(squared/run.size()-delay*delay<.016 && evens>1.12*odds)
+                    for(auto& hit:run)candidates.push_back(hit);
+            }
+            run.clear();
+        };
+        for(int j=0;;++j)
+        {
+            Hit hit;
+            hit.first=int(std::lround(phase+j*step));
+            hit.end=int(std::lround(phase+(j+1)*step));
+            hit.key=k;
+            if(hit.end>s.size())break;
+            const int width=std::max(2,int(.12f*step));
+            float floor=0;
+            float root=0,second=0,third=0,fourth=0,sixth=0;
+            for(int t=hit.first;t<hit.end;++t)
+            {
+                const auto& row=s[t];
+                const float value=std::sqrt(row[k+24]*row[k+31]);
+                if(value>hit.level){hit.peak=t;hit.level=value;}
+                if(t-hit.first<width || hit.end-t<=width)floor+=value;
+                root=std::max(root,row[k]);
+                second=std::max(second,row[k+12]);
+                third=std::max(third,row[k+19]);
+                fourth=std::max(fourth,row[k+24]);
+                sixth=std::max(sixth,row[k+31]);
+                hit.odds+=power(row[k+19])+power(row[k+28]);
+                hit.evens+=power(row[k+24])+power(row[k+31]);
+            }
+            const float at=(hit.peak-hit.first)/step;
+            if(root>.061f*s.scale && second>.012f*s.scale && third>.020f*s.scale &&
+               fourth>.056f*s.scale && sixth>.019f*s.scale && hit.level>.04f*s.scale &&
+               hit.level>3.f*floor/(2*width) && at>=.14f && at<=.74f)
+                run.push_back(hit);
+            else finish();
+        }
+        finish();
+    }
+    if(candidates.size()<6)return;
+    std::sort(candidates.begin(),candidates.end(),[](const Hit& a,const Hit& b){
+        return a.first==b.first?a.level>b.level:a.first<b.first;
+    });
+    auto& part=out.accents;
+    std::vector<float> attacks;
+    part.referencePower.resize(s.size());
+    for(const auto& hit:candidates)
+    {
+        const int start=hit.first*20;
+        if(!part.notes.empty() && start==part.notes.back().start)continue;
+        const int rise=(hit.peak-hit.first)*20;
+        const int gate=std::max(60,rise-24);
+        attacks.push_back(float(gate));
+        const float velocity=93.f*std::pow(hit.level/(.16f*s.scale),.38f);
+        out.note(part,start,start+gate,hit.key,hit.level,velocity,float(gate));
+        out.note(part,start,start+gate,hit.key+12,hit.level*.78f,.82f*velocity,float(gate));
+        for(int t=hit.first;t<hit.end;++t)
+            part.referencePower[t]=power(s[t][hit.key+24])+power(s[t][hit.key+31]);
+    }
+    if(part.notes.size()<12){part={};return;}
+    out.accentRise=percentile(attacks,.5f);
+    part.isolatedContour=true;
+    // A few loud repetitions can be mistaken for one legato note.
+    std::erase_if(out.bowed.notes,[&](const auto& held){
+        if(held.end-held.start>step*70.f)return false;
+        return std::any_of(part.notes.begin(),part.notes.end(),[&](const auto& note){
+            return note.key==held.key && note.start>=held.start-80 && note.start<held.end;
+        });
+    });
 }
 
 // The upper modes of struck bars decay well before the fundamental.

@@ -1,4 +1,5 @@
 #include "MixFeedback.h"
+#include "InstrumentMatch.h"
 #include "NativeVstHostSession.h"
 #include "RebuildSession.h"
 #include <juce_events/juce_events.h>
@@ -202,11 +203,170 @@ Error compare(const Meter& target,const Meter& played,int available)
     return value;
 }
 
+// Compare the level-normalised spectrum at repeated note attacks with
+// the following body. Two interleaved sets of strokes must agree before
+// changing a band. A bright isolated cymbal should not revoice a piano.
+using Curve=std::array<double,7>;
+constexpr Curve centres{55,125,300,700,1700,3900,9600};
+
+double spectralWeight(int band,double centre)
+{
+    const double frequency=band<performance::bands?
+        31.25*std::exp2(.5*(band+.5)):band==performance::bands?9200.:13800.;
+    return std::max(0.,1.-std::abs(std::log2(frequency/centre)));
+}
+
+struct Articulation
+{
+    std::array<Bands,2> hit{},body{};
+    std::array<double,2> fast{},sustain{};
+    void add(const Meter& meter,int t,int fold,int available)
+    {
+        // An onset can straddle a frame edge. Reserve the first
+        // 40 ms for the stroke and leave the next frame as a guard.
+        for(int i=t;i<=t+6;++i)
+        {
+            if(i==t+2)continue;
+            const bool transient=i<t+2;
+            auto& bins=transient?hit[fold]:body[fold];
+            auto& total=transient?fast[fold]:sustain[fold];
+            for(int j=0;j<available;++j)
+            {
+                const double value=squared(meter.energy[i][j]);
+                bins[j]+=value;
+                total+=value;
+            }
+        }
+    }
+    double contrast(int fold,double centre,int available)const
+    {
+        double peak=0,tail=0;
+        for(int j=0;j<available;++j)
+        {
+            const auto w=spectralWeight(j,centre);
+            peak+=w*hit[fold][j];
+            tail+=w*body[fold][j];
+        }
+
+        constexpr double floor=.0008;
+        return ratioDb(peak/fast[fold]+floor,tail/sustain[fold]+floor);
+    }
+};
+
+struct AttackTrial
+{
+    std::map<int,Curve> moves;
+    std::vector<bool> regions;
+    AttackTrial(const performance::Arrangement& parts,const Meter& target,const Meter& played,int available)
+        :regions(target.energy.size(),false)
+    {
+        int track=-1;
+        for(const auto& part:parts.lines)
+        {
+            if(part.notes.empty())continue;
+            ++track;
+            if(!part.drums && !performance::isStruck(part.family) && part.family!=performance::guitar &&
+               part.family!=performance::bassGuitar && part.family!=performance::uprightBass &&
+               part.family!=performance::strings && part.family!=performance::violin)continue;
+            std::vector<int> times;
+            for(const auto& note:part.notes)
+            {
+                const int t=std::max(0,note.start/20);
+                if(t+6>=int(target.energy.size()))continue;
+                if((part.family==performance::strings || part.family==performance::violin)
+                    && note.end-note.start>620)continue;
+                if(target.average(t*2+1,1)<.004*target.peak ||
+                   played.average(t*2+1,1)<.004*played.peak)continue;
+                times.push_back(t);
+            }
+            std::sort(times.begin(),times.end());
+            Articulation original,trial;
+            int votes=0,last=-10;
+            for(int t:times)
+            {
+                if(t-last<4)continue;
+                last=t;
+                original.add(target,t,votes%2,available);
+                trial.add(played,t,votes%2,available);
+                ++votes;
+            }
+            if(votes<5)continue;
+            bool tails=true;
+            for(int fold=0;fold<2;++fold)
+                for(const auto* envelope:{&original,&trial})
+                    if(envelope->fast[fold]<small || envelope->sustain[fold]<.008*envelope->fast[fold])
+                        tails=false;
+            if(!tails)continue;
+            Curve knobs{};
+            bool adjusted=false;
+            for(size_t b=0;b<knobs.size();++b)
+            {
+                auto difference=[&](int fold)
+                {
+                    return original.contrast(fold,centres[b],available)-trial.contrast(fold,centres[b],available);
+                };
+                const double a=difference(0),c=difference(1);
+                if(a*c<=0. || std::min(std::abs(a),std::abs(c))<.6)continue;
+                knobs[b]=std::clamp(.34*(a+c),-4.,4.);
+                adjusted=true;
+            }
+            if(!adjusted)continue;
+            moves.emplace(track,knobs);
+            for(int t:times)regions[t]=regions[t+1]=true;
+        }
+    }
+
+    int apply(Operations& ops)const
+    {
+        int count=0;
+        for(auto& op:ops)
+        {
+            if(op["op"].toString()!="fx")continue;
+            auto it=moves.find(int(op["track"]));
+            if(it==moves.end())continue;
+            if(auto* rack=op["chain"].getArray())
+                for(const auto& insert:*rack)
+                {
+                    if(insert["id"].toString()!="AI Parametric EQ")continue;
+                    auto values=insert["values"];
+                    if(double(values["Parametric EQ Mode"])!=100.)continue;
+                    // Only tune the known seven-band correction. Never
+                    // reinterpret an insert loaded from a named patch.
+                    bool standard=true;
+                    for(size_t j=0;j<centres.size();++j)
+                    {
+                        const double hz=20.+19980.*std::pow(double(values[juce::Identifier("Param EQ Freq "+String(int(j)+1))])/100.,1./.28);
+                        if(std::abs(hz-centres[j])>1.)standard=false;
+                    }
+                    if(!standard)continue;
+                    for(size_t j=0;j<it->second.size();++j)
+                        if(it->second[j]!=0.)
+                            set(values,"Param EQ Attack "+String(int(j)+1),50.+it->second[j]*100./24.);
+                    ++count;
+                }
+        }
+        return count;
+    }
+
+    double error(const Meter& target,const Meter& played,int available)const
+    {
+        double sum=0,mass=0;
+        for(size_t t=0;t<regions.size();++t)
+            if(regions[t])
+                for(int j=0;j<available;++j)
+                {
+                    sum+=squared(double(target.energy[t][j])-played.energy[t][j]);
+                    mass+=squared(target.energy[t][j]);
+                }
+        return std::sqrt(sum/(small+mass));
+    }
+};
+
 struct Correction
 {
     Values gain;
     std::array<double,7> eq{};
-    double width=1.;
+    double width=1.,widthNeeded=1.;
     Correction(const Meter& target,const Meter& played,int available)
     {
         const double floor=target.peak*.0016+small;
@@ -224,16 +384,16 @@ struct Correction
             gain.push_back(std::pow(10.,dbGain*.05));
         }
         if(played.side>played.mid*1.e-6)
-            width=std::pow(10.,.05*std::clamp(.84*(target.width()-played.width()),-4.,4.));
-        constexpr double centres[]{55,125,300,700,1700,3900,9600};
+        {
+            widthNeeded=std::pow(10.,.05*std::clamp(.84*(target.width()-played.width()),-4.,8.));
+            width=std::min(widthNeeded,std::pow(10.,.2));
+        }
         for(size_t i=0;i<eq.size();++i)
         {
             double a=0,c=0;
             for(int b=0;b<available;++b)
             {
-                const double frequency=b<performance::bands ?
-                    31.25*std::exp2(.5*(b+.5)):b==performance::bands?9200.:13800.;
-                const double weight=std::max(0.,1.-std::abs(std::log2(frequency/centres[i])));
+                const double weight=spectralWeight(b,centres[i]);
                 a+=target.bands[b]*weight;
                 c+=played.bands[b]*weight;
             }
@@ -293,6 +453,18 @@ var adjustedLane(const var& lane,double fader,const Values& gain,double bpm)
 
 void correct(Operations& ops,const Correction& delta,double bpm,bool width)
 {
+    // A master width of 200% cannot restore missing side energy
+    // if the chorus on a broad accompaniment was mixed too quietly.
+    // Adjust an existing chorus only when that limit is reached. Leave
+    // reverbs and delays alone so that a wider image adds no longer tail.
+    double spread=1.;
+    if(width)
+        for(const auto& op:ops)
+            if(op["op"].toString()=="master")
+            {
+                const double needed=double(op["stereo_width"])*delta.widthNeeded;
+                spread=std::clamp(needed/2.,1.,1.72);
+            }
     std::map<int,double> faders;
     for(auto& op:ops)
     {
@@ -311,8 +483,13 @@ void correct(Operations& ops,const Correction& delta,double bpm,bool width)
             if(const auto* rack=op["chain"].getArray())
                 for(const auto& insert:*rack)
                 {
-                    if(insert["id"].toString()!="AI Parametric EQ")continue;
                     auto values=insert["values"];
+                    if(spread>1.10 && insert["id"].toString()=="AI Chorus" && values.hasProperty("FX Mix"))
+                    {
+                        const double mix=double(values["FX Mix"]);
+                        if(mix>0 && mix<68.)set(values,"FX Mix",std::min(68.,mix*spread));
+                    }
+                    if(insert["id"].toString()!="AI Parametric EQ")continue;
                     if(double(values["Parametric EQ Mode"])!=100.)continue;
                     for(size_t j=0;j<delta.eq.size();++j)
                     {
@@ -335,14 +512,15 @@ void correct(Operations& ops,const Correction& delta,double bpm,bool width)
 }
 } // namespace
 
-var matchMix(Operations& ops,const performance::Analysis& target,double bpm,bool width,const Report& report)
+var matchMix(Operations& ops,const performance::Analysis& target,const performance::Arrangement& parts,
+             double bpm,bool width,const Report& report)
 {
     const int frames=int(target.spectrum.size());
     if(frames<12 || bpm<20 || !std::isfinite(bpm))return {};
     const int available=std::clamp(target.availableBands,1,performance::mixBands);
     const Meter original(target.spectrum);
     if(!(original.total()>small))return {};
-    const Meter first(playback(ops,frames,[&](double f){if(report)report(.5*f);}));
+    const Meter first(playback(ops,frames,[&](double f){if(report)report(f/3.);}));
     if(first.level.size()!=original.level.size() || !(first.total()>small))return {};
     const auto before=compare(original,first,available);
     var info(new juce::DynamicObject());
@@ -355,7 +533,7 @@ var matchMix(Operations& ops,const performance::Analysis& target,double bpm,bool
     Operations attempt;
     for(const auto& op:ops)attempt.add(op.clone());
     correct(attempt,Correction(original,first,available),bpm,width);
-    const Meter second(playback(attempt,frames,[&](double f){if(report)report(.5+.5*f);}));
+    const Meter second(playback(attempt,frames,[&](double f){if(report)report((1.+f)/3.);}));
     if(second.level.size()!=original.level.size() || !(second.total()>small))return info;
     const auto after=compare(original,second,available);
     set(info,"trial",after.describe());
@@ -367,6 +545,42 @@ var matchMix(Operations& ops,const performance::Analysis& target,double bpm,bool
         ops.swapWith(attempt);
         set(info,"accepted",true);
     }
+    const bool corrected=bool(info["accepted"]);
+    const auto& kept=corrected?second:first;
+    const auto& best=corrected?after:before;
+    const AttackTrial attack(parts,original,kept,available);
+    if(!attack.moves.empty())
+    {
+        Operations strikes;
+        for(const auto& op:ops)strikes.add(op.clone());
+        const int count=attack.apply(strikes);
+        if(count>0)
+        {
+            const Meter third(playback(strikes,frames,[&](double f){if(report)report((2.+f)/3.);}));
+            if(third.level.size()==original.level.size() && third.total()>small)
+            {
+                const auto candidate=compare(original,third,available);
+                const double was=attack.error(original,kept,available);
+                const double now=attack.error(original,third,available);
+                const bool accept=now+.00015<was && candidate.cost()<best.cost() &&
+                    candidate.bandTime<=best.bandTime+.0003 && candidate.pitchTime<=best.pitchTime+.0005 &&
+                    candidate.envelope<=best.envelope+.015 && candidate.colour<=best.colour+.06;
+                var decision(new juce::DynamicObject());
+                set(decision,"tracks",count);
+                set(decision,"before",was);
+                set(decision,"trial",now);
+                set(decision,"accepted",accept);
+                set(info,"attack_eq",decision);
+                if(accept)
+                {
+                    ops.swapWith(strikes);
+                    set(info,"trial",candidate.describe());
+                    set(info,"accepted",true);
+                }
+            }
+        }
+    }
+    if(report)report(1.);
     return info;
 }
 } // namespace aims::rebuild

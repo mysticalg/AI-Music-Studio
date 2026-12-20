@@ -333,7 +333,7 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
     ops.add(object({{"op","range"},{"start",0},{"end",length}}));
     if(verify)
     {
-        result.feedback=matchMix(ops,analysis,result.bpm,settings.masterWidth,[&](double p){
+        result.feedback=matchMix(ops,analysis,a,result.bpm,settings.masterWidth,[&](double p){
             if(report)report(.42+.58*p);
         });
         if(bool(result.feedback["accepted"]))

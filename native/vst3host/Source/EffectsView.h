@@ -53,7 +53,7 @@ class EffectsView final : public juce::Component, private juce::Timer
             if(unit.isEmpty())
             {
                 const auto key=p.getName(64);
-                if(key.contains("Gain") || key=="Threshold" || key.startsWith("Param EQ Gain"))unit="dB";
+                if(key.contains("Gain") || key=="Threshold" || key.startsWith("Param EQ Attack"))unit="dB";
                 if(key.contains("Freq") || key.contains("Cutoff") || key.endsWith(" Rate"))unit="Hz";
                 if(key=="Comp Attack" || key=="Comp Release" || key=="Gate Hold" || key=="Gate Release" || key=="Pre Delay")unit="ms";
                 if(key=="Room Decay")unit="s";
@@ -191,12 +191,18 @@ class EffectsView final : public juce::Component, private juce::Timer
             }
             if(mode)bandCount=mode->getCurrentValueAsText().getIntValue();
             columns=graphic?12:7;
-            rows=graphic?4:3;
+            rows=graphic || find("Param EQ Attack 1")?4:3;
             if(graphic)
                 for(int i=1;i<=48;++i)add("Graphic EQ Gain "+String(i),String(i),true);
             else
-                for(auto key:{"Freq","Gain","Q"})
-                    for(int i=1;i<=7;++i)add("Param EQ "+String(key)+" "+String(i),String(key)+" "+String(i));
+            {
+                auto row = [&](const String& key)
+                {
+                    for(int i=1;i<=7;++i)add("Param EQ "+key+" "+String(i),key+" "+String(i));
+                };
+                for(auto key:{"Freq","Gain","Q"})row(key);
+                if(rows==4)row("Attack");
+            }
         }
         else
         {
@@ -255,8 +261,8 @@ class EffectsView final : public juce::Component, private juce::Timer
         if(!supported)return;
         timing = find("Timing Mode");
         updateClock();
-        cellHeight=embedded ? (graphic?66:parametric?94:rows==2?118:144)
-                            : (graphic?95:parametric?122:156);
+        cellHeight=embedded ? (graphic?66:parametric?(rows==4?76:94):rows==2?118:144)
+                            : (graphic?95:parametric?(rows==4?96:122):156);
         setSize(graphic?896:parametric?800:kind=="Delay" || kind=="Gated Room" || columns>=6?758:660,
                 178+rows*cellHeight);
         startTimerHz(20);

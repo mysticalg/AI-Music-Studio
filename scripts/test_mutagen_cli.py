@@ -429,9 +429,11 @@ class Studio(unittest.TestCase):
         self.cli("render", dest, "--out", "Voices.wav", "--check-signal")
 
     def test_fingerprint_bank(self):
-        self.assertEqual(self.cli("fingerprints")["total"], 350)
+        self.assertEqual(self.cli("fingerprints")["total"], 355)
         for source, expected in (
-            ("AI Choir", {"Full Ahs", "Symphonic Oohs"}),
+            ("AI Choir", {"Full Ahs", "Symphonic Oohs", "Recorded Short Ah",
+                          "Recorded Sustained Ah", "Recorded Choral Ah"}),
+            ("AI Strings", {"Recorded Spiccato Section", "Recorded Tremolo Section"}),
             ("AI Mallets", {"Chime Bars", "Vibraphone", "Glockenspiel"}),
             ("AI Organ", {"Church Organ", "Recorded Church Diapason", "Recorded Quiet Chapel"}),
             ("AI Piano", {"Grand Piano", "Recorded Studio Grand", "Recorded Close Grand", "Recorded Upright"}),
@@ -446,6 +448,38 @@ class Studio(unittest.TestCase):
                     self.assertEqual([x["requested_key"] for x in item["registers"]], [36, 60, 84])
                     self.assertGreater(item["notes"], 0)
         self.cli("fingerprints", "--source", "Unknown instrument", code=2)
+
+    def test_recorded_articulation_recall(self):
+        self.cli("create", "--bpm", 120, "--ops", "-", "--out", "notes.aims", ops=[
+            dict(op="track", name="Phrase", instrument="AI Strings", preset=0),
+            dict(op="pattern", track=0, id="A", length=3840,
+                 notes=[[10+i*960, 798, key, 96] for i, key in enumerate([60, 62, 69, 65])]),
+            dict(op="range", start=0, end=3840)])
+        self.cli("render", "notes.aims", "--check-signal", "--out", "phrase.wav")
+        cases = (("AI Choir", "recorded_voice", "Recorded Voice", (
+                     ("Sustained Ah", 21, 1/3), ("Short Ah", 21, 2/3), ("Choral Ah", 16, 1))),
+                 ("AI Strings", "section_bowing", "Section Bowing", (
+                     ("Spiccato Section", 22, .5), ("Tremolo Section", 21, 1))))
+        for instrument, field, control, tests in cases:
+            rows = self.cli("fingerprints", "--source", instrument)["items"]
+            bank = {x["name"]: x for x in rows if x["origin"] == "recorded"}
+            for label, count, selector in tests:
+                record = bank["Recorded " + label]
+                self.assertEqual(record["notes"], count)
+                self.assertNotIn("registers", record)
+                self.assertAlmostEqual(record["tone"][field], selector, places=5)
+                path = "recording-" + label.replace(" ", "-")
+                (self.cwd / (path+".json")).write_text(json.dumps(record["tone"]), encoding="utf-8")
+                source = record["selector"] if selector == 1 else path+".json"
+                result = self.cli("rebuild", "phrase.wav", "--fingerprint", source, "--out", path+".aims")
+                self.assertEqual(result["tracks"][0]["instrument"], instrument)
+                values = result["instrument_matches"][0]["adjustments"]
+                self.assertAlmostEqual(values[control], 100*selector, places=3)
+                self.assertAlmostEqual(values["Recorded Mix"], 100)
+                self.assertAlmostEqual(values["Match Blend"], 0)
+                self.cli("validate", path+".aims")
+                self.cli("render", path+".aims", "--check-signal", "--out", path+".wav")
+                self.assertFalse(self.pcm(path+".wav") == self.pcm("phrase.wav"))
 
     def test_choir_section_recall(self):
         rows = self.cli("fingerprints", "--source", "AI Choir")["items"]
@@ -668,6 +702,19 @@ class Studio(unittest.TestCase):
         self.cli("render", "bus.aims", "--out", "bus.wav", "--check-signal")
         self.cli("edit", "bus.aims", "--ops", "-", "--dry-run", code=4, ops=[
             dict(op="fx", track="master", chain=[dict(id="AI Delay", preset="Missing sound")])])
+
+    def test_attack_eq_recall(self):
+        self.create()
+        for label, settings in (("neutral", {}), ("explicit", {"Param EQ Attack 3": 50}),
+                                ("accent", {"Param EQ Attack 3": 83, "Param EQ Attack 4": 75})):
+            settings["Parametric EQ Mode"] = 100
+            self.cli("edit", "test.aims", "--ops", "-", "--out", label+".aims", ops=[
+                dict(op="fx", track=0, chain=[dict(id="AI Parametric EQ", values=settings)])])
+            self.cli("render", label+".aims", "--out", label+".wav", "--check-signal")
+        self.assertTrue(self.pcm("neutral.wav") == self.pcm("explicit.wav"))
+        self.assertFalse(self.pcm("neutral.wav") == self.pcm("accent.wav"))
+        self.cli("render", "accent.aims", "--out", "repeat.wav", "--check-signal")
+        self.assertTrue(self.pcm("accent.wav") == self.pcm("repeat.wav"))
 
     def test_virus_full_note(self):
         # A nine-second note is longer than the maximum timed oscillator gate.

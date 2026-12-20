@@ -24,7 +24,8 @@ inline var describeTone(const Tone& f)
         {"decay",f.decay},{"damping",f.damping},{"strike",f.strike},
         {"air",f.air},{"stretch",f.stretch},{"beating",f.beating},
         {"touch",f.touch},{"key_tilt",f.keyTilt},{"choir_depth",f.choirDepth},
-        {"vowel",f.vowel},{"resonances",var(resonances)}});
+        {"vowel",f.vowel},{"recorded_voice",f.recordedVoice},{"section_bowing",f.bowing},
+        {"resonances",var(resonances)}});
 }
 
 inline Tone readTone(const juce::File& file)

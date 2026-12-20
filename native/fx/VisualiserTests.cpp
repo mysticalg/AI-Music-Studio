@@ -82,7 +82,7 @@ void check(int id,File directory,int pictures)
         p->setRateAndBufferSizeDetails(48000,256);
         p->prepareToPlay(48000,256);
     }
-    static constexpr int programCounts[] = {12,14,14,9,9,6,6,18,6,6,6,6,6,7};
+    static constexpr int programCounts[] = {12,14,14,9,9,6,6,18,6,6,6,6,8,7};
     const int programs = fx->getNumPrograms();
     require(programs==programCounts[id-100],"Unexpected factory program count for "+String(product));
     const auto defaults=values(*fx);

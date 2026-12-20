@@ -237,6 +237,7 @@ public:
 void refine(const Signal&, const Analysis&, const Selection&, Arrangement&, const Report&,
             const Arrangement* passages=nullptr);
 float phraseFit(const Analysis&,const Line&,const std::vector<Insert>&);
+bool matchChoir(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 bool matchEnsemble(const Signal&,const Analysis&,const Selection&,const Arrangement&,Arrangement&,const Report&);
 bool matchSustains(const Signal&,const Analysis&,const Selection&,Arrangement&,const Report&);
 void master(const Analysis&, Arrangement&, const Report&);

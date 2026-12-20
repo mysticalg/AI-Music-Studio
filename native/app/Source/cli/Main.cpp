@@ -84,11 +84,11 @@ var execute(Args& args)
             auto label=id+" / "+String(f.name);
             if(!label.containsIgnoreCase(search))continue;
             auto item=obj({{"name",String(f.name)},{"instrument",id},{"preset",programName(f.program)},
-                           {"selector",label},{"origin",f.examples ? "measured":"modelled"},
+                           {"selector",label},{"origin",f.recordings?"recorded":f.examples?"measured":"modelled"},
                            {"notes",f.examples}});
             if(family<machine)
             {
-                if(f.examples)
+                if(f.examples && !f.recordings)
                 {
                     Array<var> registers;
                     for(const int key:{36,60,84})

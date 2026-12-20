@@ -912,7 +912,15 @@ void trackMix(Line& part,const Trial& trial,const Residual& target,float gain,do
     part.parameters=trial.adjustments;
     if(part.drums && part.parameters.count("Kick Synth Mix"))part.variant="Swept kick";
     if(!part.drums && !part.fingerprint.custom && part.voicing.empty())part.variant.clear();
-    if(!trial.profile.empty())part.variant=trial.profile;
+    if(!trial.profile.empty())
+    {
+        part.variant=trial.profile;
+        for(const auto& f:references())if(f.recordings && f.name==trial.profile)
+        {
+            part.fingerprint=f;
+            break;
+        }
+    }
     part.responseSupport=trial.response.support;
     if(trial.performance)part.confidence=std::max(part.confidence,.9f*part.responseSupport);
     part.responseVotes=trial.response.hits;
@@ -1231,6 +1239,112 @@ void octaveBalance(Arrangement& song,const Trials& wet,const Analysis& analysis,
     }
 }
 
+// Balance simultaneous parts inside an octave. For example, an organ
+// filling the gap between two choir notes has the right octave energy
+// but the wrong pitches. Fit relative gains on the actual wet previews.
+// Keep the measured dynamics of the whole mix for the later pass.
+void pitchBalance(const Arrangement& song,const Trials& wet,const Analysis& analysis,
+                  std::vector<std::vector<float>>& corrections)
+{
+    const auto count=song.lines.size(),frames=analysis.spectrum.size();
+    if(count<2 || frames<25 || wet.size()!=count)return;
+    const int stride=std::max(1,int(frames+4499)/4500);
+    if(stride>10)return;
+    std::vector<size_t> times;
+    for(size_t t=0;t<frames;++t)if(forBalance(int(t),stride))times.push_back(t);
+    for(auto& line:wet)if(line.empty() || line[0].frames.size()!=times.size())return;
+    using Pitches=std::array<float,96>;
+    using Curve=std::vector<float>;
+    std::vector<Curve> gains(count,Curve(times.size(),1.f));
+    std::vector<float> focus(count);
+    std::vector<Curve> delta(count,Curve(times.size())),weight=delta;
+    Pitches average{};
+    for(auto t:times)
+        for(size_t b=0;b<average.size();++b)average[b]+=square(analysis.spectrum[t].pitches[b]);
+    const float high=*std::max_element(average.begin(),average.end())/float(times.size());
+    if(high<1.e-12f)return;
+    for(auto& v:average)v=1.f/std::pow(v/float(times.size())+.02f*high,.20f);
+    auto powerAt=[&](size_t i,size_t u){
+        return square(song.lines[i].gain*corrections[i][times[u]]);
+    };
+    // The gain gradient is the projection of the residual onto that
+    // player's contribution to the magnitude, assuming unrelated phases.
+    for(int pass=0;pass<3;++pass)
+    {
+        for(size_t u=0;u<times.size();++u)
+        {
+            const auto& target=analysis.spectrum[times[u]].pitches;
+            Pitches sum{};
+            for(size_t i=0;i<count;++i)
+            {
+                const auto& p=wet[i][0].frames[u].pitches;
+                focus[i]=powerAt(i,u)*square(gains[i][u]);
+                for(size_t b=0;b<p.size();++b)sum[b]+=focus[i]*square(p[b]);
+            }
+            const float actual=std::accumulate(sum.begin(),sum.end(),0.f);
+            const float reference=std::inner_product(target.begin(),target.end(),target.begin(),0.f);
+            const float floor=high*.0008f;
+            const float level=cap(std::sqrt((actual+floor)/(reference+floor)),.32f,3.1f);
+            for(size_t b=0;b<sum.size();++b)
+                sum[b]=cap(level*target[b]/std::sqrt(sum[b]+floor),0.f,3.f)-1.f;
+            for(size_t i=0;i<count;++i)
+            {
+                const auto& p=wet[i][0].frames[u].pitches;
+                double d=0,w=0;
+                for(size_t b=0;b<p.size();++b)
+                {
+                    const float influence=average[b]*square(p[b])*focus[i];
+                    d+=sum[b]*influence;
+                    w+=influence;
+                }
+                delta[i][u]=float(d);
+                weight[i][u]=float(w);
+            }
+        }
+        for(size_t i=0;i<count;++i)
+        {
+            const float background=.047f*std::accumulate(weight[i].begin(),weight[i].end(),0.f)/float(times.size());
+            const int radius=std::max(1,(song.lines[i].drums?2:4)/stride);
+            for(size_t u=0;u<times.size();++u)
+            {
+                float w=0,d=0;
+                for(int v=std::max(0,int(u)-radius);v<=std::min(int(times.size())-1,int(u)+radius);++v)
+                {
+                    const float factor=float(radius+1-std::abs(v-int(u)));
+                    w+=weight[i][v]*factor;
+                    d+=delta[i][v]*factor;
+                }
+                const float move=d/(w+background*square(float(radius+1))+1.e-12f);
+                gains[i][u]=cap(gains[i][u]*std::exp(.54f*cap(move,-.73f,.61f)),.34f,1.75f);
+            }
+        }
+        for(size_t u=0;u<times.size();++u)
+        {
+            double before=0,after=0;
+            for(size_t i=0;i<count;++i)
+            {
+                const float e=wet[i][0].wetPower[times[u]]*powerAt(i,u);
+                before+=e;
+                after+=e*square(gains[i][u]);
+            }
+            const float ratio=cap(float(std::sqrt((before+1.e-12)/(after+1.e-12))),.68f,1.47f);
+            for(size_t i=0;i<count;++i)gains[i][u]=cap(gains[i][u]*ratio,.44f,1.65f);
+        }
+    }
+    for(size_t i=0;i<count;++i)
+    {
+        size_t u=0;
+        for(size_t t=0;t<frames;++t)
+        {
+            while(u+1<times.size() && times[u+1]<=t)++u;
+            const auto v=std::min(u+1,times.size()-1);
+            const float alpha=u==v?0.f:float(t-times[u])/float(times[v]-times[u]);
+            const float amount=gains[i][u]+alpha*(gains[i][v]-gains[i][u]);
+            corrections[i][t]*=amount;
+        }
+    }
+}
+
 // Compare the two halves of each frame after the slower instrumental
 // contours have settled. Keep some smoothing even on a drum attack. At
 // bass frequencies a single cycle may last longer than this interval.
@@ -1336,6 +1450,7 @@ void dynamics(Arrangement& song,const Trials& wet,const Analysis& a)
         }
     }
     octaveBalance(song,wet,a,curves);
+    pitchBalance(song,wet,a,curves);
     for(size_t i=0;i<tracks;++i)
         for(size_t t=0;t<frames;++t)
             combined[t]+=wet[i][0].wetPower[t]*square(song.lines[i].gain*curves[i][t]);
@@ -2132,6 +2247,25 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
             for(auto& f:references())consider(f);
             std::stable_sort(nearest.begin(),nearest.end(),[](auto& a,auto& b){return a.first<b.first;});
             if(nearest.size()>2)nearest.resize(2);
+            // A real bow stroke and a vowel can have similar spectra
+            // at a single instant. Let the whole phrase decide between
+            // recorded performances when the family estimate is weak.
+            if(options.library.empty() && options.instrument<0)
+            {
+                const auto articulated=std::count_if(part.notes.begin(),part.notes.end(),
+                    [](const Played& p){return p.end-p.start<475;});
+                for(const auto& f:references())if(f.recordings>0)
+                {
+                    const bool same=programFamily(f.program)==part.family;
+                    if(!same && (!options.stem.empty() || part.confidence>.84f))continue;
+                    const bool shortVoice=f.sustain<.56f && (f.bowing==.5f ||
+                        (f.recordedVoice>.5f && f.recordedVoice<.8f));
+                    if(!same && (shortVoice!=(articulated*2>int(part.notes.size()))))continue;
+                    if(std::any_of(nearest.begin(),nearest.end(),[&](const auto& pair){return pair.second==&f;}))continue;
+                    const auto gap=distance(f,part.fingerprint);
+                    if(same || gap<.50f)nearest.emplace_back(gap,&f);
+                }
+            }
             Comparisons batch;
             for(auto [gap,f]:nearest)
                 batch.add(part,f->program,voiceParameters(*f,86.f));
@@ -3106,6 +3240,7 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
 }
 
 #include "LayerMatch.h"
+#include "ChoirLayer.h"
 
 // Validate the continuous-tone interpretation by rendering the actual
 // installed patches. Compare both orchestrations on identical passages,
@@ -3199,6 +3334,22 @@ bool matchSustains(const Signal& pcm,const Analysis& analysis,const Selection& o
     propose(voices,choir,{"Chamber Oo","Mixed Choir"},true);
     propose(section,strings,{"Chamber Ensemble","Lush Section","Recorded Violin Section","Recorded Viola Section"});
     propose(section,organ,{"Recorded Full Organ"});
+    for(const auto& f:references())if(f.recordings>0)
+    {
+        const bool shortNote=f.bowing==.5f || (f.recordedVoice>.5f && f.recordedVoice<.8f);
+        const auto instrument=programFamily(f.program);
+        if(instrument==choir && shortNote)continue;
+        const auto role=instrument==choir?voices:shortNote?sustained::articulation:section;
+        if(layers.parts[role].notes.empty())continue;
+        auto settings=voiceParameters(f,0.f);
+        settings["Amp Attack"]=shortNote?.02f:.17f;
+        settings["Amp Release"]=shortNote?.7f:1.55f;
+        settings["Amp Sustain"]=97.f;
+        settings["FX Mix"]=cap(width*26.f,0.f,18.f);
+        settings["Delay Send"]=settings["Reverb Mix"]=0.f;
+        batch.add(layers.parts[role],f.program,settings);
+        groups.push_back(role);
+    }
     propose(sustained::articulation,organ,{"Bright Mixture","Recorded Full Organ","Cathedral Principal"});
     propose(sustained::articulation,organ,{"Bright Mixture","Cathedral Principal"},true);
     propose(sustained::articulation,mallets,{"Glockenspiel","Celesta","Recorded Orchestral Bells"});
@@ -3227,6 +3378,13 @@ bool matchSustains(const Signal& pcm,const Analysis& analysis,const Selection& o
         {
             if(take.adjustments.count("Choir Depth"))
                 take.profile=take.adjustments.at("Vowel")<30.f?"Full Ahs":"Symphonic Oohs";
+            for(const auto& f:references())if(f.recordings && f.program==take.program)
+            {
+                const char* parameter=f.bowing>0?"Section Bowing":"Recorded Voice";
+                const auto value=take.adjustments.find(parameter);
+                if(value!=take.adjustments.end() &&
+                   std::abs(value->second-100.f*std::max(f.bowing,f.recordedVoice))<.1f)take.profile=f.name;
+            }
             bins[groups[i-song.lines.size()]].push_back(std::move(take));
         }
     }

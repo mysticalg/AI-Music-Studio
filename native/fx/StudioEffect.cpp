@@ -118,7 +118,10 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
     Choice *clockMode = nullptr, *division = nullptr, *shape = nullptr, *model = nullptr, *eqMode = nullptr;
     Integer *bits = nullptr, *hold = nullptr;
     std::array<Float*,48> gain {};
-    std::array<Float*,7> hz {}, q {};
+    std::array<Float*,7> hz {}, q {}, onset {};
+    std::array<PeakBand,7> attacks {};
+    float fastEnergy = 0.f, slowEnergy = 0.f, transient = 0.f;
+    float riseStep = 0.f, fallStep = 0.f, bodyStep = 0.f;
     std::array<PeakBand,48> bands {};
     Float *eqLowCut = nullptr, *eqHighCut = nullptr;
     ButterworthCut<2, true> rumble;
@@ -329,6 +332,50 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
             };
             eqLowCut = cut("PARAMEQLOWCUT","EQ Low Cut",10.f,2000.f,.38f,10.f);
             eqHighCut = cut("PARAMEQHIGHCUT","EQ High Cut",500.f,22000.f,.70f,22000.f);
+            // Keep every existing index, including Studio Bypass and both cuts.
+            for (int i=0; i<7; ++i)
+            {
+                const String s(i+1);
+                onset[i] = knob("PARAMEQATTACK"+s,"Param EQ Attack "+s,-12,12,0);
+            }
+        }
+    }
+
+    void shapeAttack(float* l, float* r, int n, int count)
+    {
+        bool active = false;
+        for (int j=0; j<count; ++j)
+        {
+            const float amount = onset[j]->get();
+            attacks[j].retune(sampleRateHz,hz[j]->get(),q[j]->get(),amount);
+            active |= amount != 0.f || attacks[j].remaining > 0;
+        }
+
+        // A single stereo detector keeps the attack in place on a panned
+        // instrument. Filter the extra attack curve in parallel so that
+        // coefficient changes only depend on parameter automation.
+        auto* a = wet.getWritePointer(5);
+        auto* b = wet.getWritePointer(6);
+        if (active)
+        {
+            FloatVectorOperations::copy(a,l,n);
+            FloatVectorOperations::copy(b,r,n);
+            for (int j=0; j<count; ++j) attacks[j].process(a,b,n);
+        }
+        for (int i=0; i<n; ++i)
+        {
+            const float power = .5f * (l[i]*l[i]+r[i]*r[i]);
+            fastEnergy += (power > fastEnergy ? riseStep : fallStep) * (power-fastEnergy);
+            slowEnergy += bodyStep * (fastEnergy-slowEnergy);
+            // Smooth the edge of a hit. A fixed floor keeps very quiet
+            // tails and noise around digital silence from opening the gate.
+            const auto gate = jlimit(0.f,1.f,(fastEnergy-1.55f*slowEnergy)/(.64f*fastEnergy+1.e-9f));
+            transient += (gate > transient ? riseStep : fallStep) * (gate-transient);
+            if (active && transient > 0.f)
+            {
+                l[i] += transient*(a[i]-l[i]);
+                r[i] += transient*(b[i]-r[i]);
+            }
         }
     }
 
@@ -346,6 +393,7 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
         {
             activeBands = count;
             for (int i=count; i<48; ++i) bands[i] = {};
+            for (int i=count; i<7; ++i) attacks[i] = {};
         }
         const auto ratioHz = fixed ? std::pow(400.,1./(count-1)) : 1.;
         const float width = fixed ? jlimit(.45f,8.f,float(std::sqrt(ratioHz)/(ratioHz-1))) : 1.f;
@@ -358,6 +406,7 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
             bands[i].process(l,r,n);
             currentHz *= ratioHz;
         }
+        if (!fixed) shapeAttack(l,r,n,count);
     }
 
     double seconds(Choice* option, double bpm) const
@@ -810,7 +859,11 @@ public:
     {
         sampleRateHz = jmax(1.,sampleRate);
         const int frames = jmax(64,blockSize);
-        wet.setSize(5,frames);
+        wet.setSize(effect == parametric ? 7 : 5,frames);
+        const auto filterStep = [this](double seconds) {return float(-std::expm1(-1./(seconds*sampleRateHz)));};
+        riseStep = filterStep(.0008);
+        fallStep = filterStep(.009);
+        bodyStep = filterStep(.047);
         const dsp::ProcessSpec spec { sampleRateHz, (uint32_t)frames, 1 };
         if (effect == room) reverb.setSampleRate(sampleRateHz);
         if (circuit) rack.prepare(effect,sampleRateHz);
@@ -845,7 +898,13 @@ public:
         for (int c=0; c<2; ++c) held[c] = lpf[c] = dc[c] = 0;
         activeBands = 0;
         if (isEq()) for (auto& band : bands) band = {};
-        if (effect == parametric) { rumble.reset(); treble.reset(); }
+        if (effect == parametric)
+        {
+            rumble.reset();
+            treble.reset();
+            fastEnergy = slowEnergy = transient = 0.f;
+            attacks = {};
+        }
         if (effect == room) reverb.reset();
         if (circuit) rack.reset();
         dynamics = {};
@@ -886,6 +945,7 @@ public:
         // Old states lack the cut parameters. Recall them with transparent edges
         // even if this instance was previously used with an active cut.
         bool sawCircuit = false;
+        std::array<bool,7> sawAttack {};
         bool sawLow = false, sawHigh = false, sawPattern = false, sawTaps = false, sawLeft = false, sawRight = false;
         bool sawClock = false, sawDivision = false;
         for (auto* child : root->getChildWithTagNameIterator("PARAM"))
@@ -901,6 +961,9 @@ public:
                     if (p == circuit) sawCircuit = true;
                     if (p == eqLowCut) sawLow = true;
                     if (p == eqHighCut) sawHigh = true;
+                    if (eqLowCut)
+                        for (size_t j=0; j<onset.size(); ++j)
+                            if (p == onset[j]) sawAttack[j] = true;
                     if (p == clockMode) sawClock = true;
                     if (p == division) sawDivision = true;
                     if (p == delayPattern) sawPattern = true;
@@ -915,6 +978,9 @@ public:
         if (circuit && !sawCircuit) circuit->setValueNotifyingHost(0.f);
         if (eqLowCut && !sawLow) eqLowCut->setValueNotifyingHost(0.f);
         if (eqHighCut && !sawHigh) eqHighCut->setValueNotifyingHost(1.f);
+        if (eqLowCut)
+            for (size_t j=0; j<onset.size(); ++j)
+                if (!sawAttack[j]) onset[j]->setValueNotifyingHost(.5f);
         if (delayTaps && !sawTaps) delayTaps->setValueNotifyingHost(0.f);
         if (delayPattern && !sawPattern) delayPattern->setValueNotifyingHost(0.f);
         if (delayPattern && !sawLeft) echoes[0].fine->setValueNotifyingHost(.5f);

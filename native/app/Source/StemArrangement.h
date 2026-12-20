@@ -841,9 +841,14 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
         combined.genreSupport=grooveSupport;
     }
     if(instrumental && !matchedEnsemble && performance::matchSustains(*instrumental,target,selection,combined,[&](double p){
-        progress(fn,.84+.018*p,"Checking sustained layers against the original mix");
+        progress(fn,.84+.012*p,"Checking sustained layers against the original mix");
     }))result.separationNote+=" Matched sustained harmonies across instrumental stems.";
-    writeArrangement(result,combined,settings,requested,scene,levels,target,[&](double p){
+    const bool choirLayer=automatic && skippedVocal && kept && !matchedEnsemble &&
+        performance::matchChoir(*kept,mix,selected,combined,[&](double p){
+            progress(fn,.852+.006*p,"Checking for sustained choir chords");
+        });
+    if(choirLayer)result.separationNote+=" Restored a pitched choir layer from sustained chords in the mix.";
+    writeArrangement(result,combined,settings,requested,scene,levels,choirLayer?mix:target,[&](double p){
         progress(fn,.858+.032*p,"Balancing the reconstructed instruments against the original mix");
     },effects);
     progress(fn,.90,"Building editable tracks");

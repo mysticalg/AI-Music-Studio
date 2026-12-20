@@ -151,6 +151,10 @@ public:
                 add("Bandpass radio",{{"PARAMEQLOWCUT",380},{"PARAMEQHIGHCUT",3200},{"PARAMEQGAIN4",3},{"OUTPUTGAIN",-3}});
                 add("Silky pads",{{"PARAMEQLOWCUT",155},{"PARAMEQHIGHCUT",13500},{"PARAMEQGAIN3",-2},
                     {"PARAMETRICEQMODE",2},{"PARAMEQGAIN6",2},{"OUTPUTGAIN",-1}});
+                add("Bow and body",{{"PARAMEQFREQ3",560},{"PARAMEQGAIN3",1.3f},{"PARAMEQFREQ5",3100},
+                    {"PARAMEQATTACK5",3.f},{"OUTPUTGAIN",-1.5f}});
+                add("Soft mallets",{{"PARAMEQFREQ4",1800},{"PARAMEQATTACK4",-2.f},
+                    {"PARAMEQFREQ5",4700},{"PARAMEQATTACK5",-5.f}});
                 break;
             case gatedRoom:
                 add("Big eighties snare",{{"GATEHOLD",238},{"GATERELEASE",54},{"GATEPRE",19},{"ROOMRT60",1.36f},

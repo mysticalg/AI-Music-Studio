@@ -124,6 +124,84 @@ inline Spectrum component(const Spectrum& original,const Trials& parts,const Sol
     return out;
 }
 
+// Compare the real spectral ridges of a held note with the same note
+// played through the selected instrument and inserts. Use narrow windows
+// in Hz near the bottom of the scale and wider windows for upper partials.
+// The editable harmonic EQ follows each played key, including on a chord.
+inline Parameters overtoneShape(const Line& line,const std::vector<Segment>& regions,
+                                const Spectrum& target,const Spectrum& rendered)
+{
+    if(line.notes.empty() || target.size()!=rendered.size())return {};
+    using namespace overtones;
+    constexpr size_t count=ratios.size();
+    std::array<std::vector<float>,count> shifts;
+    size_t offset=0;
+    for(const auto& region:regions)
+    {
+        std::vector<std::vector<int>> active(region.frames);
+        for(const auto& note:line.notes)
+        {
+            const int start=std::max(0,(note.start+40)/20-region.start);
+            const int end=std::min(region.frames,(note.end-18)/20-region.start);
+            for(int t=start;t<end;++t)
+                if(active[t].size()<=6)active[t].push_back(note.key);
+        }
+        for(int t=0;t<region.frames;t+=2)
+        {
+            if(active[t].empty() || active[t].size()>6)continue;
+            const auto base=(offset+t)*bandsPerFrame+shortSize;
+            auto bin=[](int key){return (440.f*longSize/rate)*std::exp2((key-69)/12.f);};
+            for(int key:active[t])
+            {
+                const float root=bin(key);
+                if(root<10.f)continue;
+                std::array<float,count> x{},y{};
+                float xx=0,yy=0;
+                for(size_t j=0;j<count;++j)
+                {
+                    const auto centre=root*ratios[j];
+                    if(centre>.472f*longSize)break;
+                    const float radius=std::min(.39f*root,std::max(1.85f,.023f*centre));
+                    bool shared=false;
+                    for(int other:active[t])if(other!=key)
+                    {
+                        const float f=bin(other),h=std::round(centre/f);
+                        if(h>=1.f && h<=14.f && std::abs(centre-h*f)<1.42f*radius)shared=true;
+                    }
+                    if(shared)continue;
+                    for(int b=int(std::ceil(centre-radius));b<=int(centre+radius);++b)
+                    {
+                        x[j]+=square(target[base+b]);
+                        y[j]+=square(rendered[base+b]);
+                    }
+                    xx+=x[j];
+                    yy+=y[j];
+                }
+                if(xx<1.e-10f || yy<1.e-10f || x[0]<.012f*xx || y[0]<.012f*yy)continue;
+                for(size_t j=0;j<count;++j)
+                {
+                    const float a=x[j]/xx,b=y[j]/yy;
+                    if(a+b<.00071f || b<.00005f)continue;
+                    shifts[j].push_back(10.f*std::log10((a+.00028f)/(b+.00028f)));
+                }
+            }
+        }
+        offset+=region.frames;
+    }
+    Parameters changes;
+    if(shifts[0].size()<6)return changes;
+    for(size_t j=0;j<count;++j)
+    {
+        auto& series=shifts[j];
+        if(series.size()<std::max<size_t>(5,shifts[0].size()/7))continue;
+        auto median=series.begin()+series.size()/2;
+        std::nth_element(series.begin(),median,series.end());
+        const float adjustment=cap(*median,-10.f,8.f);
+        if(std::abs(adjustment)>.52f)changes[control(j)]=level(adjustment);
+    }
+    return changes;
+}
+
 struct Movement
 {
     float hz=0,amount=0,confidence=0;
@@ -266,7 +344,8 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
     for(size_t index=0;index<count;++index)
     {
         auto& part=song.lines[index];
-        if(part.fingerprint.custom || part.notes.empty() || part.stem=="vocals")continue;
+        if((part.fingerprint.custom && !part.fingerprint.recordings) ||
+           part.notes.empty() || part.stem=="vocals")continue;
         auto& voice=original[index].front();
         const auto mask=component(source,original,mix,index);
         Fit start(mask,voice.magnitudes),best=start;
@@ -333,6 +412,18 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
             else if(!round)
             {
                 propose(adjusted);
+                if(dials.count("Harmonic 1 Gain") && part.motion.empty() &&
+                   !part.parameters.count("Harmonic 1 Gain") && part.responseVotes<3)
+                {
+                    const auto harmonics=overtoneShape(part,regions,mask,voice.magnitudes);
+                    if(!harmonics.empty())
+                    {
+                        propose(harmonics);
+                        auto soft=harmonics;
+                        for(auto& [name,v]:soft)v=50.f+.52f*(v-50.f);
+                        propose(std::move(soft));
+                    }
+                }
                 // Listen on either side of the measured colour. A bright
                 // hammer and a resonant low-pass can have the same mean.
                 for(float f:{.55f,1.82f})
@@ -350,6 +441,9 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
                 if(family==choir)
                     for(float vowel:{5.f,65.f})
                         propose({{"Vowel",vowel},{"Choir Depth",88.f}});
+                if((family==choir || family==strings) && dials.count("Recorded Mix") &&
+                   (get("Recorded Voice")>0.f || get("Section Bowing")>0.f))
+                    for(float amount:{62.f,97.f})propose({{"Recorded Mix",amount}});
                 if(get("Match Blend")>6.f)
                     for(float blend:{34.f,98.f})propose({{"Match Blend",blend}});
             }

@@ -18,6 +18,7 @@ inline const std::vector<Fingerprint>& references()
                     Fingerprint f;
                     static_cast<mutagen::tone::Profile&>(f)=profile;
                     f.program=p;
+                    f.examples=profile.recordings;
                     f.custom=true;
                     result.push_back(std::move(f));
                     break;

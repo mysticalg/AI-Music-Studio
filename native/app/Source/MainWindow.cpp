@@ -17015,10 +17015,15 @@ class ReverseAudioDialog final : public juce::AlertWindow
             for(int i=0;i<pitchedFamilies+3;++i)
             {
                 juce::PopupMenu menu;
-                bool firstReference=true;
+                bool firstReference=true,firstRecording=true;
                 for(size_t j=0;j<all.size();++j)
                 {
                     if(programFamily(all[j].program)!=i)continue;
+                    if(all[j].recordings && firstRecording)
+                    {
+                        menu.addSectionHeader("Recorded performances");
+                        firstRecording=false;
+                    }
                     if(!all[j].examples && firstReference)
                     {
                         menu.addSectionHeader("Modelled tones");

@@ -24,7 +24,8 @@ inline void EffectVisualiser::paintEQ(Graphics& g,Rect r)
     const double spacing=std::pow(400.,1./(count-1));
     const double fixedQ=jlimit(.45,8.,std::sqrt(spacing)/(spacing-1));
     std::array<std::array<double,6>,48> coeff {};
-    int active=0;
+    std::array<std::array<double,6>,7> attack {};
+    int active=0, accents=0;
     for (int i=0;i<count;++i)
     {
         const String id(i+1);
@@ -34,6 +35,13 @@ inline void EffectVisualiser::paintEQ(Graphics& g,Rect r)
         const auto hz=fixed?float(40.*std::pow(spacing,i)):value(freq);
         node(horizontal(freq,r,logHz),vertical(gain,r),{r.getX()+r.getWidth()*xHz(hz),0},
              id,gold,width,fixed && count>=24);
+        if (!fixed)
+        {
+            const float amount=v("PARAMEQATTACK"+id);
+            if (amount!=0.f)
+                attack[(size_t)accents++]=dsp::IIR::ArrayCoefficients<double>::makePeakFilter(
+                    rate,jmin(hz,.475f*rate),value(width),Decibels::decibelsToGain((double)amount));
+        }
         if (value(gain)!=0.f)
             coeff[(size_t)active++]=dsp::IIR::ArrayCoefficients<double>::makePeakFilter(
                 rate,jmin(hz,.475f*rate),fixed?fixedQ:value(width),Decibels::decibelsToGain((double)value(gain)));
@@ -46,7 +54,7 @@ inline void EffectVisualiser::paintEQ(Graphics& g,Rect r)
     }
     const auto warped=[&](double f) {return std::tan(MathConstants<double>::pi*jmin(.475,f/rate));};
     const double low=warped(lo),high=warped(hi);
-    Path curve;
+    Path curve, strike;
     const int points=roundToInt(r.getWidth()/2);
     for (int i=0;i<=points;++i)
     {
@@ -72,6 +80,22 @@ inline void EffectVisualiser::paintEQ(Graphics& g,Rect r)
         const auto point=r.getRelativePoint((float)x,unit(.5f-float(10.*std::log10(jmax(1.e-30,response)))/36.f));
         if(i==0) curve.startNewSubPath(point);
         else curve.lineTo(point);
+        if (accents)
+        {
+            for(int k=0;k<accents;++k)
+            {
+                const auto* a=attack[(size_t)k].data();
+                response*=power(a)/jmax(1.e-28,power(a+3));
+            }
+            const auto hit=r.getRelativePoint((float)x,unit(.5f-float(10.*std::log10(jmax(1.e-30,response)))/36.f));
+            if(i==0) strike.startNewSubPath(hit);
+            else strike.lineTo(hit);
+        }
+    }
+    if (accents)
+    {
+        caption="Gold   /   Sustain       Violet   /   Attack";
+        stroke(g,strike,violet,1.6f);
     }
     stroke(g,curve,gold.withAlpha(.14f),5);
     stroke(g,curve,gold,1.8f);
