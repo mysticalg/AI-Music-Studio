@@ -1747,6 +1747,7 @@ Parameters sculpt(const Line& part,const Trial& voice,float amount)
 #include "RoomMatch.h"
 #include "EnvelopeMatch.h"
 #include "SpectralSearch.h"
+#include "ReleaseFit.h"
 #include "TextureMatch.h"
 } // namespace
 
@@ -1801,7 +1802,8 @@ void refineAmbience(const Signal& pcm,const Analysis& a,const Selection& options
 {
     ambience::match(pcm,a,song,room,chorus,[&](double p){if(report)report(.32*p);});
     envelope::refine(a,options,song,[&](double p){if(report)report(.32+.23*p);});
-    spectral::refine(pcm,a,options,song,[&](double p){if(report)report(.55+.45*p);});
+    spectral::refine(pcm,a,options,song,[&](double p){if(report)report(.55+.32*p);});
+    keyRelease::refine(pcm,a,options,song,[&](double p){if(report)report(.87+.13*p);});
 }
 
 void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrangement& song,const Report& report,

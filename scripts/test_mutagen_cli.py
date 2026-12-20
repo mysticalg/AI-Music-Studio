@@ -332,6 +332,65 @@ class Studio(unittest.TestCase):
         self.assertAlmostEqual(match["left_ms"], 309, delta=.2)
         self.assertAlmostEqual(match["right_ms"], 627, delta=.2)
 
+    def test_rebuild_measures_synth_key_up_and_release(self):
+        """The same notes can leave a gap or keep ringing well after key-up."""
+        import statistics
+
+        # At 125 BPM a tick is one millisecond. Compare the final audible
+        # decay on the native export as well as the editable envelope.
+        notes = []
+        start = 129
+        keys = [67, 67, 60, 62, 70, 72, 65, 67, 70, 67, 63, 62]
+        for i, key in enumerate(keys):
+            gate = [95, 230, 166, 334, 123, 312, 92, 238][i % 8]
+            notes.append([start, gate, key, [103, 84, 96, 110, 95, 100, 87, 99][i % 8]])
+            start += 990 if i % 4 == 3 else 660
+
+        def falls(path):
+            raw = self.pcm(path)
+            times = []
+            for start, gate, _, _ in notes:
+                power = []
+                for ms in range(start, start + 625, 5):
+                    chunk = raw[ms * 288:(ms + 5) * 288]
+                    power.append(sum(int.from_bytes(chunk[i:i+3], "little", signed=True)**2
+                                     for i in range(0, len(chunk), 3)))
+                threshold = .01 * max(power[:gate // 5])
+                times.append(5 * max(i for i, x in enumerate(power) if x >= threshold) - gate)
+            return times
+
+        for label, attack, decay, sustain, release in [
+                ("staccato", 10, 92, 56, 18), ("lingering", 12, 360, 80, 520)]:
+            with self.subTest(phrase=label):
+                values = {"Amp Attack": (attack-1)/99.99, "Amp Decay": (decay-1)/99.99,
+                          "Amp Sustain": sustain, "Amp Release": (release-1)/99.99,
+                          "Delay Send": 0, "Reverb Mix": 0, "Delay Feedback": 0, "FX Mix": 0}
+                ref, result = label + ".aims", label + "-import.aims"
+                self.cli("create", "--bpm", 125, "--out", ref, "--ops", "-", ops=[
+                    dict(op="track", name="Synth", instrument="Virus Synth", preset=0),
+                    dict(op="mix", track=0, volume=.54),
+                    dict(op="pattern", track=0, start=0, length=start+980, id="test", notes=notes),
+                    dict(op="params", track=0, values=values),
+                    dict(op="master", volume=.78, ceiling_db=-1),
+                    dict(op="range", start=0, end=start+980)])
+                audio = ref + ".wav"
+                self.cli("render", ref, "--out", audio, "--rate", 48000, "--check-signal")
+                self.cli("rebuild", audio, "--bpm", 125, "--source", "Virus Synth",
+                         "--separation", "off", "--out", result)
+                project = json.loads((self.cwd / result).read_text(encoding="utf-8-sig"))["project"]
+                self.assertFalse(project["sample_clips"])
+                self.assertFalse(project["sample_assets"])
+                track = project["tracks"][0]
+                self.assertEqual(track["instrument"], "Virus Synth")
+                self.assertFalse(track["rendered_audio_path"])
+                self.assertTrue(track["notes"])
+                ms = 1 + track["vsti_parameters"]["Amp Release"] * 99.99
+                self.assertAlmostEqual(ms, release, delta=max(17, .28 * release))
+                self.cli("validate", result)
+                self.cli("render", result, "--out", result+".wav", "--rate", 48000, "--check-signal")
+                error = [abs(x-y) for x, y in zip(falls(audio), falls(result+".wav"))]
+                self.assertLessEqual(statistics.median(error), 20, error)
+
     def test_mp3_timing(self):
         """Compare real MP3 imports with an equivalent PCM phrase, when FFmpeg is available."""
         import array
