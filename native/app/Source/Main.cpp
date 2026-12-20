@@ -238,6 +238,15 @@ public:
         lookAndFeel.setDefaultSansSerifTypefaceName(chooseMutagenUiFont());
         juce::LookAndFeel::setDefaultLookAndFeel(&lookAndFeel);
 
+        if (!args.isEmpty() && args[0] == "--verify-live-edits")
+        {
+            const auto cwd = juce::File::getCurrentWorkingDirectory();
+            setApplicationReturnValue(args.size() == 3 ? aims::StudioShellComponent::verifyLiveEdits(
+                cwd.getChildFile(args[1].unquoted()), cwd.getChildFile(args[2].unquoted())) : 2);
+            quit();
+            return;
+        }
+
         if (!args.isEmpty() && args[0] == "--verify-rebuild")
         {
             if (args.size() != 3)

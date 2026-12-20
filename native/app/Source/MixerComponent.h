@@ -52,6 +52,7 @@ public:
     void refreshMasterSettings(bool keyChanged);
     void refreshMeters();
     void refreshInsertSettings();
+    void refreshInserts(int index);
     void paint(juce::Graphics& g) override;
     void resized() override;
 
@@ -134,7 +135,9 @@ private:
         TrackWriter trackWriter;
         MeterGetter meterGetter;
         TrackEffectEditorOpener trackEffectEditorOpener;
-        TrackState currentTrack;
+        TrackState currentTrack; // Mixer properties only, no notes or automation data.
+        double volumeReference = 1.0;
+        bool volumeAutomated = false;
         bool syncing = false;
         bool volumeDragging = false;
         bool panDragging = false;

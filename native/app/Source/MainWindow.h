@@ -59,8 +59,9 @@ class StudioShellComponent final : public juce::Component,
                                    private juce::AsyncUpdater
 {
 public:
-    StudioShellComponent();
+    explicit StudioShellComponent(bool offlineCheck = false);
     ~StudioShellComponent() override;
+    static int verifyLiveEdits(const juce::File& project, const juce::File& report);
 
     void paint(juce::Graphics& g) override;
     void resized() override;
@@ -228,6 +229,8 @@ private:
     void openSelectedTrackRackEditor();
     void openTrackRackEditor(int trackIndex);
     void openTrackEffectEditorFromMixer(int trackIndex, int effectIndex);
+    void editInserts(int index, const juce::StringArray& chain, const juce::var& values,
+                     const std::vector<bool>& bypasses, bool bypass, const juce::String& action);
     void addTrackEffectFromReference(int trackIndex, const juce::String& reference);
     void replaceTrackEffectReference(int trackIndex, int effectIndex, const juce::String& reference);
     void removeTrackEffectFromTrack(int trackIndex, int effectIndex);
@@ -465,7 +468,7 @@ private:
     bool dirty = false;
     juce::UndoManager undoManager;
     juce::Component::SafePointer<PianoRollComponent> velocityEditor;
-    bool velocityPending = false, velocityAudible = false, velocityEditRefreshed = false;
+    bool velocityPending = false, velocityAudible = false, editUiRefreshed = false;
 
     TrackTableModel tableModel;
     juce::TableListBox trackTable;
@@ -567,6 +570,8 @@ private:
     void applyTiming(const PerformanceMap&);
     void editTiming(const PerformanceMap&,const PerformanceMap&,bool);
     void transportFeedback();
+    void editTransport(const juce::String& name, std::function<void(ProjectState&, bool)> update);
+    void restorePreviewMix();
     juce::Slider tempoSlider;
     juce::Label tempoLabel;
     juce::Label timeSignatureLabel;

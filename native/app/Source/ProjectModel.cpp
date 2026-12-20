@@ -2221,13 +2221,20 @@ void ProjectState::recalculateTimeFields()
         {
             section.lengthTicks = juce::jmax(kMinSequenceSnapTicks, section.lengthTicks);
         }
-
-        section.startSec = tickToSeconds(*this, section.startTick);
-        section.durationSec = tickToSeconds(*this, section.startTick + juce::jmax(kMinSequenceSnapTicks, section.lengthTicks)) - section.startSec;
     }
 
     removeUnusedPatterns(*this);
     synchronisePatternClipsToTrackNotes(*this);
+    refreshTimelineSeconds();
+}
+
+void ProjectState::refreshTimelineSeconds()
+{
+    for (auto& section : midiSections)
+    {
+        section.startSec = tickToSeconds(*this, section.startTick);
+        section.durationSec = tickToSeconds(*this, section.startTick + juce::jmax(kMinSequenceSnapTicks, section.lengthTicks)) - section.startSec;
+    }
     leftLocatorSec = tickToSeconds(*this,leftLocatorTick);
     rightLocatorSec = tickToSeconds(*this,rightLocatorTick);
     playheadSec = tickToSeconds(*this,playheadTick);

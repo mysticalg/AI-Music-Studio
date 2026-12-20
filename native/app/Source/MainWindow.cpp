@@ -4670,7 +4670,8 @@ public:
                           double cpuUsagePercent,
                           float masterPeakLeft,
                           float masterPeakRight,
-                          bool deferAudioSummaryRefresh = false)
+                          bool deferAudioSummaryRefresh = false,
+                          bool refreshMixer = true)
     {
         if (transportPanel != nullptr)
             transportPanel->refreshFromState(project,
@@ -4685,7 +4686,7 @@ public:
 
         if (mixer != nullptr)
         {
-            mixer->refreshFromModel();
+            if (refreshMixer) mixer->refreshFromModel();
             mixer->refreshMeters();
         }
 
@@ -4696,6 +4697,16 @@ public:
                                           : juce::String("Audio settings unavailable."),
                                       juce::dontSendNotification);
         }
+    }
+
+    void refreshInserts(int index)
+    {
+        if (mixer) mixer->refreshInserts(index);
+    }
+
+    void refreshInsertSettings()
+    {
+        if (mixer) mixer->refreshInsertSettings();
     }
 
     void focusWorkspace()
@@ -10429,17 +10440,21 @@ void StudioShellComponent::SampleAssetListModel::selectedRowsChanged(int)
     owner.updateEditorState();
 }
 
-StudioShellComponent::StudioShellComponent()
+StudioShellComponent::StudioShellComponent(bool offlineCheck)
     : tableModel(*this),
       trackTable("Tracks", &tableModel),
-      sampleAssetListModel(*this)
+      sampleAssetListModel(*this),
+      nativeVstHost(offlineCheck)
 {
     compactHeaderLookAndFeel = std::make_unique<CompactHeaderLookAndFeel>();
     documentState = makeDefaultProjectFile();
-    activityLogFile = nativeLogsDirectory().getChildFile("native-activity-"
-        + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S")
-        + ".log");
-    windowStateSettings = std::make_unique<juce::PropertiesFile>(nativeWindowSettingsOptions());
+    if (!offlineCheck)
+    {
+        activityLogFile = nativeLogsDirectory().getChildFile("native-activity-"
+            + juce::Time::getCurrentTime().formatted("%Y%m%d-%H%M%S")
+            + ".log");
+        windowStateSettings = std::make_unique<juce::PropertiesFile>(nativeWindowSettingsOptions());
+    }
     availableUiFonts = buildUiFontChoices();
     restorePersistedThemeSelection();
     restorePersistedFontSelection();
@@ -11257,7 +11272,7 @@ StudioShellComponent::StudioShellComponent()
     midiInsertToggle.onClick = [this]
     {
         midiInsertEnabled = midiInsertToggle.getToggleState();
-        persistSessionState();
+        if (windowStateSettings) windowStateSettings->setValue("session_midi_insert_enabled", midiInsertEnabled);
     };
 
     trackTable.getHeader().addColumn("Mute", kColumnMute, 44, 40, 72);
@@ -11286,18 +11301,20 @@ StudioShellComponent::StudioShellComponent()
     };
     addAndMakeVisible(trackTable);
 
-    midiInputDeviceConnection = juce::MidiDeviceListConnection::make(
-        [safeThis = juce::Component::SafePointer<StudioShellComponent>(this)]
-        {
-            juce::MessageManager::callAsync([safeThis]
+    if (!offlineCheck)
+    {
+        midiInputDeviceConnection = juce::MidiDeviceListConnection::make(
+            [safeThis = juce::Component::SafePointer<StudioShellComponent>(this)]
             {
-                if (safeThis != nullptr)
-                    safeThis->refreshMidiInputDevices();
+                juce::MessageManager::callAsync([safeThis]
+                {
+                    if (safeThis != nullptr)
+                        safeThis->refreshMidiInputDevices();
+                });
             });
-        });
-    refreshMidiInputDevices();
-
-    setupFloatingWindows();
+        refreshMidiInputDevices();
+        setupFloatingWindows();
+    }
     applyEditorViewScaleState();
     setWantsKeyboardFocus(true);
     refreshPollingTimerState();
@@ -11305,6 +11322,7 @@ StudioShellComponent::StudioShellComponent()
     applyTheme();
     updateAiStatusSummary();
     trackTable.selectRow(tableModel.firstTrackRow());
+    if (offlineCheck) return;
     pianoRoll->grabKeyboardFocus();
     juce::Timer::callAfterDelay(0,
                                 [safeThis = juce::Component::SafePointer<StudioShellComponent>(this)]
@@ -11315,6 +11333,8 @@ StudioShellComponent::StudioShellComponent()
     appendActivityLog("Log File", "Activity session log\n" + activityLogFile.getFullPathName());
     appendActivityLog("App", "Mutagen shell started.");
 }
+
+#include "LiveEditChecks.h"
 
 StudioShellComponent::~StudioShellComponent()
 {
@@ -12497,9 +12517,7 @@ void StudioShellComponent::timerCallback()
     {
         if (!activeRealtimeRecordedNotes.empty())
             finishActiveRealtimeRecordedNotes(documentState.project.playheadTick);
-        if (rackPreviewRunning)
-            audioEngineStateDirty = true;
-        rackPreviewRunning = false;
+        restorePreviewMix();
         projectPreviewRunning = false;
         playbackUiTickCounter = 0;
         std::fill(trackMeterLevels.begin(), trackMeterLevels.end(), 0.0f);
@@ -13404,6 +13422,7 @@ void StudioShellComponent::syncInsertEditors(bool detach)
     markDirty();
     if (mixerComponent) mixerComponent->refreshInsertSettings();
     if (floatingMixerComponent) floatingMixerComponent->refreshInsertSettings();
+    if (floatingAudioWorkspace) floatingAudioWorkspace->refreshInsertSettings();
 }
 
 void StudioShellComponent::syncOpenRackEditorSessions(bool duringPlayback)
@@ -14411,7 +14430,8 @@ void StudioShellComponent::refreshFloatingWindows(bool includeEditorRefresh, boo
                                                  transportCpuUsagePercent,
                                                  transportMasterPeakLeft,
                                                  transportMasterPeakRight,
-                                                 deferHostUiQueries);
+                                                 deferHostUiQueries || !includeEditorRefresh,
+                                                 includeEditorRefresh && refreshMixer);
     }
 
     if (floatingMixerComponent != nullptr && mixerWindow != nullptr && mixerWindow->isVisible())
@@ -14558,7 +14578,7 @@ void StudioShellComponent::commitPatternNotes(const MidiPattern& edit,const juce
             }
             if (panelsWindowContent && panelsWindowContent->isShowing())
                 panelsWindowContent->notesView().repaint();
-            velocityEditRefreshed = true;
+            editUiRefreshed = true;
             return;
         }
         refreshInspector();
@@ -14720,42 +14740,101 @@ void StudioShellComponent::transportFeedback()
         transportPanel->refreshFromState(documentState.project,getSelectedTrack()!=nullptr,rackPreviewRunning,
             projectPreviewRunning,transportRecordEnabled,statusLabel.getText(),transportCpuUsagePercent,
             transportMasterPeakLeft,transportMasterPeakRight);
+    if (floatingAudioWorkspace && floatingAudioWorkspace->isShowing())
+        floatingAudioWorkspace->refreshFromModel(documentState.project, getSelectedTrack() != nullptr, rackPreviewRunning,
+            projectPreviewRunning, transportRecordEnabled, statusLabel.getText(), transportCpuUsagePercent,
+            transportMasterPeakLeft, transportMasterPeakRight, true, false);
+}
+
+// Transport edits change neither notes nor plug-ins. Store only the affected
+// setting in undo and publish the transport to the existing engine, including
+// while paused. A project snapshot would also rewind the playhead on undo.
+void StudioShellComponent::editTransport(const juce::String& name,
+                                         std::function<void(ProjectState&, bool)> update)
+{
+    struct Change final : juce::UndoableAction
+    {
+        std::function<void(bool)> set;
+        bool perform() override { set(true); return true; }
+        bool undo() override { set(false); return true; }
+    };
+    auto change = std::make_unique<Change>();
+    change->set = [this, update = std::move(update)](bool forward)
+    {
+        auto& song = documentState.project;
+        const int oldTempo = song.bpm;
+        const int numerator = song.timeSigNumerator, denominator = song.timeSigDenominator;
+        update(song, forward);
+        if (nativeVstHost.isReady() && audioEngineStateValid)
+        {
+            const auto result = nativeVstHost.updateAudioEngineTransport(song);
+            if (result.failed())
+            {
+                audioEngineStateDirty = true;
+                statusLabel.setText(result.getErrorMessage(), juce::dontSendNotification);
+            }
+        }
+        markDirty();
+        if (oldTempo != song.bpm)
+        {
+            // MIDI and automation are stored in ticks. Only the derived
+            // section and marker times have to follow a new tempo.
+            song.refreshTimelineSeconds();
+            tempoSlider.setValue(song.bpm, juce::dontSendNotification);
+            timingTracks.repaint();
+            if (arrangementOverview) arrangementOverview->repaint();
+            if (floatingArrangementOverview) floatingArrangementOverview->repaint();
+            if (pianoRoll) pianoRoll->repaint();
+            if (floatingPianoRollWorkspace) floatingPianoRollWorkspace->refreshPlaybackState();
+            if (sampleTimeline) sampleTimeline->repaint();
+            if (floatingSampleWorkspace && floatingSampleWorkspace->isShowing())
+                floatingSampleWorkspace->refreshFromModel();
+        }
+        if (numerator != song.timeSigNumerator || denominator != song.timeSigDenominator)
+        {
+            populateSequenceTickBox(patternBarsBox, song);
+            populateSequenceTickBox(arrangementSnapBox, song);
+            song.defaultPatternTicks = normaliseSequenceTickLength(song.defaultPatternTicks, ticksPerBar(song));
+            song.arrangementSnapTicks = normaliseSequenceTickLength(song.arrangementSnapTicks, ticksPerBar(song));
+            updateEditorState();
+        }
+        refreshProjectSummaryLabels();
+        loopToggle.setToggleState(song.loopEnabled, juce::dontSendNotification);
+        metronomeToggle.setToggleState(song.metronomeEnabled, juce::dontSendNotification);
+        transportFeedback();
+        editUiRefreshed = true;
+    };
+    undoManager.beginNewTransaction(name);
+    undoManager.perform(change.release(), name);
+    undoButton.setEnabled(undoManager.canUndo());
+    redoButton.setEnabled(undoManager.canRedo());
 }
 
 void StudioShellComponent::setTransportTempo(int bpm)
 {
     const auto newTempo = juce::jlimit(20, 300, bpm);
-    if (documentState.project.bpm == newTempo)
-        return;
-
-    auto updatedProject = documentState.project;
-    updatedProject.bpm = newTempo;
-    updatedProject.tempoMarkers.clear();
-    updatedProject.tempoMarkers.push_back({ 0, newTempo });
-    updatedProject.recalculateTimeFields();
-    applyProjectStateEdit(updatedProject, "Change Tempo");
+    const auto& song = documentState.project;
+    if (song.bpm == newTempo) return;
+    editTransport("Change Tempo", [bpmBefore=song.bpm, markers=song.tempoMarkers, newTempo](ProjectState& p, bool forward)
+    {
+        p.bpm = forward ? newTempo : bpmBefore;
+        if (forward) p.tempoMarkers = {{0, newTempo}};
+        else p.tempoMarkers = markers;
+    });
     statusLabel.setText("Updated tempo to " + juce::String(newTempo) + " BPM.", juce::dontSendNotification);
 }
 
 void StudioShellComponent::setTransportLoopEnabled(bool enabled)
 {
-    if (documentState.project.loopEnabled == enabled)
-        return;
-
-    auto updatedProject = documentState.project;
-    updatedProject.loopEnabled = enabled;
-    applyProjectStateEdit(updatedProject, "Toggle Loop");
+    if (documentState.project.loopEnabled == enabled) return;
+    editTransport("Toggle Loop", [enabled](ProjectState& p, bool forward) { p.loopEnabled = forward == enabled; });
     statusLabel.setText("Updated loop setting.", juce::dontSendNotification);
 }
 
 void StudioShellComponent::setTransportMetronomeEnabled(bool enabled)
 {
-    if (documentState.project.metronomeEnabled == enabled)
-        return;
-
-    auto updatedProject = documentState.project;
-    updatedProject.metronomeEnabled = enabled;
-    applyProjectStateEdit(updatedProject, "Toggle Metronome");
+    if (documentState.project.metronomeEnabled == enabled) return;
+    editTransport("Toggle Metronome", [enabled](ProjectState& p, bool forward) { p.metronomeEnabled = forward == enabled; });
     statusLabel.setText("Updated metronome setting.", juce::dontSendNotification);
 }
 
@@ -14768,13 +14847,12 @@ void StudioShellComponent::setTransportRecordEnabled(bool enabled)
         finishActiveRealtimeRecordedNotes();
 
     transportRecordEnabled = enabled;
-    refreshPlaybackToggleButton();
-    refreshFloatingWindows(false);
-    persistSessionState();
+    if (windowStateSettings) windowStateSettings->setValue("session_transport_record_enabled", enabled);
     statusLabel.setText(enabled
                             ? "Transport record armed for incoming MIDI on the selected track."
                             : "Transport record disarmed.",
                         juce::dontSendNotification);
+    transportFeedback();
 }
 
 int StudioShellComponent::currentAudioEngineTransportTick() const
@@ -16263,6 +16341,17 @@ juce::Result StudioShellComponent::loadSoundPreset(const juce::File& file, int d
     return Result::ok();
 }
 
+static TrackState insertChannel(const TrackState& source)
+{
+    TrackState copy;
+    copy.name = source.name;
+    copy.vstFxChain = source.vstFxChain;
+    copy.vstFxSlotBypassed = source.vstFxSlotBypassed;
+    copy.vstFxBypassed = source.vstFxBypassed;
+    copy.vstFxParameters = source.vstFxParameters;
+    return copy;
+}
+
 void StudioShellComponent::addTrackEffectFromReference(int trackIndex, const juce::String& reference)
 {
     if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(documentState.project.tracks.size())))
@@ -16272,7 +16361,7 @@ void StudioShellComponent::addTrackEffectFromReference(int trackIndex, const juc
     if (entry == nullptr || !entry->isEffect)
         return;
 
-    auto updatedTrack = documentState.project.tracks[static_cast<size_t>(trackIndex)];
+    auto updatedTrack = insertChannel(documentState.project.tracks[static_cast<size_t>(trackIndex)]);
     const auto resolvedReference = entry->path.isNotEmpty() ? entry->path : rackEntryDisplayName(*entry);
     if (resolvedReference.trim().isEmpty())
         return;
@@ -16280,8 +16369,8 @@ void StudioShellComponent::addTrackEffectFromReference(int trackIndex, const juc
     updatedTrack.vstFxChain.add(resolvedReference);
     insertSettings::initialise(updatedTrack.vstFxParameters, updatedTrack.vstFxChain, updatedTrack.vstFxChain.size()-1);
     ensureTrackFxBypassStateSize(updatedTrack.vstFxSlotBypassed, updatedTrack.vstFxChain.size());
-    applyTrackStateEdit(trackIndex, updatedTrack, "Add Track FX");
     statusLabel.setText("Added track FX to " + updatedTrack.name + ".", juce::dontSendNotification);
+    applyTrackStateEdit(trackIndex, updatedTrack, "Add Track FX");
 }
 
 void StudioShellComponent::replaceTrackEffectReference(int trackIndex, int effectIndex, const juce::String& reference)
@@ -16293,7 +16382,7 @@ void StudioShellComponent::replaceTrackEffectReference(int trackIndex, int effec
     if (entry == nullptr || !entry->isEffect)
         return;
 
-    auto updatedTrack = documentState.project.tracks[static_cast<size_t>(trackIndex)];
+    auto updatedTrack = insertChannel(documentState.project.tracks[static_cast<size_t>(trackIndex)]);
     if (!juce::isPositiveAndBelow(effectIndex, updatedTrack.vstFxChain.size()))
         return;
 
@@ -16308,8 +16397,8 @@ void StudioShellComponent::replaceTrackEffectReference(int trackIndex, int effec
         updatedTrack.vstFxChain, effectIndex, resolvedReference);
     updatedTrack.vstFxChain.set(effectIndex, resolvedReference);
     ensureTrackFxBypassStateSize(updatedTrack.vstFxSlotBypassed, updatedTrack.vstFxChain.size());
-    applyTrackStateEdit(trackIndex, updatedTrack, "Replace Track FX");
     statusLabel.setText("Updated track FX on " + updatedTrack.name + ".", juce::dontSendNotification);
+    applyTrackStateEdit(trackIndex, updatedTrack, "Replace Track FX");
 }
 
 void StudioShellComponent::removeTrackEffectFromTrack(int trackIndex, int effectIndex)
@@ -16317,7 +16406,7 @@ void StudioShellComponent::removeTrackEffectFromTrack(int trackIndex, int effect
     if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(documentState.project.tracks.size())))
         return;
 
-    auto updatedTrack = documentState.project.tracks[static_cast<size_t>(trackIndex)];
+    auto updatedTrack = insertChannel(documentState.project.tracks[static_cast<size_t>(trackIndex)]);
     if (!juce::isPositiveAndBelow(effectIndex, updatedTrack.vstFxChain.size()))
         return;
 
@@ -16327,8 +16416,8 @@ void StudioShellComponent::removeTrackEffectFromTrack(int trackIndex, int effect
     if (juce::isPositiveAndBelow(effectIndex, static_cast<int>(updatedTrack.vstFxSlotBypassed.size())))
         updatedTrack.vstFxSlotBypassed.erase(updatedTrack.vstFxSlotBypassed.begin() + effectIndex);
     ensureTrackFxBypassStateSize(updatedTrack.vstFxSlotBypassed, updatedTrack.vstFxChain.size());
-    applyTrackStateEdit(trackIndex, updatedTrack, "Remove Track FX");
     statusLabel.setText("Removed track FX from " + updatedTrack.name + ".", juce::dontSendNotification);
+    applyTrackStateEdit(trackIndex, updatedTrack, "Remove Track FX");
 }
 
 void StudioShellComponent::setTrackEffectSlotBypassed(int trackIndex, int effectIndex, bool bypassed)
@@ -16336,7 +16425,7 @@ void StudioShellComponent::setTrackEffectSlotBypassed(int trackIndex, int effect
     if (!juce::isPositiveAndBelow(trackIndex, static_cast<int>(documentState.project.tracks.size())))
         return;
 
-    auto updatedTrack = documentState.project.tracks[static_cast<size_t>(trackIndex)];
+    auto updatedTrack = insertChannel(documentState.project.tracks[static_cast<size_t>(trackIndex)]);
     if (!juce::isPositiveAndBelow(effectIndex, updatedTrack.vstFxChain.size()))
         return;
 
@@ -16348,8 +16437,8 @@ void StudioShellComponent::setTrackEffectSlotBypassed(int trackIndex, int effect
     }
 
     updatedTrack.vstFxSlotBypassed[static_cast<size_t>(effectIndex)] = bypassed;
-    applyTrackStateEdit(trackIndex, updatedTrack, bypassed ? "Bypass Track FX" : "Enable Track FX");
     statusLabel.setText("Updated track FX state on " + updatedTrack.name + ".", juce::dontSendNotification);
+    applyTrackStateEdit(trackIndex, updatedTrack, bypassed ? "Bypass Track FX" : "Enable Track FX");
 }
 
 void StudioShellComponent::addSharedEffectBusFromReference(const juce::String& reference, int inputTrackIndex)
@@ -16717,19 +16806,16 @@ void StudioShellComponent::handleTimeSignatureChanged()
         ? timeSignatureDenominatorBox.getSelectedId()
         : documentState.project.timeSigDenominator;
 
-    auto updatedProject = documentState.project;
-    updatedProject.timeSigNumerator = normaliseTimeSignatureNumerator(numerator);
-    updatedProject.timeSigDenominator = normaliseTimeSignatureDenominator(denominator);
-
-    if (updatedProject.timeSigNumerator == documentState.project.timeSigNumerator
-        && updatedProject.timeSigDenominator == documentState.project.timeSigDenominator)
-    {
-        return;
-    }
-
-    updatedProject.recalculateTimeFields();
-    applyProjectStateEdit(updatedProject, "Change Time Signature");
-    statusLabel.setText("Updated time signature to " + timeSignatureDisplayName(updatedProject) + ".",
+    const int n = normaliseTimeSignatureNumerator(numerator), d = normaliseTimeSignatureDenominator(denominator);
+    const auto& song = documentState.project;
+    if (n == song.timeSigNumerator && d == song.timeSigDenominator) return;
+    editTransport("Change Time Signature",
+        [n, d, oldN=song.timeSigNumerator, oldD=song.timeSigDenominator](ProjectState& p, bool forward)
+        {
+            p.timeSigNumerator = forward ? n : oldN;
+            p.timeSigDenominator = forward ? d : oldD;
+        });
+    statusLabel.setText("Updated time signature to " + timeSignatureDisplayName(song) + ".",
                         juce::dontSendNotification);
 }
 
@@ -20732,41 +20818,17 @@ void StudioShellComponent::playSelectedTrackThroughRack()
     if (projectPreviewRunning)
         stopRackPreview();
 
-    auto previewProject = documentState.project;
-    // An explicit rack audition, like a stem, overrides the saved mix.
-    for (auto& folder : previewProject.trackFolders)
-        folder.mute = folder.solo = false;
-    for (int trackIndex = 0; trackIndex < static_cast<int>(previewProject.tracks.size()); ++trackIndex)
+    // An explicit rack audition temporarily overrides the saved mix. Use
+    // the same prepared graph so leaving audition does not reload the song.
+    auto result = ensureNativeAudioEnginePrepared(false);
+    if (result.wasOk())
+        result = nativeVstHost.setProjectMix(documentState.project, selected);
+    if (result.wasOk())
     {
-        if (trackIndex == selected)
-            continue;
-
-        previewProject.tracks[static_cast<size_t>(trackIndex)].mute = true;
-        previewProject.tracks[static_cast<size_t>(trackIndex)].solo = false;
+        result = nativeVstHost.startAudioEngine(documentState.project.playheadTick);
+        if (result.failed() && nativeVstHost.setProjectMix(documentState.project).failed())
+            audioEngineStateDirty = true;
     }
-    previewProject.tracks[static_cast<size_t>(selected)].mute = false;
-    previewProject.tracks[static_cast<size_t>(selected)].solo = true;
-    previewProject.recalculateTimeFields();
-
-    auto result = nativeVstHost.ensureCreated();
-    if (result.failed())
-    {
-        juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
-                                               "Project Playback Setup Failed",
-                                               result.getErrorMessage());
-        return;
-    }
-
-    result = nativeVstHost.setAudioEngineState(previewProject);
-    if (result.failed())
-    {
-        juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
-                                               "Project Playback Setup Failed",
-                                               result.getErrorMessage());
-        return;
-    }
-
-    result = nativeVstHost.startAudioEngine(documentState.project.playheadTick);
     if (result.failed())
     {
         juce::AlertWindow::showMessageBoxAsync(juce::AlertWindow::WarningIcon,
@@ -20779,11 +20841,8 @@ void StudioShellComponent::playSelectedTrackThroughRack()
     rackPreviewRunning = true;
     projectPreviewRunning = false;
     pendingLiveRackParameterEngineSyncTrack = -1;
-    audioEngineStateValid = false;
-    audioEngineStateDirty = true;
     refreshPollingTimerState();
-    refreshPlaybackToggleButton();
-    updateEditorState();
+    transportFeedback();
     statusLabel.setText("Playing selected rack track from tick " + juce::String(documentState.project.playheadTick) + ".", juce::dontSendNotification);
     appendActivityLog("Playback",
                       "Started selected-track preview\nTrack: "
@@ -20842,6 +20901,15 @@ void StudioShellComponent::playFullProjectThroughNativeEngine()
     statusLabel.setText("Playing native project preview from tick " + juce::String(documentState.project.playheadTick) + ".", juce::dontSendNotification);
 }
 
+void StudioShellComponent::restorePreviewMix()
+{
+    if (!rackPreviewRunning) return;
+    if (nativeVstHost.setProjectMix(documentState.project).failed())
+        audioEngineStateDirty = true;
+    rackPreviewRunning = false;
+    rackPreviewTrack = -1;
+}
+
 void StudioShellComponent::stopRackPreview()
 {
     if (projectPreviewRunning && !activeRealtimeRecordedNotes.empty())
@@ -20859,9 +20927,7 @@ void StudioShellComponent::stopRackPreview()
         return;
     }
 
-    // The temporary one-track preview must never become the project mix.
-    const bool restoreProjectMix = rackPreviewRunning || audioEngineStateDirty;
-    rackPreviewRunning = false;
+    restorePreviewMix();
     projectPreviewRunning = false;
     playbackUiTickCounter = 0;
     transportMasterPeakLeft = transportMasterPeakRight = 0.0f;
@@ -20871,8 +20937,7 @@ void StudioShellComponent::stopRackPreview()
     activeMidiInsertPatternId.clear();
     activeMidiInsertTrackIndex = -1;
     activeMidiInsertChordStartTick = -1;
-    audioEngineStateValid = nativeVstHost.isReady();
-    audioEngineStateDirty = restoreProjectMix;
+    audioEngineStateValid = audioEngineStateValid && nativeVstHost.isReady();
     refreshPollingTimerState();
     std::fill(trackMeterLevels.begin(), trackMeterLevels.end(), 0.0f);
     if (mixerComponent != nullptr)
@@ -20887,10 +20952,10 @@ void StudioShellComponent::undo()
     if (!undoManager.canUndo())
         return;
 
-    velocityEditRefreshed = false;
+    editUiRefreshed = false;
     undoManager.undo();
     markDirty();
-    if (!velocityEditRefreshed) refreshUi();
+    if (!editUiRefreshed) refreshUi();
     undoButton.setEnabled(undoManager.canUndo());
     redoButton.setEnabled(undoManager.canRedo());
     statusLabel.setText("Undo.", juce::dontSendNotification);
@@ -20901,10 +20966,10 @@ void StudioShellComponent::redo()
     if (!undoManager.canRedo())
         return;
 
-    velocityEditRefreshed = false;
+    editUiRefreshed = false;
     undoManager.redo();
     markDirty();
-    if (!velocityEditRefreshed) refreshUi();
+    if (!editUiRefreshed) refreshUi();
     undoButton.setEnabled(undoManager.canUndo());
     redoButton.setEnabled(undoManager.canRedo());
     statusLabel.setText("Redo.", juce::dontSendNotification);
@@ -21332,11 +21397,122 @@ void StudioShellComponent::toggleTrackSwitch(int index, bool solo)
     undoManager.perform(action.release());
 }
 
+void StudioShellComponent::editInserts(int index, const juce::StringArray& chain,
+                                        const juce::var& values, const std::vector<bool>& bypasses,
+                                        bool bypass, const juce::String& action)
+{
+    // Project undo snapshots include every automation point and also restore
+    // the old playhead. Keep just the affected channel's insert settings.
+    struct State
+    {
+        juce::StringArray chain;
+        juce::var values;
+        std::vector<bool> slots;
+        bool bypass;
+    };
+    struct Change final : juce::UndoableAction
+    {
+        State before, after;
+        std::function<bool(State&, State&, bool)> set;
+        bool perform() override { return set(before, after, true); }
+        bool undo() override { return set(after, before, false); }
+    };
+    auto change=std::make_unique<Change>();
+    change->after={chain,values,bypasses,bypass};
+    auto& project=documentState.project;
+    const auto* channel=index<0 ? nullptr : &project.tracks[size_t(index)];
+    change->before=channel ? State{channel->vstFxChain,channel->vstFxParameters,channel->vstFxSlotBypassed,channel->vstFxBypassed}
+                           : State{project.masterFxChain,project.masterFxParameters,project.masterFxSlotBypassed,project.masterFxBypassed};
+    const auto& old=change->before;
+    const auto& next=change->after;
+    const bool switches=old.chain==next.chain && (old.bypass!=next.bypass || old.slots!=next.slots);
+    if (!switches && old.chain==next.chain && old.values==next.values) return;
+    // Map retained instances once, before collecting pending editor changes.
+    // Otherwise a knob turned just before an add, reorder or undo can be lost.
+    std::vector<std::pair<int,int>> retained;
+    std::vector<bool> used(size_t(old.chain.size()));
+    if (!switches)
+        for (int dest=0; dest<next.chain.size(); ++dest)
+            for (int source=0; source<old.chain.size(); ++source)
+            {
+                if (used[size_t(source)] || old.chain[source]!=next.chain[dest]) continue;
+                const auto a=insertSettings::read(old.values,old.chain,source);
+                const auto b=insertSettings::read(next.values,next.chain,dest);
+                if (a!=b && juce::JSON::toString(a)!=juce::JSON::toString(b)) continue;
+                used[size_t(source)]=true;
+                retained.emplace_back(source,dest);
+                break;
+            }
+    change->set=[this,index,switches,retained=std::move(retained)](State& from,State& state,bool forward)
+    {
+        syncInsertEditors(false);
+        auto& p=documentState.project;
+        if (index>=int(p.tracks.size())) return false;
+        auto* track=index<0 ? nullptr : &p.tracks[size_t(index)];
+        auto& refs=track ? track->vstFxChain : p.masterFxChain;
+        auto& params=track ? track->vstFxParameters : p.masterFxParameters;
+        auto& slots=track ? track->vstFxSlotBypassed : p.masterFxSlotBypassed;
+        const State previous{refs,params,slots,track && track->vstFxBypassed};
+        auto result = juce::Result::ok();
+        if (!switches)
+        {
+            if (params!=from.values)
+            {
+                for (const auto& slot:retained)
+                {
+                    const int source=forward ? slot.first : slot.second;
+                    const int dest=forward ? slot.second : slot.first;
+                    const auto live=insertSettings::read(params,refs,source);
+                    if (live.isObject() && live!=insertSettings::read(from.values,refs,source))
+                        insertSettings::write(state.values,state.chain,dest,live);
+                }
+                from.values=params;
+            }
+            refs=state.chain;
+            params=state.values;
+        }
+        slots=state.slots;
+        if (track) track->vstFxBypassed=state.bypass;
+        if (nativeVstHost.isReady() && (audioEngineStateValid || rackPreviewRunning))
+        {
+            result = nativeVstHost.editInserts(p,index);
+            if (result.failed())
+            {
+                // Preparation failed before the host swapped chains. Keep
+                // both the document and the undo stack in step with playback.
+                refs=previous.chain;
+                params=previous.values;
+                slots=previous.slots;
+                if (track) track->vstFxBypassed=previous.bypass;
+                statusLabel.setText(result.getErrorMessage(),juce::dontSendNotification);
+            }
+        }
+        else audioEngineStateDirty=true;
+        if (mixerComponent) mixerComponent->refreshInserts(index);
+        if (floatingMixerComponent) floatingMixerComponent->refreshInserts(index);
+        if (floatingAudioWorkspace) floatingAudioWorkspace->refreshInserts(index);
+        if (floatingModulationMatrix && floatingModulationMatrix->isShowing())
+            floatingModulationMatrix->refreshFromModel();
+        if (result.failed()) return false;
+        markDirty();
+        editUiRefreshed=true;
+        return true;
+    };
+    undoManager.beginNewTransaction(action);
+    undoManager.perform(change.release(),action);
+    undoButton.setEnabled(undoManager.canUndo());
+    redoButton.setEnabled(undoManager.canRedo());
+}
+
 void StudioShellComponent::applyTrackStateEdit(int trackIndex, const TrackState& updatedTrack, const juce::String& actionName)
 {
     if (trackIndex < 0 || trackIndex >= static_cast<int>(documentState.project.tracks.size()))
         return;
 
+    if (actionName.endsWith("Track FX") || actionName == "Toggle Track FX Bypass"
+        || actionName == "Toggle Track FX Slot Bypass" || actionName.endsWith("Track FX Chain"))
+        return editInserts(trackIndex,updatedTrack.vstFxChain,updatedTrack.vstFxParameters,
+                           updatedTrack.vstFxSlotBypassed,updatedTrack.vstFxBypassed,actionName);
     if (actionName.endsWith("Mixer Volume") || actionName == "Change Track Volume")
         return editGain(trackIndex, false, updatedTrack.volume, actionName);
     if (actionName.endsWith("Mixer Pan") || actionName == "Change Track Pan")
@@ -21390,13 +21566,18 @@ void StudioShellComponent::applyProjectStateEdit(const ProjectState& updatedProj
 {
     if (actionName.endsWith("Master Volume"))
         return editGain(-1, false, updatedProject.masterVolume, actionName);
+    if ((actionName.endsWith("Master FX") && actionName != "Edit Master FX")
+        || actionName == "Toggle Master FX Slot Bypass" || actionName.endsWith("Master FX Chain"))
+        return editInserts(-1,updatedProject.masterFxChain,updatedProject.masterFxParameters,
+                           updatedProject.masterFxSlotBypassed,updatedProject.masterFxBypassed,actionName);
     if (actionName == "Edit Master FX" || actionName == "Toggle Master FX Bypass")
     {
         // An insert being added or removed still needs a graph edit. Changing
         // a master control must not snapshot notes, restore voices or move the
         // transport on undo.
         const auto before = documentState.project.getMasterSettings();
-        const auto after = updatedProject.getMasterSettings();
+        auto after = actionName == "Edit Master FX" ? updatedProject.getMasterSettings() : before;
+        after.bypass = updatedProject.masterFxBypassed;
         if (before == after) return;
         struct MasterEdit final : juce::UndoableAction
         {
@@ -21419,10 +21600,14 @@ void StudioShellComponent::applyProjectStateEdit(const ProjectState& updatedProj
             markDirty();
             if (mixerComponent) mixerComponent->refreshMasterSettings(keyChanged);
             if (floatingMixerComponent) floatingMixerComponent->refreshMasterSettings(keyChanged);
+            if (floatingAudioWorkspace) floatingAudioWorkspace->refreshInserts(-1);
+            editUiRefreshed=true;
             return true;
         };
         undoManager.beginNewTransaction(actionName);
-        undoManager.perform(edit.release());
+        undoManager.perform(edit.release(), actionName);
+        undoButton.setEnabled(undoManager.canUndo());
+        redoButton.setEnabled(undoManager.canRedo());
         return;
     }
     if (actionName == "Move Pattern Clip" && updatedProject.midiSections.size() == documentState.project.midiSections.size())

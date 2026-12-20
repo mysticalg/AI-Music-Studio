@@ -225,6 +225,7 @@ extern "C"
 mutagen::VelocityPreview* aims_vst_host_velocity_preview(void*);
     int aims_vst_host_collect_insert_edits(void*, void*, int);
     int aims_vst_host_set_master_settings(void*, const aims::StudioMasterSettings*, int);
+    int aims_vst_host_edit_inserts(void*, int, int, const juce::var*, int);
     int aims_vst_host_render_bridge_block(void*, float*, float*, int);
     int aims_vst_host_capture_instrument(void*, int, void*, void (*)(void*, const void*, size_t));
     int aims_vst_host_save_audio_engine_track_plugin_state(void* handle,
@@ -920,6 +921,21 @@ juce::Result NativeVstHostSession::setAudioEngineTrackNotes(int trackIndex, cons
     return juce::Result::fail(error.isNotEmpty() ? error : "Native audio engine track note update failed.");
 }
 
+juce::Result NativeVstHostSession::editInserts(const ProjectState& project, int trackIndex)
+{
+    const int count = int(project.tracks.size());
+    if (!handle || trackIndex < -1 || trackIndex >= count)
+        return juce::Result::fail("No matching mixer channel.");
+    const auto* track = trackIndex < 0 ? nullptr : &project.tracks[size_t(trackIndex)];
+    const juce::var chain(buildFxChainPayload(project,
+        track ? track->vstFxChain : project.masterFxChain,
+        track ? track->vstFxSlotBypassed : project.masterFxSlotBypassed,
+        track ? track->vstFxParameters : project.masterFxParameters));
+    if (aims_vst_host_edit_inserts(handle, trackIndex, count, &chain, track && track->vstFxBypassed))
+        return juce::Result::ok();
+    return juce::Result::fail("Could not update the mixer inserts.");
+}
+
 juce::Result NativeVstHostSession::setMasterSettings(const ProjectState& project)
 {
     const auto settings = project.getMasterSettings();
@@ -939,7 +955,8 @@ juce::Result NativeVstHostSession::setProjectMix(const ProjectState& project, in
     for (int i = 0; i < static_cast<int>(tracks.size()); ++i)
     {
         const auto& track = tracks[static_cast<size_t>(i)];
-        const bool audible = projectTrackIsAudible(project, i, isolatedTrack);
+        // Explicit selected-track preview must also audition muted tracks.
+        const bool audible = isolatedTrack >= 0 ? i == isolatedTrack : projectTrackIsAudible(project, i);
         rows.push_back(static_cast<float>(track.volume));
         rows.push_back(static_cast<float>(track.vstiOutputGainDb));
         rows.push_back(static_cast<float>(track.pan));

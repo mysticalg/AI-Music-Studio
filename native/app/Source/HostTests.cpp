@@ -116,6 +116,103 @@ std::vector<float> render(const ProjectState& project,bool monitor,int blocks=12
     return result;
 }
 
+void checkLiveInserts(const File& delay,const File& wav)
+{
+    for (const int index : {0,-1})
+    {
+        ProjectState song;
+        song.bpm=120;
+        song.rightLocatorTick=1920;
+        song.loopEnabled=false;
+        song.metronomeEnabled=false;
+        song.vstRack.push_back({"AI Delay",delay.getFullPathName(),"AI Delay",false,true});
+        auto& track=song.tracks.emplace_back();
+        track.trackType="sample";
+        song.sampleClips.push_back({wav.getFullPathName(),0,0.,1.,0.,1.,48000});
+        song.recalculateTimeFields();
+        NativeVstHostSession host(true);
+        require(host.ensureCreated(48000,256));
+        require(host.setAudioEngineState(song));
+        require(host.startAudioEngine(0));
+        int frame=0;
+        const auto play=[&](int blocks)
+        {
+            float level=0;
+            for (int i=0; i<blocks; ++i)
+            {
+                float l[256],r[256];
+                require(host.renderBridgeBlock(l,r,256));
+                frame+=256;
+                level=0;
+                for (int j=0; j<256; ++j)
+                {
+                    check(std::isfinite(l[j]) && std::isfinite(r[j]),"Non-finite output during insert edit");
+                    level=jmax(level,std::abs(l[j]),std::abs(r[j]));
+                }
+            }
+            NativeVstHostSession::TransportSnapshot state;
+            require(host.queryTransportSnapshot(state,false));
+            check(state.audioEngineRunning && state.audioEnginePositionFrame==frame,"Live edit moved transport");
+            return level;
+        };
+        auto& chain=index==0?track.vstFxChain:song.masterFxChain;
+        auto& values=index==0?track.vstFxParameters:song.masterFxParameters;
+        auto& bypass=index==0?track.vstFxSlotBypassed:song.masterFxSlotBypassed;
+        const float dry=play(6);
+        check(dry>.02f,"No dry audio in live insert check");
+        const auto update=[&]{ require(host.editInserts(song,index)); };
+        var echo(new DynamicObject());
+        for (auto name:{"FX Mix","Timing Mode"})echo.getDynamicObject()->setProperty(name,100.);
+        for (auto name:{"Timing Division","Delay Right Division"})
+            echo.getDynamicObject()->setProperty(name,1100./18.);
+        for (auto name:{"Delay Left Filter","Delay Right Filter","Delay Feedback"})
+            echo.getDynamicObject()->setProperty(name,0.);
+        chain.add("AI Delay");
+        bypass.push_back(false);
+        insertSettings::write(values,chain,0,echo);
+        update();
+        // A wet-only eighth-note echo cannot yet have produced a sample.
+        check(play(10)<.05f*dry,"Insert did not take effect");
+        bypass[0]=true;
+        update();
+        check(play(4)>.95f*dry,"Slot bypass did not restore dry audio");
+        bypass[0]=false;
+        update();
+        check(play(6)<.05f*dry,"Slot enable did not return to wet audio");
+        check(play(44)>.8f*dry,"Echo did not reach output");
+        // Inserting a duplicate must preserve the first delay's memory.
+        chain.add("AI Delay");
+        bypass.push_back(true);
+        insertSettings::initialise(values,chain,1);
+        update();
+        check(play(2)>.8f*dry,"Adding a second insert reset a playing effect");
+        values=insertSettings::reorder(values,chain,1,0);
+        bypass={true,false};
+        update();
+        check(play(2)>.8f*dry,"Reordering inserts reset a playing effect");
+        values=insertSettings::reorder(values,chain,0,-1);
+        chain.remove(0);
+        bypass={false};
+        update();
+        check(play(2)>.8f*dry,"Removing another slot reset a playing effect");
+        chain.clear();
+        bypass.clear();
+        update();
+        check(play(4)>.95f*dry,"Removal did not restore dry audio");
+        // A muted track can still be auditioned. Restore the saved mask
+        // without preparing the graph again.
+        track.mute=true;
+        require(host.setProjectMix(song));
+        check(play(6)<.05f*dry,"Muted track still audible");
+        require(host.setProjectMix(song,0));
+        check(play(6)>.95f*dry,"Explicit audition failed on a muted track");
+        require(host.setProjectMix(song));
+        check(play(6)<.05f*dry,"Audition leaked into the project mix");
+        require(host.stopAudioEngine(true));
+        std::cout<<(index==0?"Track":"Master")<<" live edits and audition passed at "<<frame<<" samples\n";
+    }
+}
+
 void checkHostTiming(const File& delay,const File& tmp)
 {
     const auto click=tmp.getNonexistentChildFile("Swing",".wav");
@@ -266,6 +363,7 @@ void verify(const File& plugins,const File& tmp)
     auto wav=tmp.getNonexistentChildFile("Monitor source",".wav");
     auto path=tmp.getNonexistentChildFile("Monitor project",".aims");
     makeWave(wav);
+    checkLiveInserts(delay,wav);
     ProjectFileData original;
     auto& song=original.project;
     song.bpm=120;song.rightLocatorTick=1920;

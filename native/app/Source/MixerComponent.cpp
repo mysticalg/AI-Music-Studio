@@ -247,6 +247,24 @@ void MixerComponent::refreshFromModel()
     repaint();
 }
 
+void MixerComponent::refreshInserts(int index)
+{
+    const auto& song=projectGetter();
+    if (index==-1 && masterStrip)
+    {
+        masterStrip->applyProject(song);
+        masterStrip->resized();
+        masterStrip->repaint();
+    }
+    if (juce::isPositiveAndBelow(index,strips.size()) && juce::isPositiveAndBelow(index,int(song.tracks.size())))
+    {
+        auto& strip=*strips[index];
+        strip.applyTrack(song.tracks[size_t(index)]);
+        strip.resized();
+        strip.repaint();
+    }
+}
+
 void MixerComponent::refreshSwitches(int index)
 {
     const auto& tracks = projectGetter().tracks;
@@ -495,7 +513,7 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
             return;
 
         currentTrack.volume = volumeSlider.getValue() / 100.0;
-        volumeLabel.setText(channelGainLabel(currentTrack), juce::dontSendNotification);
+        volumeLabel.setText((volumeAutomated ? "A   " : "") + gainDbLabel(currentTrack.volume), juce::dontSendNotification);
         updateMeterTooltip();
         commitTrackEdit(volumeDragging ? "Drag Mixer Volume" : "Change Mixer Volume");
     };
@@ -504,7 +522,7 @@ MixerComponent::ChannelStrip::ChannelStrip(int trackIndexIn,
     {
         volumeDragging = false;
         currentTrack.volume = volumeSlider.getValue() / 100.0;
-        volumeLabel.setText(channelGainLabel(currentTrack), juce::dontSendNotification);
+        volumeLabel.setText((volumeAutomated ? "A   " : "") + gainDbLabel(currentTrack.volume), juce::dontSendNotification);
         updateMeterTooltip();
         commitTrackEdit("End Mixer Volume");
     };
@@ -576,7 +594,18 @@ void MixerComponent::ChannelStrip::applyTrack(const TrackState& track)
     syncing = true;
     const auto liveVolume = volumeSlider.getValue() / 100.0;
     const auto livePan = panSlider.getValue() / 100.0;
-    currentTrack = track;
+    currentTrack.volume = track.volume;
+    currentTrack.pan = track.pan;
+    currentTrack.mute = track.mute;
+    currentTrack.solo = track.solo;
+    currentTrack.mixKey = track.mixKey;
+    currentTrack.colorHex = track.colorHex;
+    currentTrack.followThemeTrackColour = track.followThemeTrackColour;
+    currentTrack.themeColourSlot = track.themeColourSlot;
+    currentTrack.vstFxChain = track.vstFxChain;
+    currentTrack.vstFxParameters = track.vstFxParameters;
+    currentTrack.vstFxSlotBypassed = track.vstFxSlotBypassed;
+    currentTrack.vstFxBypassed = track.vstFxBypassed;
     ensureFxBypassStateSize(currentTrack.vstFxSlotBypassed, currentTrack.vstFxChain.size());
 
     const auto accent = trackDisplayColour(track, trackIndex);
@@ -593,13 +622,15 @@ void MixerComponent::ChannelStrip::applyTrack(const TrackState& track)
     const auto* volumeLane = activeMixLane(track, kAutomationTargetVolume);
     const auto* panLane = activeMixLane(track, kAutomationTargetPan);
     const auto nominal = volumeLane && volumeLane->mixReference > 0.0 ? volumeLane->mixReference : 1.0;
+    volumeAutomated = volumeLane != nullptr;
+    volumeReference = nominal;
     volumeSlider.setDoubleClickReturnValue(true, nominal * 100.0);
     panSlider.setDoubleClickReturnValue(true, panLane && panLane->mixReference >= -1.0 ? panLane->mixReference * 100.0 : 0.0);
     panSlider.setTooltip(panLane ? "Offset the pan curve. Double-click to reset." : "Pan. Double-click to centre.");
     if (volumeDragging)
     {
         currentTrack.volume = liveVolume;
-        volumeLabel.setText(channelGainLabel(currentTrack), juce::dontSendNotification);
+        volumeLabel.setText((volumeAutomated ? "A   " : "") + gainDbLabel(currentTrack.volume), juce::dontSendNotification);
     }
     else
     {
@@ -1090,9 +1121,8 @@ void MixerComponent::ChannelStrip::updateMeterTooltip()
     meter.setTooltip(tooltip);
     meterScale.setTooltip("Meter scale in dBFS");
     meterLabel.setTooltip("Peak level: " + peakDbfsLabel(currentMeterLevel));
-    const auto* lane = activeMixLane(currentTrack, kAutomationTargetVolume);
-    const auto relative = lane && lane->mixReference > 0.0 ? currentTrack.volume / lane->mixReference : currentTrack.volume;
-    const auto help = lane ? "Automation trim  " + gainDbLabel(relative) + "   /   Double-click to restore the original curve."
+    const auto relative = currentTrack.volume / volumeReference;
+    const auto help = volumeAutomated ? "Automation trim  " + gainDbLabel(relative) + "   /   Double-click to restore the original curve."
                            : "Fader  " + gainDbLabel(currentTrack.volume) + "   /   Double-click for unity.";
     volumeSlider.setTooltip(help);
     volumeLabel.setTooltip(help);
@@ -1884,7 +1914,10 @@ void MixerComponent::MasterStrip::showFxMenu()
 
                            if (result >= 2000)
                            {
-                               auto state = safeThis->projectGetter();
+                               const auto& live = safeThis->projectGetter();
+                               ProjectState state;
+                               state.tracks.resize(live.tracks.size());
+                               state.applyMasterSettings(live.getMasterSettings());
                                if (result >= 10000)
                                {
                                    for (int i = 0; i < (int)state.tracks.size(); ++i)
@@ -2084,18 +2117,9 @@ void MixerComponent::MasterStrip::mouseUp(const juce::MouseEvent&)
 
 void MixerComponent::MasterStrip::commitProjectEdit(const juce::String& actionName)
 {
-    if (!projectWriter) return;
-    if (actionName.endsWith("Master Volume"))
-    {
-        projectWriter(currentProject, true, actionName);
-        return;
-    }
-    auto updated = projectGetter();
-    updated.masterFxChain = currentProject.masterFxChain;
-    updated.masterFxParameters = currentProject.masterFxParameters;
-    updated.masterFxSlotBypassed = currentProject.masterFxSlotBypassed;
-    updated.masterFxBypassed = currentProject.masterFxBypassed;
-    projectWriter(updated, true, actionName);
+    // This callback only edits the master fader, bypass or insert chain.
+    // The writer obtains all other settings from the live document.
+    if (projectWriter) projectWriter(currentProject, true, actionName);
 }
 
 void MixerComponent::ensureStripCount(int trackCount)

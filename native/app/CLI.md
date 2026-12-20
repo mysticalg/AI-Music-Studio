@@ -277,6 +277,16 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 | 5 | Missing, unsupported or unloadable plugin |
 | 6 | Native export failure or failed signal check |
 
+## Desktop mixer regression check
+
+Run the desktop executable beside its matching VST3 folder. Supply a trusted local project with at least one MIDI instrument, AI Delay in the rack and a new log path.
+
+```powershell
+Mutagen.exe --verify-live-edits song.aims timings.log
+```
+
+The check uses an independent, device-free host and the desktop controls. It exercises track and master inserts, slot and chain bypass, duplicate effects, undo and redo, loop, click, tempo, meter, seek, record arming, stop, restart and track audition. It writes handler durations in milliseconds and exits with code zero and a final `Passed` line on success. It leaves the input project and desktop session unchanged. Timings exclude hardware buffer latency and display refresh. For a signal-level test, build `MutagenHostChecks` alongside the CLI and pass the directory containing the plug-ins as its argument.
+
 ## Local build and tests on Windows
 
 Use the repository's pinned AdvancedVSTi submodule, JUCE 8.0.15, Visual Studio 2022 C++ and CMake. The CLI target is opt-in. From the repository root, set `JUCE_DIR` and `MUTAGEN_STUDIO` to your JUCE checkout and trusted matching Studio distribution. Use a fresh build directory.

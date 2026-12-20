@@ -1090,6 +1090,98 @@ public:
             && (state->getChildByName("IComponent") || state->getChildByName("IEditController"));
     }
 
+    // Run on the editor thread. Only the short ownership swap touches the
+    // callback lock. Keep the instrument, MIDI, automation and other chains
+    // playing, including the delay lines of inserts that have not changed.
+    bool editInserts(int trackIndex, int trackCount, const juce::var& payload, bool bypass)
+    {
+        if (!juce::MessageManager::getInstance()->isThisTheMessageThread()) return false;
+        const juce::ScopedLock builder(graphBuilderLock);
+        const auto* rows = payload.getArray();
+        if (!rows || trackCount != (int)audioEngine.tracks.size() || trackIndex < -1 || trackIndex >= trackCount)
+            return false;
+        auto* track = trackIndex >= 0 ? &audioEngine.tracks[size_t(trackIndex)] : nullptr;
+        auto& chain = track ? track->fxChain : audioEngine.masterFxChain;
+        auto& signature = track ? track->fxChainSignature : audioEngine.masterFxChainSignature;
+        auto nextSignature = graphEffectChainPayloadSignature(payload);
+        if (nextSignature == signature && rows->size() == int(chain.size()))
+        {
+            const juce::ScopedLock lock(pluginLock);
+            updateAudioEngineEffectBypassStates(chain, payload);
+            if (track) track->fxBypassed = bypass;
+            return true;
+        }
+
+        std::vector<AudioEngineTrack::EffectSlot> next(size_t(rows->size()));
+        std::vector<int> reused(next.size(), -1);
+        std::vector<bool> taken(chain.size());
+        int channels = audioEngine.effectChannels;
+        for (int i=0; i<rows->size(); ++i)
+        {
+            const auto& row = rows->getReference(i);
+            const auto path = normaliseVst3PathForSettings(row["plugin_path"].toString().trim());
+            const auto state = row["state_path"].toString().trim();
+            const auto parameters = parameterPayloadSignature(row["parameters"]);
+            if (path.isEmpty()) return false;
+            // Prefer the same slot in a chain containing repeated instances.
+            auto matches = [&](size_t j)
+            {
+                return j < chain.size() && !taken[j] && chain[j].plugin &&
+                       chain[j].pluginPath == path && chain[j].statePath == state &&
+                       chain[j].parameterSignature == parameters;
+            };
+            size_t j = size_t(i);
+            if (!matches(j))
+                for (j=0; j<chain.size() && !matches(j); ++j) {}
+            if (j < chain.size())
+            {
+                taken[j] = true;
+                reused[size_t(i)] = int(j);
+                continue;
+            }
+
+            auto& slot = next[size_t(i)];
+            juce::String error;
+            slot.plugin = createPreparedGraphPluginInstance(path, state, row["parameters"], error);
+            if (!slot.plugin) return false;
+            slot.pluginPath = path;
+            slot.statePath = state;
+            slot.parameterSignature = parameters;
+            slot.name = row["name"].toString().trim();
+            if (slot.name.isEmpty()) slot.name = juce::File(path).getFileNameWithoutExtension();
+            slot.plugin->setPlayHead(&enginePlayHead);
+            mutagen::grid::attach(*slot.plugin, effectClock);
+            channels = juce::jmax(channels,slot.plugin->getTotalNumInputChannels(),slot.plugin->getTotalNumOutputChannels());
+        }
+        juce::AudioBuffer<float> scratch;
+        if (channels > audioEngine.effectChannels)
+            scratch.setSize(channels, juce::jmax(1,currentBlockSize));
+        // Each editor's callbacks address a particular slot. Only detach
+        // editors whose slot is disappearing or changing identity.
+        detachEffectEditors([&](const auto& entry)
+        {
+            if (track ? entry.isMaster || entry.trackIndex != trackIndex : !entry.isMaster) return false;
+            const int i = entry.effectIndex;
+            return !juce::isPositiveAndBelow(i,int(reused.size())) || reused[size_t(i)] != i;
+        });
+        {
+            const juce::ScopedLock lock(pluginLock);
+            for (size_t i=0; i<reused.size(); ++i)
+                if (reused[i] >= 0) next[i] = std::move(chain[size_t(reused[i])]);
+            chain.swap(next);
+            signature.swapWith(nextSignature);
+            updateAudioEngineEffectBypassStates(chain, payload);
+            if (track) track->fxBypassed = bypass;
+            if (channels > audioEngine.effectChannels)
+            {
+                std::swap(scratch,audioEngine.effectScratch);
+                audioEngine.effectChannels = channels;
+            }
+        }
+        for (auto& retired : next) releaseAudioEngineEffectSlot(retired);
+        return true;
+    }
+
     bool collectInsertEdits(juce::Array<juce::var>& changes, bool detach)
     {
         if (!juce::MessageManager::getInstance()->isThisTheMessageThread()) return false;
@@ -1286,6 +1378,7 @@ public:
     {
         const auto sampleRate = juce::jmax(1.0, currentSampleRate);
         const auto preservedTick = audioEngine.frameToTickDouble(audioEngine.positionFrame, sampleRate);
+        const bool tempoChanged = audioEngine.bpm != bpm || audioEngine.ticksPerBeat != ticksPerBeat;
 
         audioEngine.bpm = juce::jmax(1.0, bpm);
         audioEngine.ticksPerBeat = juce::jmax(1, ticksPerBeat);
@@ -1295,7 +1388,15 @@ public:
         audioEngine.metronomeEnabled = metronomeEnabled;
 
         // Click buffers depend on the device rate only. Never rebuild on the callback.
-        auto targetFrame = audioEngine.tickToFrame(static_cast<int64_t>(std::llround(preservedTick)), sampleRate);
+        // Never round the playhead to an integer tick for a loop/click edit.
+        auto targetFrame = audioEngine.positionFrame;
+        if (tempoChanged)
+        {
+            const double seconds = audioEngine.timing.active()
+                ? audioEngine.timing.seconds(preservedTick, audioEngine.bpm)
+                : preservedTick * 60.0 / (audioEngine.bpm * audioEngine.ticksPerBeat);
+            targetFrame = static_cast<int64_t>(std::llround(seconds * sampleRate));
+        }
         const auto loopStartFrame = audioEngine.tickToFrame(audioEngine.loopStartTick, sampleRate);
         const auto loopEndFrame = audioEngine.tickToFrame(audioEngine.loopEndTick, sampleRate);
         bool clampedIntoLoop = false;
@@ -1307,7 +1408,7 @@ public:
         }
 
         audioEngine.positionFrame = juce::jmax<int64_t>(0, targetFrame);
-        clearAudioEngineTailState();
+        if (clampedIntoLoop) clearAudioEngineTailState();
         if (audioEngine.running && clampedIntoLoop)
             markAudioEngineSoftSeekPendingLocked();
     }
@@ -2162,6 +2263,7 @@ private:
         std::vector<juce::AudioBuffer<float>> busInputs;
         std::vector<int> busOrder;
         juce::AudioBuffer<float> effectScratch;
+        int effectChannels = 2;
         juce::MidiBuffer effectMidi;
         std::vector<AudioEngineTrack::EffectSlot> masterFxChain;
         double bpm = 120.0;
@@ -7436,6 +7538,7 @@ private:
         for (auto& bus : audioEngine.sharedFxBuses)
             bus.processBuffer.setSize(channels(bus.plugin), frames, false, false, true);
         audioEngine.effectScratch.setSize(maxChannels, frames, false, false, true);
+        audioEngine.effectChannels = maxChannels;
         audioEngine.effectMidi.ensureSize(4096);
     }
 
@@ -10303,6 +10406,11 @@ namespace
             return component ? &component->velocityPreview : nullptr;
         }
 
+        bool editInserts(int index, int count, const juce::var& payload, bool bypass)
+        {
+            return component && component->editInserts(index, count, payload, bypass);
+        }
+
         bool collectInsertEdits(juce::Array<juce::var>& edits, bool detach)
         {
             return component && component->collectInsertEdits(edits, detach);
@@ -10900,6 +11008,12 @@ AIMS_VST_HOST_API int aims_vst_host_set_project_mix(void* handle, const float* r
 AIMS_VST_HOST_API int aims_vst_host_set_project_mix_v2(void* handle, const float* rows, int count, float master)
 {
     try { return handle && static_cast<LibraryHostInstance*>(handle)->setProjectMix(rows, count, master); }
+    catch (...) { return 0; }
+}
+
+AIMS_VST_HOST_API int aims_vst_host_edit_inserts(void* handle, int index, int count, const juce::var* chain, int bypass)
+{
+    try { return handle && chain && static_cast<LibraryHostInstance*>(handle)->editInserts(index,count,*chain,bypass!=0); }
     catch (...) { return 0; }
 }
 

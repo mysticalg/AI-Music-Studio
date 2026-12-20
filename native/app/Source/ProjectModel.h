@@ -244,6 +244,7 @@ struct ProjectState
 
     StudioMasterSettings getMasterSettings() const noexcept;
     void applyMasterSettings(const StudioMasterSettings&) noexcept;
+    void refreshTimelineSeconds();
     void recalculateTimeFields();
     int getTotalNoteCount() const;
 };
