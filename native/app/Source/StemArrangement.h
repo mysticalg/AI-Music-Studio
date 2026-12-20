@@ -1,6 +1,7 @@
 #pragma once
 #include "PatternAlternatives.h"
 #include "LeadContour.h"
+#include "BassTracking.h"
 
 // This pass is deliberately upstream of preset selection and effects. Each
 // stem gets a fresh pitch/hit detector, sound classifier, plugin audition,
@@ -340,6 +341,7 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
     // in the harmonic comparison. Sum each original tonal stem once,
     // before any further subdivision of the accompaniment.
     std::unique_ptr<performance::Signal> instrumental,other;
+    std::vector<float> kitGuide;
     const auto wantsTexture=settings.audition && !pair && session.method!="native" &&
         selected.drums && selected.harmony && !selected.solo && selected.instrument<0 &&
         !selected.requested.custom && selected.library.empty() && result.seconds<=1800.;
@@ -404,6 +406,7 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
             set("status","quiet");
             continue;
         }
+        if(kit && !native && !pair)kitGuide=performance::low::guide(signal);
         // Keep the original accompaniment as the comparison target even
         // if the first arrangement divides it by estimated instrument.
         if(wantsTexture && !task.child && source.name=="other" && relative>=-23. &&
@@ -496,6 +499,11 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
             result.confidence=combined.beatSupport=local.beatSupport;
         }
         checkVoicing(local,referenceGuide,opts,source,relative,combined,native);
+        if(!native && !pair && source.name=="bass" && relative>=-30. &&
+           performance::low::recover(signal,kitGuide,opts,combined,local,[&](double p){
+               update(.34+.09*p,"Checking sustained bass fundamentals");
+           }))
+            set("recovered_bass",true);
         if(local.lines.empty())
         {
             set("status","no independent notes");

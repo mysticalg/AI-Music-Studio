@@ -2,6 +2,7 @@
 #include "PresetMatch.h"
 #include <juce_dsp/juce_dsp.h>
 #include <memory>
+#include <numeric>
 #include <numbers>
 #include <set>
 
@@ -346,6 +347,126 @@ inline std::shared_ptr<Line> arrange(const Tracker& tracker,const std::vector<Tr
     if(part->notes.size()<2)return {};
     part->excluded=std::max(0,int(source.notes.size())-part->aligned);
     return part;
+}
+
+// Keep one sample per millisecond of the kit. A quieter copy of the
+// same waveform is leakage, even if the kick tail holds a steady pitch.
+inline std::vector<float> guide(const Signal& pcm)
+{
+    constexpr int stride=rate/1000;
+    std::vector<float> result(pcm.mid.size()/stride);
+    for(size_t i=0;i<result.size();++i)
+    {
+        const auto* p=pcm.mid.data()+i*stride;
+        result[i]=std::accumulate(p,p+stride,0.f)/stride;
+    }
+    return result;
+}
+
+inline bool kitCopy(const std::vector<float>& bass,const std::vector<float>& kit,const Tracker::Note& n)
+{
+    const size_t end=std::min({bass.size(),kit.size(),size_t(n.end)*10});
+    double xx=0,xy=0,yy=0;
+    for(size_t i=size_t(n.start)*10;i<end;++i)
+    {
+        xx+=bass[i]*bass[i];
+        xy+=bass[i]*kit[i];
+        yy+=kit[i]*kit[i];
+    }
+    return yy>4*xx && xy*xy>.81*xx*yy;
+}
+
+// A long, sparse bass stem can be rejected by the family classifier
+// even when its fundamental is clear. Reconsider only that unused stem.
+// Require a steady note body rather than lowering the threshold for every
+// candidate in the mix. All times below are on the tracker's 10 ms clock.
+inline bool recover(const Signal& pcm,const std::vector<float>& kit,const Selection& options,const Arrangement& backing,
+                    Arrangement& local,const Report& report)
+{
+    if(!local.lines.empty() || options.stem!="bass" || options.drumsOnly ||
+       options.instrument>=0 || options.requested.custom || options.requested.program>=0 ||
+       !options.library.empty() || pcm.mid.empty())return false;
+    const Tracker tracker(pcm,report);
+    const auto bass=guide(pcm);
+    std::vector<int> kicks;
+    for(const auto& line:backing.lines)if(line.drums)
+        for(const auto& n:line.notes)if(n.key==0 && n.velocity>=55)kicks.push_back(n.start);
+    std::sort(kicks.begin(),kicks.end());
+    std::vector<Tracker::Note> accepted;
+    std::vector<float> tuning;
+    int sustained=0;
+    for(auto note:tracker.split())
+    {
+        const int span=note.end-note.start;
+        if(note.pitch<firstKey || note.pitch>53 || note.volume<.075f || span<8)continue;
+        if(kitCopy(bass,kit,note))continue;
+        const int ms=note.start*10;
+        const auto hit=std::lower_bound(kicks.begin(),kicks.end(),ms-54);
+        const bool onKick=hit!=kicks.end() && *hit<=ms+54;
+        int first=note.end,last=note.start,stable=0,run=0,longest=0;
+        float weight=0,pitch=0;
+        for(int j=note.start;j<note.end;++j)
+        {
+            const auto& frame=tracker.frames[size_t(j)];
+            if(frame.volume<.32f*note.volume || std::abs(frame.pitch-note.pitch)>.62f)
+            {
+                run=0;
+                continue;
+            }
+            ++stable;
+            longest=std::max(longest,++run);
+            first=std::min(first,j);
+            last=j;
+            weight+=frame.volume;
+            pitch+=frame.pitch*frame.volume;
+        }
+        // A pitched kick tail often survives separation. Demand a longer
+        // plateau when a strong kick coincides with the proposed attack.
+        const int required=onKick?11:6;
+        if(longest<required || stable*5<span*2 || weight<=0)continue;
+        note.pitch=pitch/weight;
+        note.start=std::max(note.start,first-2);
+        note.end=std::min(note.end,last+3);
+        if(!onKick || longest>=17)++sustained;
+        accepted.push_back(note);
+        tuning.push_back(note.pitch-std::round(note.pitch));
+    }
+    if(accepted.size()<2 || sustained<2)return false;
+    // Preserve the tuning of the bass oscillator. A shared fractional
+    // offset also prevents nearly identical notes alternating semitones.
+    auto middle=tuning.begin()+tuning.size()/2;
+    std::nth_element(tuning.begin(),middle,tuning.end());
+    const float bias=std::clamp(*middle,-.45f,.45f);
+    Line seed;
+    seed.stem="bass";
+    seed.confidence=.65f;
+    for(int i=0;i<programCount();++i)
+        if(programFamily(i)==bassSynth)seed.choices.push_back({i,programIndex(i)==0?.82f:.69f});
+    if(seed.choices.empty())return false;
+    const int program=seed.choices.front().program;
+    presets::Recipe tuningPatch;
+    tuningPatch.settings["Pitch Offset"]=50.f+bias*100.f/24.f;
+    presets::ResponseMatch match;
+    match.program=program;
+    match.recipe=&tuningPatch;
+    auto part=arrange(tracker,accepted,seed,match);
+    if(!part)return false;
+    part->choices=std::move(seed.choices);
+    part->voicing=tuningPatch.settings;
+    part->voicing["Amp Attack"]=.045f;
+    part->voicing["Amp Release"]=.32f;
+    part->parameters=part->voicing;
+    part->variant="Bass";
+    part->trim=std::clamp(tracker.top/65.f,.02f,1.8f);
+    for(auto& n:part->notes)
+    {
+        n.level=n.strength*n.strength*tracker.top/200.f;
+        n.family[bassSynth]=part->confidence;
+    }
+    part->fingerprint=measured(program,part->notes[part->notes.size()/2].key);
+    part->fingerprint.examples=int(part->notes.size());
+    local.lines.push_back(std::move(*part));
+    return true;
 }
 
 // A separator returns a frequency range, which can contain a tuned

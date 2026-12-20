@@ -202,6 +202,58 @@ class Studio(unittest.TestCase):
             self.cli("render", "lead.aims", "--out", out, "--check-signal")
         self.assertEqual(self.pcm("lead.wav"), self.pcm("again.wav"))
 
+    def test_quiet_bass_and_kick_leakage(self):
+        # The bass stem contains a quiet copy of the kick in both cases.
+        # Sparse notes should survive on their own editable channel.
+        import array
+        import math
+        parts = self.cwd / "parts"
+        parts.mkdir()
+        rate = 16000
+        starts = (1.15, 2.65, 4.65, 6.65)
+        pitches = (26, 28, 29, 26)
+        for pitched in (True, False):
+            signals = [array.array("h") for _ in range(4)]
+            for i in range(8 * rate):
+                t = i / rate
+                u = t % .5
+                drum = .5 * math.sin(math.tau * (53*u + 1.75*(1-math.exp(-103*u)))) * math.exp(-19*u)
+                keys = sum(.13 * math.sin(math.tau*f*t) * math.exp(-3*((t+dt) % 2))
+                           for f, dt in ((311, .8), (770, 0), (233, 0)))
+                bass = .071 * drum
+                if pitched:
+                    for start, key in zip(starts, pitches):
+                        d = t - start
+                        if 0 <= d < .105:
+                            hz = 440 * 2**((key-69)/12)
+                            bass += .056 * math.sin(math.tau*hz*d) * min(1, 60*d, 60*(.105-d))
+                for samples, v in zip(signals, (drum, keys, bass, bass+drum+keys)):
+                    samples.append(round(32767*v))
+            for samples, path in zip(signals, (parts / "drums.wav", parts / "other.wav",
+                                               parts / "bass.wav", self.cwd / "mix.wav")):
+                if sys.byteorder == "big":
+                    samples.byteswap()
+                with wave.open(str(path), "wb") as writer:
+                    writer.setparams((1, 2, rate, 0, "NONE", ""))
+                    writer.writeframes(samples.tobytes())
+            project = "sparse.aims" if pitched else "leak.aims"
+            result = self.cli("rebuild", "mix.wav", "--quick", "--stem-folder", parts,
+                              "--bpm", 120, "--out", project)
+            lines = [m for m in result["instrument_matches"] if m["stem"] == "bass"]
+            if not pitched:
+                self.assertFalse(lines)
+                continue
+            self.assertEqual(len(lines), 1)
+            self.assertTrue(any(s.get("recovered_bass") for s in result["source_parts"]))
+            self.assertEqual(lines[0]["instrument"], "AI Bass Synth")
+            doc = self.cli("inspect", project, "--raw")["project"]
+            notes = doc["tracks"][lines[0]["track"]]["notes"]
+            self.assertEqual([n["pitch"] for n in notes], list(pitches))
+            for note, start in zip(notes, starts):
+                self.assertLess(abs(note["start_tick"]/960 - start), .025)
+                self.assertTrue(60 < note["duration_tick"] < 150)
+            self.cli("render", project, "--track", lines[0]["track"], "--check-signal", "--out", "bass.wav")
+
     def test_resonant_filter_attacks(self):
         # A stationary pitch with a closing low filter. The separator assigns
         # the independent, faster resonance to the kit, along with real hats.
