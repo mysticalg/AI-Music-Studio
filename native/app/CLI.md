@@ -88,6 +88,8 @@ Auto checks for exposed instruments and separates layered arrangements before an
 
 The `--separation` options are `auto`, `native`, `demucs-4`, `demucs-6` and `off`. A separate source requires Auto in Parts. Use `--stem-folder DIR` to supply aligned WAV or FLAC stems called drums, bass, piano, guitar, other or vocals. The desktop and CLI include the vocals stem by default, including voice samples and any instruments the separator placed there. To leave it out, select **Skip isolated vocal stem** or pass `--skip-vocals`. `--quick` skips automatic separation and the more expensive auditions. `--progress` reports elapsed time and stage to stderr.
 
+For a sustained melody, `source_parts` can report `melody_pitch_fit`, `sustained_pitch_fit` and `sustained_selected`. For a direct import, look for `render_feedback.sustained_melody`. Higher pitch scores mean closer agreement in the audition. The optional `render_feedback.snare_hats` pass measures individual attacks in the rendered mix. Lower error in dB is better. In both playback checks, `accepted` tells you whether Mutagen kept the change.
+
 If an entry in `source_parts` has `texture_selected: true`, that stem was rebuilt with AI Lead Synth. Solo its pitched parts and swept noise separately. The lead entries in `instrument_matches` share the same `spectral_search` result. Its before and after losses measure the two arrangements on the same audition windows. Lower is closer. Use `scripts/compare_rebuild.py` on the rendered WAV for that check.
 
 Read `genre_hint`, `separation`, `separation_detail`, `source_parts` and `instrument_matches` in the JSON result to inspect choices, competing presets, measured partials, adjustments, audition results and automation. See the [import guide](AudioRebuild.md) for setup, interpretation and credits.
@@ -264,7 +266,7 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 `--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
 
 ```json
-{"schema":1,"ok":true,"data":{"version":"0.4.15","project_version":13}}
+{"schema":1,"ok":true,"data":{"version":"0.4.16","project_version":13}}
 ```
 
 ```json

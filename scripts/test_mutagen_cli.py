@@ -1252,6 +1252,55 @@ class Studio(unittest.TestCase):
         self.cli("rebuild", "source.wav", "--fingerprint", "bad.json", "--out", "bad.aims", code=2)
         self.assertFalse((self.cwd / "bad.aims").exists())
 
+    def test_sustained_melody(self):
+        # The sixth harmonic overtakes the fundamental during a note.
+        # All partials share a small pitch LFO and the same five attacks.
+        import math
+        import struct
+        keys = [57, 62, 64, 59, 57]
+        parts = self.cwd / "parts"
+        parts.mkdir()
+        for label, sweep in (("bright", True), ("steady", False)):
+            samples = bytearray()
+            for key in keys:
+                hz = 440 * 2 ** ((key - 69) / 12)
+                for i in range(38400):
+                    t = i / 48000
+                    p = math.tau * hz * t + .25 * math.sin(math.tau * 5 * t)
+                    env = min(1, t / .045, (.8 - t) / .055)
+                    b = min(1, max(0, (t - .08) / .105), (.8 - t) / .145) if sweep else 0
+                    x = (1 - .985 * b) * math.sin(p) + b * math.sin(6*p)
+                    x += .15 * math.sin(2*p) + .18 * math.sin(3*p) + .0675 * math.sin(4*p)
+                    v = round(13200 * env * x)
+                    samples.extend(struct.pack("<hh", v, v))
+            for f in (self.cwd / "source.wav", parts / "vocals.wav"):
+                with wave.open(str(f), "wb") as out:
+                    out.setparams((2, 2, 48000, 0, "NONE", "not compressed"))
+                    out.writeframes(samples)
+            project = label + ".aims"
+            result = self.cli("rebuild", "source.wav", "--stem-folder", "parts", "--out", project)
+            info = result["source_parts"][0]
+            self.assertEqual(info.get("sustained_selected", False), sweep)
+            if sweep:
+                self.assertGreater(info["sustained_pitch_fit"], info["melody_pitch_fit"])
+                direct = self.cli("rebuild", "source.wav", "--separation", "off", "--out", "direct.aims")
+                self.assertTrue(direct["render_feedback"]["sustained_melody"]["accepted"])
+                dry = json.loads((self.cwd / "direct.aims").read_text(encoding="utf-8-sig"))["project"]
+                self.assertEqual(len(dry["tracks"]), 1)
+                self.assertEqual([n["pitch"] for n in dry["tracks"][0]["notes"]], keys)
+            self.cli("validate", project)
+            data = json.loads((self.cwd / project).read_text(encoding="utf-8-sig"))["project"]
+            self.assertFalse(data["sample_clips"] or data["sample_assets"])
+            self.assertEqual(len(data["tracks"]), 1)
+            part = data["tracks"][0]
+            self.assertFalse(part["rendered_audio_path"])
+            self.assertEqual([n["pitch"] for n in part["notes"]], keys)
+            ticks = 8 * data["bpm"]
+            for i, note in enumerate(part["notes"]):
+                self.assertAlmostEqual(note["start_tick"] / ticks, .8*i, delta=.05)
+                self.assertAlmostEqual(note["duration_tick"] / ticks, .8, delta=.09)
+            self.cli("render", project, "--check-signal", "--out", label + ".wav")
+
     def test_instrumental_stems(self):
         import shutil
         self.cli("create", "--bpm", 120, "--ops", "-", "--out", "input.aims", ops=[

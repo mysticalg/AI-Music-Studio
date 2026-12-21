@@ -6,6 +6,8 @@ The result contains MIDI, instruments, automation, mixer settings and effects. L
 
 ## Checking the performance
 
+- When a held note gets brighter, listen for a jump to a much higher pitch. Auto can try the same passage with one sustained note and changing harmonics. It checks the pitch and sound through the instruments before keeping that reading. If the original has a separate high part, solo both lines to check the result.
+
 - For an exposed wind or bowed string instrument, listen to how the player approaches each pitch. When the harmonics agree, Mutagen writes small changes in tuning and vibrato to **Pitch Offset** and turns down the preset's own pitch modulation. Edit that lane to adjust the performance. Chords and wide slides use the existing pitch analysis.
 
 - For a short loop, compare the end of the last bar with the start of the next repeat. When the length and attacks agree, Mutagen can infer an exact bar count and fractional BPM. A manual BPM takes priority. Free playing and clipped excerpts can give ambiguous results.

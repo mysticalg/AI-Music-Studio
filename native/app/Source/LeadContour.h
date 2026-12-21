@@ -46,7 +46,7 @@ struct Tracker
         }
     }
 
-    void analyse(const std::vector<float>& x,const Report& progress)
+    void analyse(const std::vector<float>& x,const Report& progress,bool legato=false)
     {
         juce::dsp::FFT fft(order);
         std::array<float,2*size> spectrum;
@@ -77,19 +77,29 @@ struct Tracker
             float best=0;
             for(int k=0;k<count;++k)
             {
-                float focus=0,votes=0,first=0;
+                float focus=0,votes=0,first=0,odd=0,even=0,support=0;
                 for(int h=0;h<partials;++h)
                 {
                     const auto region=areas[k][h];
                     if(region.lo>=bins)break;
                     const float power=(accumulated[region.hi]-accumulated[region.lo])*scale;
                     if(h==0)first=power;
+                    const float amplitude=std::sqrt(power);
+                    if(legato && h<8)
+                    {
+                        (h%2?even:odd)+=amplitude;
+                        support+=std::min(1.f,8*amplitude);
+                    }
                     focus+=power;
-                    votes+=std::sqrt(power)*(.44f*weights[h]-(h%2?.05f:0.f));
+                    votes+=amplitude*(.44f*weights[h]-(h%2?.05f:0.f));
                 }
                 const auto centre=spectrum.begin()+peaks[k];
                 const auto direct=*std::max_element(centre-2,centre+3)/peak;
-                const float offer=votes+.53f*focus+.16f*std::pow(first,.35f);
+                // A moving formant can shift the loudest peak several
+                // octaves while both odd and even harmonics keep ringing.
+                // An octave below a pure note has no odd support.
+                const float offer=legato ? .72f*focus+.30f*votes+.25f*std::sqrt(std::min(odd,even))+.11f*support
+                                         : votes+.53f*focus+.16f*std::pow(first,.35f);
                 if(offer>best)
                 {
                     best=offer;
@@ -102,10 +112,11 @@ struct Tracker
                 frame.previous[k]=std::uint8_t(k);
                 for(int j=0;j<count;++j)
                 {
-                    const float path=score[j]-.55f-.014f*std::abs(j-k);
+                    const float path=legato ? score[j]-1.23f-.08f*std::abs(j-k)
+                                            : score[j]-.55f-.014f*std::abs(j-k);
                     if(path>prior){prior=path;frame.previous[k]=std::uint8_t(j);}
                 }
-                next[k]=prior+offer+.37f*direct-.01f*std::max(0,51-bottom-k);
+                next[k]=prior+offer+(legato?.18f:.37f)*direct-.01f*std::max(0,51-bottom-k);
             }
             const float ceiling=*std::max_element(next.begin(),next.end());
             for(int k=0;k<count;++k)score[k]=next[k]-ceiling;
@@ -157,7 +168,7 @@ struct Tracker
                fundamental>.26*active && energy>.638*active;
     }
 
-    Line phrase(const Arrangement& scene) const
+    Line phrase(const Arrangement& scene,bool legato=false) const
     {
         const int n=int(frames.size());
         Line line;
@@ -179,18 +190,25 @@ struct Tracker
         int next=0;
         for(int a=0;a<n;a=next)
         {
+            if(legato && frames[size_t(a)].level<top*.021f){next=a+1;continue;}
             const int key=frames[size_t(a)].key;
             float high=0,focus=0;
             for(next=a;next<n && frames[size_t(next)].key==key;++next)
             {
                 const auto& frame=frames[size_t(next)];
+                if(legato && frame.level<top*.021f)break;
                 focus+=frame.focus;
                 high=std::max(high,frame.level);
             }
             focus/=next-a;
-            if(next-a<4 || high<.082f*top || focus<.46f)continue;
+            if(next-a<(legato?7:4) || high<(legato?.043f:.082f)*top || focus<.46f)continue;
             int start=a*10,end=next*10-10;
             while(end>start+36 && frames[size_t(end/10)].level<.13f*high)end-=10;
+            if(legato)
+            {
+                while(start+36<end && frames[size_t(start/10)].level<.09f*high)start+=10;
+                if(end-start<50)continue;
+            }
             Played note;
             if(auto old=nearby(start,end,key))
             {
@@ -210,6 +228,7 @@ struct Tracker
             note.slide=false;
             line.notes.push_back(std::move(note));
         }
+        if(legato)return line;
         // A held chord or double-stop can interrupt the run. Retain the
         // polyphonic reading there, including pitches on different strings.
         const auto runs=line.notes.size();
@@ -231,6 +250,117 @@ struct Tracker
         return line;
     }
 };
+
+// A separator's melody channel can carry sustained synth and wind
+// phrases as well as voices. Keep the existing instrument judgement and
+// compare two performances only where the melody readings disagree.
+inline Arrangement sustained(const Signal& signal,const Arrangement& scene,
+                             const Selection& options,const Report& progress)
+{
+    const bool direct=options.stem.empty();
+    if((!direct && options.stem!="vocals") || !options.audition || options.instrument>=0 ||
+       options.requested.custom || options.requested.program>=0 || scene.lines.empty() ||
+       scene.lines.size()>(direct?3:1) || signal.mid.size()<2*rate || scene.adagio || scene.individual)return {};
+    int bottom=128,top=0,held=0;
+    for(const auto& part:scene.lines)
+    {
+        if(part.drums || part.chords || !part.voicing.empty() || part.notes.empty() ||
+           part.fingerprint.custom || part.steadyPulse || part.resonantPhrase)return {};
+        for(const auto& n:part.notes)
+        {
+            bottom=std::min(bottom,n.key);
+            top=std::max(top,n.key);
+            if(n.end-n.start>=400)++held;
+        }
+    }
+    if(!held || (direct && top-bottom<18))return {};
+    Tracker tracker;
+    tracker.analyse(signal.mid,progress,true);
+    if(tracker.top<1.e-6f)return {};
+    auto line=tracker.phrase(scene,true);
+    if(line.notes.size()<3)return {};
+    // Require evidence that notes were actually transcribed on higher
+    // harmonics. Close neighbouring keys are often deliberate ornaments.
+    // On a full mix demand that the other parts also follow the lower
+    // line. Preserve independent players and octave doubles.
+    size_t choice=0;
+    int readings=0,explained=0,upper=0,matched=-1;
+    for(size_t i=0;i<scene.lines.size();++i)
+    {
+        int roots=0;
+        for(const auto& n:scene.lines[i].notes)
+            for(int t=std::max(0,n.start/10);t<int(tracker.frames.size()) && t*10<n.end;t+=3)
+            {
+                const auto& frame=tracker.frames[size_t(t)];
+                if(frame.level<.06f*tracker.top)continue;
+                ++readings;
+                const auto gap=n.key-frame.key;
+                if(gap==0)++roots;
+                const auto multiple=std::round(std::exp2(gap/12.f));
+                if(multiple>=1 && multiple<=12 && std::abs(gap-12.f*std::log2(multiple))<.55f)
+                {
+                    ++explained;
+                    if(multiple>=3)++upper;
+                }
+            }
+        if(roots>matched){matched=roots;choice=i;}
+    }
+    if(upper<12 || upper<.07f*readings || (direct && explained<.85f*readings))return {};
+    int duration=0;
+    for(const auto& n:line.notes)duration+=n.end-n.start;
+    if(duration<1250)return {};
+    auto result=scene;
+    result.lines={scene.lines[choice]};
+    auto& take=result.lines.front();
+    take.notes=std::move(line.notes);
+    take.aligned=line.aligned;
+    take.recovered=line.recovered;
+    for(auto& n:take.notes)
+        n.velocity=std::clamp(112.f*std::sqrt(n.strength),24.f,120.f);
+    if(scene.lines.size()>1)
+    {
+        // When the detector split a tone, compare voices suggested by
+        // both the attack and the sustain on the reunited performance.
+        for(const auto& other:scene.lines)
+            if(!other.choices.empty() && std::none_of(take.choices.begin(),take.choices.end(),
+               [&](const auto& c){return c.program==other.choices.front().program;}))
+                take.choices.insert(take.choices.begin()+std::min<size_t>(1,take.choices.size()),other.choices.front());
+    }
+    return result;
+}
+
+struct ListeningTest
+{
+    bool compared=false,selected=false;
+    float original=0,revised=0,pitch=0,originalPitch=0;
+};
+
+// Use the same passages for both readings. On separated parts require
+// better pitch agreement as well. A direct mix may contain several
+// original parts, so require a strong absolute fit from the solo.
+inline ListeningTest compareSustain(const Signal& signal,const Analysis& analysis,const Selection& options,
+                                    Arrangement& scene,const Report& progress)
+{
+    auto held=sustained(signal,scene,options,[&](double p){progress(.1*p);});
+    if(held.lines.empty())return {};
+    const auto layout=scene;
+    refine(signal,analysis,options,scene,[&](double p){progress(.1+.43*p);});
+    refine(signal,analysis,options,held,[&](double p){progress(.53+.43*p);},&layout);
+    ListeningTest trial;
+    trial.compared=true;
+    trial.original=scene.similarity;
+    trial.revised=held.similarity;
+    const auto pitchFit=[&](const auto& line){
+        return phraseFit(analysis,line,line.presetInserts);
+    };
+    trial.pitch=pitchFit(held.lines.front());
+    if(scene.lines.size()==1)trial.originalPitch=pitchFit(scene.lines.front());
+    trial.selected=scene.lines.size()==1
+        ? trial.pitch>trial.originalPitch+.006f && trial.revised>trial.original+.002f
+        : trial.pitch>.93f && trial.revised>trial.original+.015f;
+    if(trial.selected)scene=std::move(held);
+    return trial;
+}
 
 inline Arrangement candidate(const Signal& source,const Arrangement& scene,const Arrangement& guide,
                              const Selection& options,float& overlap,const Report& progress)

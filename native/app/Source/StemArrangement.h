@@ -781,6 +781,20 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
         update(fitted?.96:.52,"Matching effects");
         auto& fx=measureEffects();
         if(!fitted)
+        {
+            const auto trial=performance::melody::compareSustain(signal,analysis,opts,local,[&](double p){
+                update(.52+.41*p,"Comparing sustained melody notes");
+            });
+            if(trial.compared)
+            {
+                set("melody_pitch_fit",trial.originalPitch);
+                set("sustained_pitch_fit",trial.pitch);
+                set("sustained_fit",trial.revised);
+                set("sustained_selected",trial.selected);
+                fitted=true;
+            }
+        }
+        if(!fitted)
             performance::refine(signal,analysis,opts,local,[&](double p){
                 update(.56+.37*p,"Auditioning instrument tones");
             });

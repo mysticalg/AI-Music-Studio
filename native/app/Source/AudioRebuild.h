@@ -717,9 +717,12 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
                 (settings.audition && performance::sweep::analyse(signal,arrangement.lines.front())))))
         {
             expect(!arrangement.lines.empty(), "No clear notes or hits for this source. Try Auto.");
-            performance::refine(signal, observations, selected, arrangement, [&](double p) {
-                progress(fn,.32+.43*p,"Comparing bundled instruments, presets and dynamics");
-            });
+            const auto melody=performance::melody::compareSustain(signal,observations,selected,arrangement,
+                [&](double p){progress(fn,.32+.43*p,"Comparing the melody with its overtones");});
+            if(!melody.compared)
+                performance::refine(signal, observations, selected, arrangement, [&](double p) {
+                    progress(fn,.363+.387*p,"Comparing bundled instruments, presets and dynamics");
+                });
             performance::matchCymbals(signal,signal,observations,selected,arrangement,[&](double p){
                 progress(fn,.75+.006*p,"Checking short cymbal attacks against the recording");
             });
@@ -734,6 +737,10 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,&signal,[&](double p){
                 progress(fn,.84+.05*p,"Matching the rendered mix and expression");
             });
+            if(melody.compared && result.feedback.getDynamicObject())
+                result.feedback.getDynamicObject()->setProperty("sustained_melody",object({
+                    {"before",melody.original},{"trial",melody.revised},{"pitch_fit",melody.pitch},
+                    {"accepted",melody.selected}}));
             progress(fn,.90,"Building editable tracks");
             return result;
         }
