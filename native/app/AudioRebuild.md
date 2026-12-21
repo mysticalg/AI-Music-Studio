@@ -50,6 +50,8 @@ For a layered snare, solo the kit and listen to the D♯ pad against the existin
 
 When a mix has a single VEC1 kit, Auto can also check the kick, snare, clap and closed hat in their own frequency ranges. It listens to the start of each hit against the sound already ringing underneath. It adjusts MIDI velocity without moving notes. A consistently soft attack on the recovered snare can bring up the shell and sample and shorten the noise tail. Mutagen plays the mix again and keeps the changes only if both accent levels and the pattern of attacks improve within the mix tolerances. The CLI reports this comparison under `render_feedback.kit_transients`.
 
+For a busy kit that passes this check, Mutagen can make a finer comparison at 5 ms intervals. It measures the snare and clap separately from the higher frequencies of the open and closed hats. It adjusts individual velocities and checks repeated hits before changing a shared pad attack or shortening the closed hat noise tail. The CLI reports the extra playback check under `render_feedback.snare_hats`. Hits on different pads stay layered. Coincident hits assigned to the same snare, clap or hat pad are combined at the same tick.
+
 For strings try **Friction** under **Adagio** or **Solo bow**. This brings out the texture of the recorded stroke. The importer can test this separately from vibrato and can follow higher overtones of a solo string or wind instrument. Listen to the release before increasing reverb.
 
 ## Editing imported clips

@@ -632,7 +632,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             observations.timbre={};
             observations.series={};
             observations.image={};
-            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,[&](double p){
+            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,&signal,[&](double p){
                 progress(fn,.66+.23*p,"Matching the string section to the original dynamics");
             });
             progress(fn,.90,"Building editable string parts");
@@ -731,7 +731,7 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             performance::matchSustains(signal,observations,selected,arrangement,[&](double p){
                 progress(fn,.81+.03*p,"Checking held chords and short attacks against the recording");
             });
-            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,[&](double p){
+            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,&signal,[&](double p){
                 progress(fn,.84+.05*p,"Matching the rendered mix and expression");
             });
             progress(fn,.90,"Building editable tracks");

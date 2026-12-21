@@ -111,7 +111,7 @@ inline void identifyEffects(Settings& settings,const fingerprint::Fingerprint& s
 inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settings settings,
                              const Settings& requested,const fingerprint::Fingerprint& mixScene,
                              const std::vector<fingerprint::Frame>& mixLevels,const performance::Analysis& analysis,
-                             const performance::Report& report,const StemEffects& effects={})
+                             const performance::Signal* reference,const performance::Report& report,const StemEffects& effects={})
 {
     using namespace performance;
     using fingerprint::automatic;
@@ -149,12 +149,30 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
         line.pan=part.pan;
         line.stereo=part.width;
         line.held=sustained?1.:.35;
+        // Several detector classes can resolve to the very same VEC1 pad.
+        // Combine only coincident triggers, keeping flams and layers distinct.
+        std::map<std::pair<int,int>,size_t> strikes;
+        const bool kit=part.drums && part.family==pads && part.waveformFit<=0.f &&
+                       part.voicing.empty() && !part.fingerprint.custom && !part.traced;
         for(const auto& e:part.notes)
         {
             const auto start=std::min(length-1,ticks(e.start));
             const auto duration=std::max(1,ticks(e.end)-start);
             const auto key=triggerKey(e,part.program,part.drums);
-            line.notes.push_back({start,duration,key,std::clamp(int(std::lround(e.velocity)),1,127)});
+            const int velocity=std::clamp(int(std::lround(e.velocity)),1,127);
+            if(kit && key>=38 && key<=43)
+            {
+                const auto [at,first]=strikes.try_emplace(std::make_pair(start,key),line.notes.size());
+                if(!first)
+                {
+                    auto& hit=line.notes[at->second];
+                    hit.duration=std::max(hit.duration,duration);
+                    hit.velocity=std::min(127,int(std::lround(std::hypot(hit.velocity,velocity))));
+                    ++part.excluded;
+                    continue;
+                }
+            }
+            line.notes.push_back({start,duration,key,velocity});
         }
         if(line.notes.empty())continue;
         if(!folders.contains(folder))
@@ -342,7 +360,7 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
     ops.add(object({{"op","range"},{"start",0},{"end",length}}));
     if(verify)
     {
-        result.feedback=matchMix(ops,analysis,a,result.bpm,settings.masterWidth,[&](double p){
+        result.feedback=matchMix(ops,analysis,a,reference,result.bpm,settings.masterWidth,[&](double p){
             if(report)report(.42+.58*p);
         });
         if(bool(result.feedback["accepted"]))

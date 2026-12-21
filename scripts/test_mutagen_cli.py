@@ -347,11 +347,23 @@ class Studio(unittest.TestCase):
         self.assertTrue(check["accepted"], check)
         self.assertLess(check["trial_db"], check["before_db"] - .2)
         self.assertGreater(check["rise_trial"], check["rise_before"])
+        detail = result["render_feedback"]["snare_hats"]
+        self.assertTrue(detail["accepted"], detail)
+        self.assertLess(detail["trial_db"], detail["before_db"] - .1)
+        self.assertGreater(detail["velocities"], 8)
         self.assertFalse(project["sample_clips"])
         self.assertEqual(len(project["tracks"]), 1)
         hats = [n for n in project["tracks"][0]["notes"] if n["pitch"] == 42]
         self.assertGreater(len(hats), 24)
         self.assertTrue(all(1 <= n["velocity"] <= 127 for n in hats))
+        # Shared beats retain both pads and the original strong/soft order.
+        strikes = project["tracks"][0]["notes"]
+        by_key = {(n["start_tick"], n["pitch"]): n["velocity"] for n in strikes}
+        self.assertEqual(len(by_key), len(strikes))
+        strokes = [by_key[(480 + i*960, 38)] for i in range(8)]
+        self.assertGreater(min(strokes[::2]), max(strokes[1::2]))
+        for i in range(8):
+            self.assertIn((480 + i*960, 42), by_key)
 
     def test_snare_accents_under_kicks(self):
         # Short hats on every sixteenth, with alternating snare accents

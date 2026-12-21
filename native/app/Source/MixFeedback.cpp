@@ -3,6 +3,7 @@
 #include "NativeVstHostSession.h"
 #include "RebuildSession.h"
 #include <juce_events/juce_events.h>
+#include <juce_dsp/juce_dsp.h>
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -31,6 +32,45 @@ void set(var& value,const juce::Identifier& key,const var& item)
     value.getDynamicObject()->setProperty(key,item);
 }
 
+// The regular 96 ms spectrum averages a hat's stick attack and its
+// decay together. Keep just two stereo power readings every 5 ms while
+// auditioning the kit. Use identical windows on the input and playback.
+struct StrokeBands
+{
+    std::vector<std::array<float,2>> readings;
+    void append(const performance::Signal& pcm,int first,int frames)
+    {
+        constexpr int width=240,step=performance::hop/4;
+        juce::dsp::FFT fft(8);
+        std::array<float,width> window{};
+        std::array<float,512> buffer{};
+        for(int i=0;i<width;++i)
+            window[i]=float((1.-std::cos(juce::MathConstants<double>::twoPi*i/width))/width);
+        for(int t=4*first;t<4*(first+frames);++t)
+        {
+            const int start=t*step-width/2;
+            std::array<float,2> power{};
+            for(const auto* source:{&pcm.mid,&pcm.side})
+            {
+                if(source->empty())continue;
+                buffer.fill(0.f);
+                for(int j=std::max(0,-start);j<std::min(width,int(source->size())-start);++j)
+                    buffer[j]=window[j]*(*source)[start+j];
+                fft.performFrequencyOnlyForwardTransform(buffer.data(),true);
+                // Shell and wires at 750 Hz to 4 kHz, metal at 4 to 7.5 kHz.
+                for(int k=12;k<120;++k)power[k>=64]+=buffer[k]*buffer[k];
+            }
+            readings.push_back(power);
+        }
+    }
+    double mean(int band,int t,int first,int end)const
+    {
+        double sum=0;
+        for(int j=first;j<end;++j)sum+=readings[t+j][band];
+        return sum/(end-first);
+    }
+};
+
 struct ReleaseSession
 {
     void operator()(NativeVstHostSession* session)const
@@ -42,7 +82,7 @@ struct ReleaseSession
 // The import worker never touches the running sequencer, audio device
 // or any live processor. VST creation and teardown stay on the message
 // thread. The audio loop is cancellable even during a long project.
-Frames playback(const Operations& ops,int count,const Report& progress)
+Frames playback(const Operations& ops,int count,const Report& progress,StrokeBands* strokes=nullptr)
 {
     std::unique_ptr<NativeVstHostSession,ReleaseSession> renderer;
     juce::MessageManager::callSync([&]
@@ -94,6 +134,7 @@ Frames playback(const Operations& ops,int count,const Report& progress)
         performance::Signal buffer((length*performance::hop-.25)/performance::rate,sampleRate,true);
         buffer.append(audio.getReadPointer(0)+padding,audio.getReadPointer(1)+padding,
                       0,length*performance::hop);
+        if(strokes)strokes->append(buffer,overlap,frames);
         const auto measured=performance::measure(buffer);
         result.insert(result.end(),measured.begin()+overlap,measured.begin()+overlap+frames);
     }
@@ -557,6 +598,177 @@ struct KitAttacks
     }
 };
 
+// Use the shape shared by repeated hits to set one attack per pad.
+// Use velocity for individual accents, even on a shared backbeat.
+struct StrokeTrial
+{
+    struct Hit {int t,key;};
+    struct Shape
+    {
+        double head=0,body=0,tail=0;
+        void add(const StrokeBands& bands,Hit h)
+        {
+            const int band=h.key>=42;
+            head+=bands.mean(band,h.t,0,2);
+            body+=bands.mean(band,h.t,2,10);
+            tail+=bands.mean(band,h.t,12,18);
+        }
+    };
+    struct Pad
+    {
+        int count=0;
+        Shape source[2],played[2];
+        double shortfall(bool tail)const
+        {
+            // Require both interleaved sets to support the same edit.
+            double amount=4.;
+            for(int i=0;i<2;++i)
+            {
+                const auto& a=source[i];
+                const auto& b=played[i];
+                if(std::min(a.body,b.body)<1.e-9)return 0.;
+                const double delta=ratioDb(a.body,tail?a.tail:a.head)-ratioDb(b.body,tail?b.tail:b.head);
+                amount=std::min(amount,delta);
+            }
+            return amount;
+        }
+    };
+    std::map<int,Pad> pads;
+    std::vector<Hit> hits;
+    int edits=0,knobs=0;
+
+    static double level(const StrokeBands& bands,const Meter& mix,Hit h)
+    {
+        const int high=h.key>=42;
+        const double body=bands.mean(high,h.t,2,10);
+        const double pre=bands.mean(high,h.t,-7,-2);
+        const double local=mix.average(h.t/2,1000);
+        return ratioDb(std::max(.22*body,body-.68*pre)+.0002*local,local);
+    }
+    void apply(Operations& ops,int track,const performance::Line& kit,double bpm,
+               const StrokeBands& source,const Meter& target,const StrokeBands& played,const Meter& prior)
+    {
+        if(source.readings.size()!=played.readings.size())return;
+        for(auto& op:ops)
+        {
+            if(op["op"].toString()!="pattern" || int(op["track"])!=track)continue;
+            auto* rows=op["notes"].getArray();
+            if(!rows)continue;
+            for(auto& row:*rows)
+            {
+                auto* fields=row.getArray();
+                if(!fields || fields->size()!=4)continue;
+                const int key=int(row[2]);
+                if(key!=38 && key!=39 && key!=40 && key!=42 && key!=43)continue;
+                const int t=int(std::round((int(op["start"])+int(row[0]))*200./(8.*bpm)));
+                if(t<7 || t+18>int(source.readings.size()) ||
+                   target.average(t/2+2,2)<target.peak*.0001 || prior.average(t/2+2,2)<prior.peak*.0001)continue;
+                const Hit hit{t,key};
+                hits.push_back(hit);
+                auto& pad=pads[key];
+                const int fold=pad.count++%2;
+                pad.source[fold].add(source,hit);
+                pad.played[fold].add(played,hit);
+                const double delta=level(source,target,hit)-level(played,prior,hit);
+                if(std::abs(delta)<.45)continue;
+                const double gain=std::clamp(.60*delta,-3.,3.);
+                const int v=std::clamp(int(std::lround(int(row[3])*std::pow(10.,.05*gain))),1,127);
+                if(v==int(row[3]))continue;
+                fields->set(3,var(v));
+                ++edits;
+            }
+        }
+        for(auto& op:ops)
+        {
+            if(op["op"].toString()!="params" || int(op["track"])!=track)continue;
+            auto values=op["values"];
+            for(const auto& [key,pad]:pads)
+            {
+                if(pad.count<12)continue;
+                const bool hat=key>=42;
+                const std::string name=key==38?"Snare D":key==39?"Snare D#":key==40?"Clap E":
+                    key==42?"Closed HH":"Open HH";
+                const auto attack=name+" Attack";
+                const auto amount=pad.shortfall(false);
+                if(amount>(hat?1.:1.6) && !kit.motion.count(attack) && !kit.parameters.count(attack))
+                {
+                    // VEC1 attack spans 0..80 ms with a 0.4 skew.
+                    const double ms=std::min(hat?7.:3.,amount*(hat?2.5:1.5));
+                    set(values,String(attack),100.*std::pow(ms/80.,.4));
+                    ++knobs;
+                }
+                if(key==42 && values.hasProperty("Closed HH Noise ms") &&
+                   !kit.motion.count("Closed HH Noise ms") && double(values["Closed HH Synth Mix"])>0.)
+                {
+                    const double late=pad.shortfall(true);
+                    if(late>1.2)
+                    {
+                        const double noise=double(values["Closed HH Noise ms"]);
+                        set(values,"Closed HH Noise ms",noise*std::max(.55,1.-.17*late));
+                        ++knobs;
+                    }
+                }
+            }
+        }
+    }
+
+    double error(const StrokeBands& source,const Meter& target,const StrokeBands& played,const Meter& mix)const
+    {
+        double sum=0;
+        for(auto hit:hits)
+        {
+            Shape a,b;
+            a.add(source,hit);
+            b.add(played,hit);
+            const auto contrast=[](const Shape& s){return std::clamp(ratioDb(s.body,s.head),-18.,18.);};
+            sum+=std::abs(level(source,target,hit)-level(played,mix,hit))+.35*std::abs(contrast(a)-contrast(b));
+        }
+        return sum/std::max<size_t>(1,hits.size());
+    }
+};
+
+void refineStrokes(Operations& ops,int kit,const performance::Line& line,double bpm,
+                   const performance::Signal& reference,const StrokeBands& played,
+                   const Meter& original,const Meter& adjusted,int available,const Error& candidate,
+                   double improved,var& info,const Report& report)
+{
+    StrokeBands source,rendered;
+    const int frames=int(original.energy.size());
+    source.append(reference,0,frames);
+    Operations finer;
+    for(const auto& op:ops)finer.add(op.clone());
+    StrokeTrial fine;
+    fine.apply(finer,kit,line,bpm,source,original,played,adjusted);
+    if(fine.edits<8 || fine.hits.size()<24)return;
+    const Meter replay(playback(finer,frames,[&](double f){
+        if(report)report(f);
+    },&rendered));
+    if(replay.level.size()!=original.level.size() || rendered.readings.size()!=source.readings.size()
+       || !(replay.total()>small))return;
+    const auto next=compare(original,replay,available);
+    const double beforeHit=fine.error(source,original,played,adjusted);
+    const double afterHit=fine.error(source,original,rendered,replay);
+    const double rise=KitAttacks::similarity(original,replay);
+    const bool use=afterHit+.03<beforeHit && rise>=improved-.00025 &&
+        next.cost()<=candidate.cost()+.05 && next.envelope<=candidate.envelope+.04 &&
+        next.colour<=candidate.colour+.1 && next.bandTime<=candidate.bandTime+.001 &&
+        next.pitchTime<=candidate.pitchTime+.001;
+    var check(new juce::DynamicObject());
+    set(check,"velocities",fine.edits);
+    set(check,"envelope_controls",fine.knobs);
+    set(check,"before_db",beforeHit);
+    set(check,"trial_db",afterHit);
+    set(check,"rise_before",improved);
+    set(check,"rise_trial",rise);
+    set(check,"accepted",use);
+    set(info,"snare_hats",check);
+    if(use)
+    {
+        ops.swapWith(finer);
+        set(info,"trial",next.describe());
+    }
+}
+
 struct Correction
 {
     Values gain;
@@ -709,7 +921,7 @@ void correct(Operations& ops,const Correction& delta,double bpm,bool width,bool 
 } // namespace
 
 var matchMix(Operations& ops,const performance::Analysis& target,const performance::Arrangement& parts,
-             double bpm,bool width,const Report& report)
+             const performance::Signal* reference,double bpm,bool width,const Report& report)
 {
     const int frames=int(target.spectrum.size());
     if(frames<12 || bpm<20 || !std::isfinite(bpm))return {};
@@ -719,7 +931,12 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
     const bool snare=available>=14 && std::any_of(parts.lines.begin(),parts.lines.end(),
         [](const auto& p){return p.backbeatLayer;});
     const int kit=available>=16?KitAttacks::findKit(parts):-1;
-    const double passes=3.+int(snare)+int(kit>=0);
+    const bool detail=kit>=0 && reference && reference->fullBand.size()==target.spectrum.size() &&
+        std::count_if(parts.lines[kit].notes.begin(),parts.lines[kit].notes.end(),[&](const auto& n){
+            const int key=performance::triggerKey(n,parts.lines[kit].program,true);
+            return key==38 || key==39 || key==40 || key==42 || key==43;
+        })>=24;
+    const double passes=3.+int(snare)+int(kit>=0)+int(detail);
     Meter first(playback(ops,frames,[&](double f){if(report)report(f/passes);}));
     if(first.level.size()!=original.level.size() || !(first.total()>small))return {};
     const auto before=compare(original,first,available);
@@ -823,7 +1040,10 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
         const int count=accents.apply(trial,kit,parts.lines[kit].backbeatLayer,original,kept,bpm);
         if(count>=6 && accents.hits.size()>=16)
         {
-            const Meter adjusted(playback(trial,frames,[&](double f){if(report)report((passes-1.+f)/passes);}));
+            StrokeBands played;
+            const Meter adjusted(playback(trial,frames,[&](double f){
+                if(report)report((passes-1.-int(detail)+f)/passes);
+            },detail?&played:nullptr));
             if(adjusted.level.size()==original.level.size() && adjusted.total()>small)
             {
                 const auto candidate=compare(original,adjusted,available);
@@ -847,6 +1067,11 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
                     ops.swapWith(trial);
                     set(info,"trial",candidate.describe());
                     set(info,"accepted",true);
+                    if(detail)
+                        refineStrokes(ops,kit,parts.lines[kit],bpm,*reference,played,original,adjusted,
+                                      available,candidate,improved,info,[&](double f){
+                            if(report)report((passes-1.+f)/passes);
+                        });
                 }
             }
         }
