@@ -3,6 +3,7 @@
 set -euo pipefail
 launch="$PWD/scripts/check_native_launch.py"
 cli_checks="$PWD/scripts/test_mutagen_cli.py"
+content_checks="$PWD/scripts/check_studio_content.py"
 cd release-assets
 out="$PWD/../verification"
 mkdir -p "$out"
@@ -61,11 +62,4 @@ case "$(uname -s)" in
     ;;
   *) exit 1 ;;
 esac
-grep -Fx "Instruments=19 effects=14 demos=10" "$out/render.txt"
-test "$(grep -c ' FX signal=ok recall=ok bypass=ok' "$out/render.txt")" -eq 14
-grep -Fx "Factory programs=178" "$out/render.txt"
-grep -Fx "Embedded kits=11 sounding=253/253" "$out/render.txt"
-grep -Fx "Session voices=9 sounding=9/9" "$out/render.txt"
-test "$(grep -c ' pitch=ok notes=8' "$out/render.txt")" -eq 5
-grep -F "AI VEC1 Drum Pads programs=1 sounding=23/23" "$out/render.txt"
-test "$(grep -c '.aims bpm=' "$out/render.txt")" -eq 10
+python3 "$content_checks" "$out/render.txt"
