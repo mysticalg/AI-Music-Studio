@@ -40,9 +40,13 @@ Mastering, sidechain compression, doubled parts and room reflections make the or
 
 Use **Auto** with drums, harmony and instrument auditions enabled. For a separated mix, Mutagen tests a second arrangement for the accompaniment when there is a clear beat. It follows up to three pitched lines, then checks how much of the sound remains as moving noise. It compares real plug-in renders on the same passages and keeps the new arrangement only when the spectrum improves. A different instrument can win for a different section of the same song. Quick import, a locked instrument or a specific fingerprint skips this comparison.
 
+Listen for a **Chord stab** track when a short chord repeats over a moving synth. Mutagen looks for three pitches that rise together with their own harmonics on at least three attacks. It compares the recurring voicings at each attack, plays the best match on a polyphonic Virus Synth and lowers the texture layers during the strike. The notes must have distinct fundamentals and agree on the tuning. Solo this track to check the intervals. Edit the individual note velocities to change the balance within the chord. Use **Pitch Offset** to tune all three notes together.
+
 If you see multiple **AI Lead Synth** tracks, solo them one at a time. Edit the phrase in the note editor. Use **Pitch Offset** for a slide, **Lead Expression** for the shape of the note and **Lead Pan** for stereo movement. **Match Partial** lanes change the harmonic balance during the note. In the noise part, the **Texture** page controls the movement, focus and width of sixteen filtered bands. Lower **Texture Blend** or mute this part to check which sound it supplies.
 
 **AI VEC1 Drum Pads** can follow the pitch drop at the front of a kick. Select a pad and open **Resonance** to shape a struck note. Pick Bank A, B or C and raise Blend. Each bank holds twelve adjustable frequencies with independent levels and decay times. Its settings apply to every pad assigned to that bank.
+
+For a layered snare, solo the kit and listen to the D♯ pad against the existing snare. When this pad is free, Mutagen can use it to reinforce a recurring backbeat. It tries different blends of the original pad and a synthesised body and noise burst. The playback check compares the first 80 ms of each strike with the mix and can adjust the new notes’ velocities. On a separate synth bass, Mutagen also tries a shorter filter attack and a release based on the note lengths.
 
 For strings try **Friction** under **Adagio** or **Solo bow**. This brings out the texture of the recorded stroke. The importer can test this separately from vibrato and can follow higher overtones of a solo string or wind instrument. Listen to the release before increasing reverb.
 

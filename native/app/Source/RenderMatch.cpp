@@ -1751,6 +1751,7 @@ Parameters sculpt(const Line& part,const Trial& voice,float amount)
 #include "ReleaseFit.h"
 #include "TextureMatch.h"
 #include "SynthPhrases.h"
+#include "ChordStabs.h"
 } // namespace
 
 // The dry preset search compares a whole passage at once. For fast
@@ -3335,7 +3336,8 @@ bool matchTexture(const Signal& pcm,const Selection& options,Arrangement& song,c
     const bool textureSelected=texture::choose(pcm,song,[&](double p){if(progress)progress(.78*p);});
     const bool phrasesSelected=options.original && phrases::apply(pcm,*options.original,song,
         options.autoInserts,[&](double p){if(progress)progress(.78+.22*p);});
-    return textureSelected || phrasesSelected;
+    const bool chords=stabs::apply(pcm,song);
+    return textureSelected || phrasesSelected || chords;
 }
 
 // Validate the continuous-tone interpretation by rendering the actual

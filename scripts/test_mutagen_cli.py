@@ -841,6 +841,70 @@ class Studio(unittest.TestCase):
             self.assertEqual([n["pitch"] for n in t["notes"]], [p[lane] for p in pairs])
         self.cli("render", dest, "--out", "keys-render.wav", "--check-signal")
 
+    def test_repeated_chord_over_swept_synth(self):
+        # Independently pitched attacks over a continuous changing oscillator.
+        # Tune the three notes sharp by 17 cents, away from concert pitch.
+        import array
+        import math
+        import random
+        rate = 16000
+        rng = random.Random(728)
+        keys = (72, 76, 79)
+        frequencies = [440 * 2 ** ((key + .17 - 69) / 12) for key in keys]
+        drums, other, mix = (array.array("h") for _ in range(3))
+        phase = 0.
+        for j in range(rate * 15):
+            t = j / rate
+            beat = t % .5
+            dt = t % 1.5 - .4
+            z = rng.uniform(-1., 1.)
+            kick = .52 * math.sin(math.tau * (59*beat + 3.5*(1-math.exp(-38*beat)))) * math.exp(-9*beat)
+            kit = kick + .23 * z * math.exp(-42*(beat % .125))
+            phase += math.tau * (187 + 280 * math.exp(-16*(beat % .25))) / rate
+            synth = .14 * math.sin(phase) + .08 * math.sin(2*phase) + .04*math.sin(4*phase)
+            if 0 <= dt < .24:
+                gate = min(1., dt/.012, (.24-dt)/.052)
+                for i, f in enumerate(frequencies):
+                    # The fifth hit has a conflicting tuning. The sixth
+                    # hit has a bright partial with a weak fundamental.
+                    # The final four chords move up a whole tone.
+                    if t >= 9:
+                        f *= 2 ** (2 / 12)
+                    if 6 <= t < 7.5 and i == 1:
+                        f *= 2 ** (-.48 / 12)
+                    x = math.tau * f * dt
+                    level = .009 if 7.5 <= t < 9 and i == 1 else .069
+                    synth += gate * (level*math.sin(x) + .054*math.sin(2*x)
+                                     + .043*math.sin(3*x) + .039*math.sin(4*x))
+            for samples, value in [(drums, kit), (other, synth), (mix, kit+synth)]:
+                samples.append(round(value * 22000))
+        stems = self.cwd / "parts"
+        stems.mkdir()
+        for path, data in [(stems / "drums.wav", drums), (stems / "other.wav", other),
+                           (self.cwd / "mix.wav", mix)]:
+            if sys.byteorder == "big":
+                data.byteswap()
+            with wave.open(str(path), "wb") as fp:
+                fp.setparams((1, 2, rate, 0, "NONE", ""))
+                fp.writeframes(data.tobytes())
+
+        self.cli("rebuild", "mix.wav", "--stem-folder", stems, "--bpm", 120, "--out", "stabs.aims")
+        project = self.cli("inspect", "stabs.aims", "--raw")["project"]
+        tracks = [t for t in project["tracks"] if t["name"].startswith("Chord stab /")]
+        self.assertEqual(len(tracks), 1)
+        part = tracks[0]
+        self.assertFalse(part["rendered_audio_path"])
+        self.assertEqual(len(part["notes"]), 3 * 8)
+        self.assertEqual(part["vsti_parameters"]["Portamento"], 0)
+        self.assertAlmostEqual((part["vsti_parameters"]["Pitch Offset"] - 50) * 24, 17, delta=5)
+        for i, strike in enumerate([0, 1, 2, 3, 6, 7, 8, 9]):
+            group = part["notes"][i*3:i*3+3]
+            shift = 0 if i < 4 else 2
+            self.assertEqual(sorted(n["pitch"] for n in group), [k + shift for k in keys])
+            self.assertEqual(len({(n["start_tick"], n["duration_tick"]) for n in group}), 1)
+            self.assertLessEqual(abs(group[0]["start_tick"] - (384 + strike*1440)), 24)
+            self.assertTrue(155 <= group[0]["duration_tick"] <= 250)
+
     def test_separate_synth_lines(self):
         import math
         import struct

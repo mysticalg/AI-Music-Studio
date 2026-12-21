@@ -143,6 +143,7 @@ struct Line
     int recovered=0, aligned=0, excluded=0;
     float waveformFit = 0; // energy explained by verified personal samples
     bool isolatedContour = false; // simultaneous partials identify the same source through a level dip
+    bool backbeatLayer = false; // spare snare pad recovered from measured attacks
     bool resonantFills = false; // multiple independently repeating tom pitches
     // Marginal reduction of the full comparison error when this part
     // is enabled, after balancing the other parts without it.

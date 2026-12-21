@@ -563,6 +563,40 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
                         patches.push_back(std::move(tight));
                     }
                 }
+                if(part.family==bassSynth && part.stem=="bass")
+                {
+                    // Compare a round oscillator with a brief filter attack.
+                    // Estimate brightness from sounding frames in the bass stem
+                    // and keep the release proportionate to the actual gates.
+                    std::vector<float> gates,brightness;
+                    for(const auto& note:part.notes)
+                    {
+                        const int t=(note.start+note.end)/40;
+                        if(t<0 || t>=int(analysis.spectrum.size()))continue;
+                        const auto& band=analysis.spectrum[t].energy;
+                        float body=0,edge=0;
+                        for(int i=0;i<5;++i)body+=square(band[i]);
+                        for(int i=5;i<10;++i)edge+=square(band[i]);
+                        if(body<1.e-8f)continue;
+                        gates.push_back(float(note.end-note.start));
+                        brightness.push_back(std::sqrt(edge/(body+edge)));
+                    }
+                    if(gates.size()>=4)
+                    {
+                        const float bright=cap(2.f*striking::quantile(brightness,.6f));
+                        const float release=cap(.0035f*striking::quantile(gates,.5f),.48f,1.6f);
+                        Parameters roundBass={{"Osc Type",25.f},{"Osc Brightness",32.f},
+                            {"Amp Attack",.14f},{"Amp Decay",.96f},{"Amp Sustain",80.f},
+                            {"Amp Release",release},{"Cutoff",.46f+bright},{"Resonance",2.8f},
+                            {"Filter Attack",0.f},{"Filter Decay",.57f},{"Filter Sustain",5.f},
+                            {"Filter Release",.58f},{"Filter Env Amount",.25f+17.f*bright}};
+                        propose(roundBass);
+                        roundBass.insert({{"Harmonic EQ Mix",91.f},{"Harmonic 2 Gain",22.f},
+                            {"Harmonic 3 Gain",69.f},{"Harmonic 4 Gain",36.f},
+                            {"Harmonic Width",54.f},{"Harmonic Rise",2.f}});
+                        propose(roundBass);
+                    }
+                }
                 if(!winner.rack.empty())
                     for(float scale:{.54f,1.39f})
                     {

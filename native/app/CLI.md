@@ -94,6 +94,8 @@ Read `genre_hint`, `separation`, `separation_detail`, `source_parts` and `instru
 
 For automatic arrangements with the playback check enabled, `render_feedback` reports the measured `before` mix and, when tested, the `trial` mix. The `accepted` flag tells you which mix is in the project. The errors are in dB. Smaller values indicate closer agreement on 10 ms dynamics, longer phrases, spectral balance, width and overall level. These are measurements of the rendered project. `audition_fit` is the earlier estimate from individual instrument previews. Use `--quick` to skip auditioning.
 
+When a new snare layer is tested in the full mix, `render_feedback.snare_balance` reports the number of velocity edits tried in `velocities`. The `before_db` and `trial_db` fields measure the mean absolute difference in attack level relative to nearby audio. Lower is closer. Check the nested `accepted` flag to see if the importer kept those edits. This trial can be rejected even when the main mix adjustment was accepted.
+
 A rhythmic pass follows repeated kicks and sixteenth-note gates, where present. It checks pitches against harmonics and compares earlier and later repetitions. A continuous transcription pass handles shorter or less regular material. Virus Synth profiles and note-level estimates guide the choice of oscillators, envelopes and filters. Automation can move the filters and effects. Quieter echoes may be omitted from the MIDI when a delayed repeat fits the recording.
 
 The importer can use additional breakbeat or synth-funk models when the mix supports them. It estimates overlapping drums, bass, chords, accents and lead phrases. The parts include editable patches, patterns and automation.

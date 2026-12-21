@@ -193,6 +193,40 @@ inline void refine(const Signal& pcm,Line& kit,const Parameters& dials,
             values["Snare D# Level"]=level;
             tests.add(revised,kit.program,values,&kit.presetInserts);
         }
+    // Also try a shorter shell under a wider burst of wires. Keep
+    // some of the kit's original attack. Taper the quiet layer instead
+    // of making every flam equally bright.
+    auto layered=revised;
+    for(auto& note:layered.notes)
+    {
+        const int key=triggerKey(note,kit.program,true);
+        if(key==39)
+        {
+            note.velocity*=.88f+.12f*std::pow(std::min(1.f,note.velocity/100.f),1.6f);
+            note.strength=note.velocity/127.f;
+        }
+        if(key!=38 && key!=40)continue;
+        const auto p=std::lower_bound(strikes.begin(),strikes.end(),note.start-40,
+                                      [](const auto& s,int ms){return s.ms<ms;});
+        if(p==strikes.end() || p->ms>note.start+40)continue;
+        const float weight=weights[p-strikes.begin()];
+        note.velocity=std::min(127.f,note.velocity*(1.f-.33f*weight)/(1.f-.48f*weight));
+    }
+    const auto split=tests.takes.size();
+    for(float mix:{87.f,100.f})
+    {
+        auto values=kit.parameters;
+        const float shape[]{mix,cap(.195f*centre,220.f,540.f),mix<100?5.f:8.f,
+                            cap(.28f*decay,65.f,140.f),.94f*centre,63.f,1.05f*decay};
+        for(size_t k=0;k<std::size(shape);++k)
+        {
+            const auto& control=mutagen::percussion::controls[k];
+            values[std::string("Snare D# ")+control.suffix]=control.normalised(shape[k]);
+        }
+        values["Snare D# Tune"]=50.f;
+        values["Snare D# Level"]=100.f;
+        tests.add(layered,kit.program,values,&kit.presetInserts);
+    }
     const auto trials=tests.listen(regions,{},measurePreview);
     kit.previews+=int(trials.size());
     kit.spectralTrials+=int(trials.size());
@@ -212,7 +246,8 @@ inline void refine(const Signal& pcm,Line& kit,const Parameters& dials,
         pick=j;
     }
     if(!pick)return;
-    kit.notes=std::move(revised.notes);
+    kit.notes=pick>=split?std::move(layered.notes):std::move(revised.notes);
+    kit.backbeatLayer=true;
     kit.recovered+=int(strikes.size());
     kit.parameters=tests.takes[pick].edits;
     kit.spectralAfter=float(Fit(target,trials[pick].magnitudes).total);

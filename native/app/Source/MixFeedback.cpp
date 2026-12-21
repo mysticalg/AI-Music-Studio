@@ -362,6 +362,62 @@ struct AttackTrial
     }
 };
 
+// Check each recovered snare against its place in the complete mix.
+// Keep the velocity edits only when replay improves the accent errors
+// without a material loss of pitch, colour or whole-mix dynamics.
+struct SnareBalance
+{
+    std::vector<int> times;
+    static double attack(const Meter& m,int t)
+    {
+        // Four 20 ms frames, approximately 800 Hz to 4 kHz. Refer to
+        // the local programme level so mastering gain cancels out.
+        double energy=0;
+        for(int j=t;j<t+4;++j)
+        {
+            energy+=.60*squared(m.energy[j][9]);
+            for(int k=10;k<14;++k)energy+=squared(m.energy[j][k]);
+        }
+        return ratioDb(energy*.25,m.average(2*t,1000));
+    }
+
+    int apply(Operations& ops,const performance::Arrangement& parts,const Meter& target,
+              const Meter& played,double bpm)
+    {
+        int edits=0;
+        for(auto& op:ops)
+        {
+            if(op["op"].toString()!="pattern")continue;
+            const auto track=size_t(int(op["track"]));
+            if(track>=parts.lines.size() || !parts.lines[track].backbeatLayer)continue;
+            auto* notes=op["notes"].getArray();
+            if(!notes)continue;
+            for(auto& row:*notes)
+            {
+                auto* fields=row.getArray();
+                if(!fields || fields->size()!=4 || int(row[2])!=39)continue;
+                const auto t=int(std::round((int(op["start"])+int(row[0]))*50./(8.*bpm)));
+                if(t<0 || t+4>int(target.energy.size()) || target.average(2*t+3,3)<target.peak*.0001)continue;
+                const double delta=attack(target,t)-attack(played,t);
+                times.push_back(t);
+                if(std::abs(delta)<.32)continue;
+                const double db=std::clamp(.65*delta,-3.8,2.3);
+                const int velocity=std::clamp(int(std::lround(int(row[3])*std::pow(10.,.05*db))),1,127);
+                if(velocity==int(row[3]))continue;
+                fields->set(3,var(velocity));
+                ++edits;
+            }
+        }
+        return edits;
+    }
+    double error(const Meter& target,const Meter& played)const
+    {
+        double sum=0;
+        for(int t:times)sum+=std::abs(attack(target,t)-attack(played,t));
+        return sum/std::max<size_t>(1,times.size());
+    }
+};
+
 struct Correction
 {
     Values gain;
@@ -521,7 +577,9 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
     const int available=std::clamp(target.availableBands,1,performance::mixBands);
     const Meter original(target.spectrum);
     if(!(original.total()>small))return {};
-    const Meter first(playback(ops,frames,[&](double f){if(report)report(f/3.);}));
+    const double passes=std::any_of(parts.lines.begin(),parts.lines.end(),
+        [](const auto& p){return p.backbeatLayer;})?4.:3.;
+    Meter first(playback(ops,frames,[&](double f){if(report)report(f/passes);}));
     if(first.level.size()!=original.level.size() || !(first.total()>small))return {};
     const auto before=compare(original,first,available);
     var info(new juce::DynamicObject());
@@ -534,7 +592,7 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
     Operations attempt;
     for(const auto& op:ops)attempt.add(op.clone());
     correct(attempt,Correction(original,first,available),bpm,width,parts.adagio);
-    const Meter second(playback(attempt,frames,[&](double f){if(report)report((1.+f)/3.);}));
+    Meter second(playback(attempt,frames,[&](double f){if(report)report((1.+f)/passes);}));
     if(second.level.size()!=original.level.size() || !(second.total()>small))return info;
     const auto after=compare(original,second,available);
     set(info,"trial",after.describe());
@@ -547,8 +605,8 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
         set(info,"accepted",true);
     }
     const bool corrected=bool(info["accepted"]);
-    const auto& kept=corrected?second:first;
-    const auto& best=corrected?after:before;
+    auto kept=corrected?std::move(second):std::move(first);
+    auto best=corrected?after:before;
     const AttackTrial attack(parts,original,kept,available);
     if(!attack.moves.empty())
     {
@@ -557,7 +615,7 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
         const int count=attack.apply(strikes);
         if(count>0)
         {
-            const Meter third(playback(strikes,frames,[&](double f){if(report)report((2.+f)/3.);}));
+            Meter third(playback(strikes,frames,[&](double f){if(report)report((2.+f)/passes);}));
             if(third.level.size()==original.level.size() && third.total()>small)
             {
                 const auto candidate=compare(original,third,available);
@@ -575,6 +633,40 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
                 if(accept)
                 {
                     ops.swapWith(strikes);
+                    kept=std::move(third);
+                    best=candidate;
+                    set(info,"trial",candidate.describe());
+                    set(info,"accepted",true);
+                }
+            }
+        }
+    }
+    if(available>=14 && std::any_of(parts.lines.begin(),parts.lines.end(),
+                                      [](const auto& line){return line.backbeatLayer;}))
+    {
+        Operations changes;
+        for(const auto& op:ops)changes.add(op.clone());
+        SnareBalance tuning;
+        const int count=tuning.apply(changes,parts,original,kept,bpm);
+        if(count>0)
+        {
+            const Meter adjusted(playback(changes,frames,[&](double f){if(report)report((3.+f)/4.);}));
+            if(adjusted.level.size()==original.level.size() && adjusted.total()>small)
+            {
+                const auto candidate=compare(original,adjusted,available);
+                const double was=tuning.error(original,kept),now=tuning.error(original,adjusted);
+                const bool accept=now+.025<was && candidate.cost()<best.cost()+.015 &&
+                    candidate.envelope<=best.envelope+.01 && candidate.colour<=best.colour+.04 &&
+                    candidate.pitchTime<=best.pitchTime+.0005 && candidate.bandTime<=best.bandTime+.0005;
+                var decision(new juce::DynamicObject());
+                set(decision,"velocities",count);
+                set(decision,"before_db",was);
+                set(decision,"trial_db",now);
+                set(decision,"accepted",accept);
+                set(info,"snare_balance",decision);
+                if(accept)
+                {
+                    ops.swapWith(changes);
                     set(info,"trial",candidate.describe());
                     set(info,"accepted",true);
                 }
