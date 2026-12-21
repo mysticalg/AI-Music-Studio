@@ -310,6 +310,49 @@ class Studio(unittest.TestCase):
         measured = [peak(i * .5 + .112, window, 115) for i in range(12)]
         self.assertLessEqual(abs(statistics.median(measured) - 63), 4, measured)
 
+    def test_mix_checks_drum_accents(self):
+        # A repeating kick over hats. Strong and soft snare hits alternate
+        # on the same beats as both. The snare also has a pitched shell.
+        import array
+        import math
+        import os
+        import random
+        from unittest.mock import patch
+        rate = 16000
+        rng = random.Random(873)
+        samples = array.array("h")
+        lo = hi = prev = 0.
+        for n in range(rate * 9):
+            t = n / rate
+            u, v, s = t % .375, t % .1875, (t - .375) % .75
+            kick = .56 * math.sin(math.tau * (62*u + 4.8*(1-math.exp(-34*u)))) * math.exp(-10*u)
+            noise = rng.uniform(-1, 1)
+            hat = .19 * (noise - hi) * math.exp(-59*v)
+            hi = noise
+            lo = .6*lo + .4*noise
+            wire = lo - prev
+            prev = .36*prev + .64*lo
+            snare = 1.6 * wire * math.exp(-15*s) * (.72 if int(t/.75) % 2 else 1)
+            shell = .17 * math.sin(math.tau * 204*s) * math.exp(-32*s)
+            samples.append(int(30500 * max(-1, min(1, kick + hat + snare + shell))))
+        if sys.byteorder == "big":
+            samples.byteswap()
+        with wave.open(str(self.cwd / "accent.wav"), "wb") as fp:
+            fp.setparams((1, 2, rate, 0, "NONE", ""))
+            fp.writeframes(samples.tobytes())
+        with patch.dict(os.environ, MUTAGEN_PAD_LIBRARY=str(self.cwd / "empty")):
+            result = self.cli("rebuild", "accent.wav", "--separation", "off", "--out", "accent.aims")
+            project = self.cli("inspect", "accent.aims", "--raw")["project"]
+        check = result["render_feedback"]["kit_transients"]
+        self.assertTrue(check["accepted"], check)
+        self.assertLess(check["trial_db"], check["before_db"] - .2)
+        self.assertGreater(check["rise_trial"], check["rise_before"])
+        self.assertFalse(project["sample_clips"])
+        self.assertEqual(len(project["tracks"]), 1)
+        hats = [n for n in project["tracks"][0]["notes"] if n["pitch"] == 42]
+        self.assertGreater(len(hats), 24)
+        self.assertTrue(all(1 <= n["velocity"] <= 127 for n in hats))
+
     def test_snare_accents_under_kicks(self):
         # Short hats on every sixteenth, with alternating snare accents
         # landing on a louder four-on-the-floor kick. Use the bundled kit.
@@ -465,8 +508,11 @@ class Studio(unittest.TestCase):
             stream.setparams((1, 2, rate, 0, "NONE", ""))
             stream.writeframes(pcm.tobytes())
         before = src.read_bytes()
-        self.cli("rebuild", src, "--stem-folder", parts, "--skip-vocals",
-                 "--bpm", "120", "--out", "beat.aims")
+        result = self.cli("rebuild", src, "--stem-folder", parts, "--skip-vocals",
+                          "--bpm", "120", "--out", "beat.aims")
+        # A shared mix cannot assign a single accent to multiple racks.
+        if len(result["instrument_matches"]) > 1:
+            self.assertNotIn("kit_transients", result.get("render_feedback", {}))
         doc = self.cli("inspect", "beat.aims", "--raw")["project"]
         notes = [(n["start_tick"], n["pitch"]) for t in doc["tracks"] for n in t["notes"]]
         self.assertTrue(notes)

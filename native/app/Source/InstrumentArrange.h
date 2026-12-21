@@ -347,9 +347,14 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
         });
         if(bool(result.feedback["accepted"]))
             for(auto& op:ops)
+            {
                 if(op["op"].toString()=="automation" && op["target"].toString()=="volume")
                     result.instruments.getReference(int(op["track"])).getDynamicObject()->setProperty(
                         "volume_points",op["points"].getArray()->size());
+                if(op["op"].toString()=="params")
+                    result.instruments.getReference(int(op["track"])).getDynamicObject()->setProperty(
+                        "adjustments",op["values"]);
+            }
     }
 }
 } // namespace aims::rebuild

@@ -48,6 +48,8 @@ If you see multiple **AI Lead Synth** tracks, solo them one at a time. Edit the 
 
 For a layered snare, solo the kit and listen to the D♯ pad against the existing snare. When this pad is free, Mutagen can use it to reinforce a recurring backbeat. It tries different blends of the original pad and a synthesised body and noise burst. The playback check compares the first 80 ms of each strike with the mix and can adjust the new notes’ velocities. On a separate synth bass, Mutagen also tries a shorter filter attack and a release based on the note lengths.
 
+When a mix has a single VEC1 kit, Auto can also check the kick, snare, clap and closed hat in their own frequency ranges. It listens to the start of each hit against the sound already ringing underneath. It adjusts MIDI velocity without moving notes. A consistently soft attack on the recovered snare can bring up the shell and sample and shorten the noise tail. Mutagen plays the mix again and keeps the changes only if both accent levels and the pattern of attacks improve within the mix tolerances. The CLI reports this comparison under `render_feedback.kit_transients`.
+
 For strings try **Friction** under **Adagio** or **Solo bow**. This brings out the texture of the recorded stroke. The importer can test this separately from vibrato and can follow higher overtones of a solo string or wind instrument. Listen to the release before increasing reverb.
 
 ## Editing imported clips

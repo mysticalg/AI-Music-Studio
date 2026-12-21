@@ -418,6 +418,145 @@ struct SnareBalance
     }
 };
 
+// A cymbal can be too sharp while the snare underneath lacks attack.
+// Compare each pad in its own band against the surrounding programme.
+// Only change the existing attack velocities, keeping the groove intact.
+struct KitAttacks
+{
+    struct Hit {int frame,first,end;};
+    std::vector<Hit> hits;
+    static int findKit(const performance::Arrangement& parts)
+    {
+        int track=-1;
+        for(size_t i=0;i<parts.lines.size();++i)
+        {
+            const auto& line=parts.lines[i];
+            if(!line.drums || line.notes.empty())continue;
+            // Two different kits on the same beat make attribution ambiguous.
+            if(track>=0 || line.family!=performance::pads || line.waveformFit>0.f ||
+               !line.voicing.empty() || line.fingerprint.custom || line.notes.size()<24)return -1;
+            track=int(i);
+        }
+        return track;
+    }
+
+    static double power(const Meter& m,const Hit& h,int offset)
+    {
+        double sum=0;
+        for(int k=h.first;k<h.end;++k)sum+=squared(m.energy[h.frame+offset][k]);
+        return sum;
+    }
+    static double front(const Meter& m,const Hit& h)
+    {
+        return .30*power(m,h,0)+.50*power(m,h,1)+.20*power(m,h,2);
+    }
+    static double accent(const Meter& m,const Hit& h)
+    {
+        // Discount ringing notes already present before the strike.
+        // Retain a floor for rolls and hits over sustained bass.
+        const double early=front(m,h);
+        const double prior=.5*(power(m,h,-2)+power(m,h,-1));
+        const double local=m.average(2*h.frame,1000);
+        return ratioDb(std::max(.22*early,early-.60*prior)+.0001*local,local);
+    }
+    static double contrast(const Meter& m,const Hit& h)
+    {
+        return ratioDb(front(m,h),.5*(power(m,h,3)+power(m,h,4)));
+    }
+    int apply(Operations& ops,int track,bool layered,const Meter& target,const Meter& played,double bpm)
+    {
+        int edits=0;
+        double slope[2]{};
+        int accents=0;
+        for(auto& op:ops)
+        {
+            if(op["op"].toString()!="pattern" || int(op["track"])!=track)continue;
+            auto* notes=op["notes"].getArray();
+            if(!notes)continue;
+            for(auto& row:*notes)
+            {
+                auto* fields=row.getArray();
+                if(!fields || fields->size()!=4)continue;
+                const int t=int(std::round((int(op["start"])+int(row[0]))*50./(8.*bpm)));
+                if(t<2 || t+4>=int(target.energy.size()) ||
+                   target.average(2*t+2,2)<target.peak*.0001 || played.average(2*t+2,2)<played.peak*.0001)continue;
+                const int key=int(row[2]);
+                Hit hit{};
+                switch(key)
+                {
+                    case 36:hit={t,0,6};break;   // kick, below 250 Hz
+                    case 38:hit={t,7,13};break;  // snare, 350 Hz to 2.8 kHz
+                    case 39:case 40:hit={t,9,14};break; // wires and claps
+                    case 42:hit={t,14,16};break; // closed hat, 4 to 8 kHz
+                    default:continue;
+                }
+                if(key==39 && layered)
+                {
+                    slope[accents%2]+=std::clamp(contrast(target,hit)-contrast(played,hit),-4.,4.);
+                    ++accents;
+                }
+                hits.push_back(hit);
+                const double error=accent(target,hit)-accent(played,hit);
+                if(std::abs(error)<.5)continue;
+                const double change=std::clamp(.64*error,-3.6,2.5);
+                const int velocity=std::clamp(int(std::lround(int(row[3])*std::pow(10.,.05*change))),1,127);
+                if(velocity==int(row[3]))continue;
+                fields->set(3,var(velocity));
+                ++edits;
+            }
+        }
+        // On the recovered wire layer only, check two interleaved groups.
+        // A consistently soft front calls for more shell and sample attack
+        // and a shorter burst of noise. Leave deliberate long tails alone.
+        if(accents>=10)
+        {
+            const double amount=std::min(slope[0]/((accents+1)/2),slope[1]/(accents/2));
+            if(amount>.45)
+                for(auto& op:ops)
+                {
+                    if(op["op"].toString()!="params" || int(op["track"])!=track)continue;
+                    auto values=op["values"];
+                    if(!values.hasProperty("Snare D# Noise ms") || !values.hasProperty("Snare D# Body Mix") ||
+                       !values.hasProperty("Snare D# Synth Mix"))continue;
+                    const double strength=std::min(1.,amount);
+                    set(values,"Snare D# Noise ms",double(values["Snare D# Noise ms"])*(1.-.29*strength));
+                    set(values,"Snare D# Body Mix",std::min(100.,double(values["Snare D# Body Mix"])+6.*strength));
+                    set(values,"Snare D# Synth Mix",double(values["Snare D# Synth Mix"])*(1.-.20*strength));
+                }
+        }
+        return edits;
+    }
+
+    double error(const Meter& target,const Meter& played)const
+    {
+        double sum=0;
+        for(const auto& hit:hits)sum+=std::abs(accent(target,hit)-accent(played,hit));
+        return sum/std::max<size_t>(1,hits.size());
+    }
+
+    // Positive changes of compressed band energy describe the onset
+    // pattern, independently of the mastering level of either mix.
+    static double similarity(const Meter& target,const Meter& played)
+    {
+        double xx=0,xy=0,yy=0;
+        const auto rise=[](const Meter& m,size_t t)
+        {
+            double total=0;
+            for(int j=0;j<16;++j)
+                total+=std::max(0.,std::sqrt(double(m.energy[t][j]))-std::sqrt(double(m.energy[t-1][j])));
+            return total;
+        };
+        for(size_t t=1;t<target.energy.size();++t)
+        {
+            const double x=rise(target,t),y=rise(played,t);
+            xx+=x*x;
+            xy+=x*y;
+            yy+=y*y;
+        }
+        return xy/std::sqrt(xx*yy+small);
+    }
+};
+
 struct Correction
 {
     Values gain;
@@ -577,8 +716,10 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
     const int available=std::clamp(target.availableBands,1,performance::mixBands);
     const Meter original(target.spectrum);
     if(!(original.total()>small))return {};
-    const double passes=std::any_of(parts.lines.begin(),parts.lines.end(),
-        [](const auto& p){return p.backbeatLayer;})?4.:3.;
+    const bool snare=available>=14 && std::any_of(parts.lines.begin(),parts.lines.end(),
+        [](const auto& p){return p.backbeatLayer;});
+    const int kit=available>=16?KitAttacks::findKit(parts):-1;
+    const double passes=3.+int(snare)+int(kit>=0);
     Meter first(playback(ops,frames,[&](double f){if(report)report(f/passes);}));
     if(first.level.size()!=original.level.size() || !(first.total()>small))return {};
     const auto before=compare(original,first,available);
@@ -641,8 +782,7 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
             }
         }
     }
-    if(available>=14 && std::any_of(parts.lines.begin(),parts.lines.end(),
-                                      [](const auto& line){return line.backbeatLayer;}))
+    if(snare)
     {
         Operations changes;
         for(const auto& op:ops)changes.add(op.clone());
@@ -650,7 +790,7 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
         const int count=tuning.apply(changes,parts,original,kept,bpm);
         if(count>0)
         {
-            const Meter adjusted(playback(changes,frames,[&](double f){if(report)report((3.+f)/4.);}));
+            Meter adjusted(playback(changes,frames,[&](double f){if(report)report((3.+f)/passes);}));
             if(adjusted.level.size()==original.level.size() && adjusted.total()>small)
             {
                 const auto candidate=compare(original,adjusted,available);
@@ -667,6 +807,44 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
                 if(accept)
                 {
                     ops.swapWith(changes);
+                    best=candidate;
+                    kept=std::move(adjusted);
+                    set(info,"trial",candidate.describe());
+                    set(info,"accepted",true);
+                }
+            }
+        }
+    }
+    if(kit>=0)
+    {
+        Operations trial;
+        for(const auto& op:ops)trial.add(op.clone());
+        KitAttacks accents;
+        const int count=accents.apply(trial,kit,parts.lines[kit].backbeatLayer,original,kept,bpm);
+        if(count>=6 && accents.hits.size()>=16)
+        {
+            const Meter adjusted(playback(trial,frames,[&](double f){if(report)report((passes-1.+f)/passes);}));
+            if(adjusted.level.size()==original.level.size() && adjusted.total()>small)
+            {
+                const auto candidate=compare(original,adjusted,available);
+                const double was=accents.error(original,kept),now=accents.error(original,adjusted);
+                const auto prior=KitAttacks::similarity(original,kept);
+                const auto improved=KitAttacks::similarity(original,adjusted);
+                const bool accept=now+.04<was && improved>prior+.0001 &&
+                    candidate.cost()<=best.cost()+.045 && candidate.envelope<=best.envelope+.035 &&
+                    candidate.colour<=best.colour+.08 && candidate.bandTime<=best.bandTime+.001 &&
+                    candidate.pitchTime<=best.pitchTime+.001;
+                var decision(new juce::DynamicObject());
+                set(decision,"velocities",count);
+                set(decision,"before_db",was);
+                set(decision,"trial_db",now);
+                set(decision,"rise_before",prior);
+                set(decision,"rise_trial",improved);
+                set(decision,"accepted",accept);
+                set(info,"kit_transients",decision);
+                if(accept)
+                {
+                    ops.swapWith(trial);
                     set(info,"trial",candidate.describe());
                     set(info,"accepted",true);
                 }
