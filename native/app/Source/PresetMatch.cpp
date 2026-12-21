@@ -1,4 +1,5 @@
 #include "PresetMatch.h"
+#include "AnalysisThread.h"
 #include "AttackWeights.h"
 #include "DiscoveryWeights.h"
 #include "MutagenStemWorker.h"

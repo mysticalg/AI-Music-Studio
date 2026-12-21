@@ -1,4 +1,5 @@
 #pragma once
+#include "AnalysisThread.h"
 
 // Used only on the offline analysis worker. The ordinary scalar path also
 // builds on ARM and on x86 machines without OS support for YMM registers.
@@ -115,7 +116,7 @@ private:
 class AnalysisWorkers
 {
     static constexpr unsigned extra=3;
-    std::array<std::jthread,extra> workers;
+    std::array<AnalysisThread,extra> workers;
     std::array<std::exception_ptr,extra+1> failures{};
     unsigned active=0;
     std::atomic<unsigned> epoch{0},remaining{0};
@@ -151,7 +152,7 @@ public:
         {
             try
             {
-                workers[k]=std::jthread([this,k]{
+                workers[k]=AnalysisThread([this,k]{
                     unsigned previous=0;
                     for(;;)
                     {

@@ -454,7 +454,7 @@ std::vector<attacks::Found> searchFrames(const Signal& pcm,const attacks::Index&
         }
     };
     {
-        std::vector<std::jthread> pool;
+        std::vector<AnalysisThread> pool;
         for(size_t i=1;i<workers.size();++i)pool.emplace_back(run,i);
         run(0);
     }
