@@ -291,18 +291,23 @@ class Studio(unittest.TestCase):
         # 208 ms after the onset. Keep a full cycle away from the hats.
         size = 384
         window = [math.sin(math.pi * i / size)**2 for i in range(size)]
-        def peak(start):
+        def peak(start, weights, high):
             a = round(48000 * start) * 6
             y = [w * int.from_bytes(pcm[j:j+3], "little", signed=True)
-                 for w, j in zip(window, range(a, a + size * 72, 72))]
+                 for w, j in zip(weights, range(a, a + len(weights) * 72, 72))]
             def power(hz):
                 c = 2 * math.cos(math.tau * hz / 4000)
                 u = v = 0.
                 for x in y:
                     u, v = x + c*u - v, u
                 return u*u + v*v - c*u*v
-            return max(range(30, 115), key=power)
-        measured = [peak(i * .5 + .112) for i in range(12)]
+            return max(range(30, high), key=power)
+        # A 36 ms window reveals the early sweep, which a longer
+        # measurement can miss even with a correctly tuned tail.
+        attack = [math.sin(math.pi * i / 144)**2 for i in range(144)]
+        onset = [peak(i * .5 + .010, attack, 240) for i in range(12)]
+        self.assertLessEqual(abs(statistics.median(onset) - 133), 10, onset)
+        measured = [peak(i * .5 + .112, window, 115) for i in range(12)]
         self.assertLessEqual(abs(statistics.median(measured) - 63), 4, measured)
 
     def test_snare_accents_under_kicks(self):
@@ -896,6 +901,9 @@ class Studio(unittest.TestCase):
         self.assertFalse(part["rendered_audio_path"])
         self.assertEqual(len(part["notes"]), 3 * 8)
         self.assertEqual(part["vsti_parameters"]["Portamento"], 0)
+        # The last third of this strike includes a short fade.
+        self.assertTrue(78 < part["vsti_parameters"]["Amp Sustain"] < 92)
+        self.assertTrue(49 < part["vsti_parameters"]["Filter Sustain"] < 68)
         self.assertAlmostEqual((part["vsti_parameters"]["Pitch Offset"] - 50) * 24, 17, delta=5)
         for i, strike in enumerate([0, 1, 2, 3, 6, 7, 8, 9]):
             group = part["notes"][i*3:i*3+3]

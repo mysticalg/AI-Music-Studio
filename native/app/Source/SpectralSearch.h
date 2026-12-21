@@ -370,7 +370,7 @@ inline void refine(const Signal& pcm,const Analysis& analysis,const Selection& o
         Patch winner{part.parameters,part.presetInserts,{},{}};
         const auto modes=striking::analyse(pcm,part,dials);
         auto thumps=shortKick::candidates(pcm,part,dials);
-        if(thumps.empty())thumps=kickTail::candidates(part,dials,regions,mask,voice.magnitudes);
+        if(thumps.empty())thumps=kickTail::candidates(pcm,part,dials,regions,mask,voice.magnitudes);
         const int rounds=2+int(modes.size())*2+int(!thumps.empty());
         const Movement motion(regions,part,voice,objective,solo && synth);
         int attempts=0;

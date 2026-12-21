@@ -58,7 +58,39 @@ struct Probe
     }
 };
 
-struct Hit {int start,end;float level,tune;std::array<float,3> balance; Keys keys; float confidence;};
+using Weights=std::array<float,3>;
+
+// The fundamental and its partials need not have the same balance.
+// Compare the first 180 ms so a later glide cannot brighten a short chord.
+struct Body
+{
+    Weights full{},root{};
+    void add(const Frame& frame,const Keys& keys)
+    {
+        for(size_t i=0;i<keys.size();++i)
+        {
+            full[i]+=frame[keys[i]].weight;
+            root[i]+=frame[keys[i]].power[0];
+        }
+    }
+    float relativeDb(size_t i)const
+    {
+        auto ratio=[i](const auto& x){
+            return 10.f*std::log10((x[i]+1.e-12f)/(x[0]+1.e-12f));
+        };
+        return .65f*ratio(full)+.35f*ratio(root);
+    }
+};
+
+struct Hit
+{
+    int start,end;
+    float level,tune;
+    Weights balance;
+    Keys keys;
+    float confidence,sustain;
+    Body body;
+};
 struct Evidence
 {
     std::array<float,count> score{},balance{};
@@ -162,10 +194,16 @@ inline std::vector<Hit> strikes(const std::vector<Frame>& frames,const std::vect
         if(*weak < .10f * (*strong) || *sharp - *flat > .18f)continue;
         const float tune=phrases::median(tuning);
         for(auto& v:balance)v=cap(std::sqrt(3.f*v/total),.68f,1.28f);
+        Body body;
+        for(int j=first+1;j<last && j<=first+9;++j)body.add(frames[j],keys);
+        float tail=0;
+        const int countTail=std::max(2,(last-first)/3);
+        for(int j=last-countTail;j<last;++j)tail+=power[j];
+        const float sustain=std::sqrt(tail/(countTail*high));
         float partial=peak;
         for(int i:keys)partial=std::min(partial,rows[t].balance[i]);
         hits.push_back({first*20,last*20-15,std::sqrt(high),tune,balance,keys,
-                        .7f*evidence[t]+.3f*partial});
+                        .7f*evidence[t]+.3f*partial,sustain,body});
     }
     return hits;
 }
@@ -242,11 +280,12 @@ inline bool apply(const Signal& other,Arrangement& song)
     Keys keys{};
     const auto hits=detect(other.mid,keys);
     if(hits.size()<3)return false;
-    std::vector<float> levels,tunings,gates;
+    std::vector<float> levels,tunings,gates,tails;
     for(const auto& h:hits)
     {
         levels.push_back(h.level);
         tunings.push_back(h.tune);
+        tails.push_back(h.sustain);
         gates.push_back(float(h.end-h.start));
     }
     const float level=phrases::median(levels);
@@ -261,32 +300,56 @@ inline bool apply(const Signal& other,Arrangement& song)
         {"Filter Type",0},{"Saturation Type",100}});
     part.parameters["FX Intensity"]=84;
     const float root=phrases::pitchHz(float(low+keys[1])+tune);
-    phrases::envelopes(part,2.65f*root,1.35f,2.5f*root,6,.3f*gate,70,65,10,.39f*gate,93,.16f*gate);
+    const float tail=cap(phrases::median(tails));
+    phrases::envelopes(part,2.65f*root,1.35f,2.5f*root,6,.3f*gate,32+40*tail,65,
+                       10,.39f*gate,64+32*tail,.16f*gate);
 
-    // Calibrate the level on the same pitch bands using the actual
-    // polyphonic patch. A loud neighbouring bass must not set the gain.
+    // Equal MIDI velocities do not mean equal acoustic levels. Measure
+    // each recurring voicing through the synth at the chosen cutoff.
+    // Reuse the response across hits and retain their own dynamics.
+    std::map<Keys,Body> responses;
+    for(const auto& h:hits)responses.try_emplace(h.keys);
     auto probe=part;
-    for(int k:keys)phrases::append(probe,0,int(gate),low+k,90,level,.9f);
+    int offset=0;
+    for(const auto& [shape,body]:responses)
+    {
+        for(int k:shape)phrases::append(probe,offset,int(gate),low+k,90,level,.9f);
+        offset+=640;
+    }
     std::vector<float> samples;
-    audition(probe,probe.program,{{0,32}},probe.parameters,false,1,{},nullptr,&samples);
+    audition(probe,probe.program,{{0,offset/20}},probe.parameters,false,1,{},nullptr,&samples);
     if(samples.empty())return false;
     Probe spectrum;
     float rendered=0;
-    for(int i=2;i<gate/20;i++)
+    offset=0;
+    for(auto& [shape,body]:responses)
     {
-        const auto frame=spectrum.measure(samples,i*hop);
-        float power=0;
-        for(int k:keys)power+=frame[k].weight;
-        rendered=std::max(rendered,std::sqrt(power));
+        for(int i=1;i<gate/20;i++)
+        {
+            const auto frame=spectrum.measure(samples,(offset+i)*hop);
+            if(i<=9)body.add(frame,shape);
+            if(shape!=keys || i<2)continue;
+            float power=0;
+            for(int k:shape)power+=frame[k].weight;
+            rendered=std::max(rendered,std::sqrt(power));
+        }
+        offset+=32;
     }
     if(rendered<.0001f)return false;
     part.gain=cap(.68f*level/rendered,.025f,6.f);
     part.resonantPhrase=true;
     for(const auto& h:hits)
+    {
+        const auto& response=responses.at(h.keys);
         for(size_t k=0;k<keys.size();++k)
-            phrases::append(part,h.start,h.end-h.start,low+h.keys[k],
-                            cap(90.f*h.balance[k]*std::sqrt(h.level/level),36,117),
-                            h.level,.9f);
+        {
+            const float planned=decibels(h.balance[k]/h.balance[0]);
+            const float error=h.body.relativeDb(k)-response.relativeDb(k)-planned;
+            const float trim=cap(.95f*error,-5.f,1.2f);
+            const auto velocity=90.f*h.balance[k]*std::sqrt(h.level/level)*std::pow(10.f,trim/20.f);
+            phrases::append(part,h.start,h.end-h.start,low+h.keys[k],cap(velocity,36,117),h.level,.9f);
+        }
+    }
     for(auto& line:song.lines)
     {
         if(!texture(line))continue;

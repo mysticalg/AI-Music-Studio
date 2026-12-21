@@ -15,7 +15,85 @@ inline Peak peak(const Spectrum& s,size_t row)
     return {(j+shift)*float(rate)/longSize,p[j]};
 }
 
-inline std::vector<Parameters> candidates(const Line& kit,const Parameters& dials,
+// A 128 ms spectrum centred on the attack mostly sees the much
+// louder plateau. Measure the initial pitch drop in shorter windows
+// at the MIDI strike, then check that it reaches the same tail.
+inline void attackCandidates(const Signal& pcm,const Line& kit,float tail,float tune,float level,
+                             std::vector<Parameters>& result)
+{
+    constexpr int n=2048,width=48*rate/1000;
+    juce::dsp::FFT fft(11);
+    std::array<float,2*n> data{};
+    std::array<float,width> window{};
+    for(int i=0;i<width;++i)
+        window[i]=float(1.-std::cos(2.*std::numbers::pi*i/width));
+    auto measure=[&](int ms)
+    {
+        const int start=ms*(rate/1000)-width/2;
+        data.fill(0);
+        for(int j=0;j<width;++j)data[j]=window[j]*pcm.mid[start+j];
+        fft.performFrequencyOnlyForwardTransform(data.data(),true);
+        const int bin=int(std::max_element(data.begin()+4,data.begin()+42)-data.begin());
+        const float curve=2*data[bin]-data[bin-1]-data[bin+1];
+        const float delta=curve>1.e-9f?.5f*(data[bin+1]-data[bin-1])/curve:0;
+        return Peak{(bin+delta)*float(rate)/n,data[bin]};
+    };
+    std::vector<int> starts;
+    for(const auto& note:kit.notes)
+        if(triggerKey(note,kit.program,true)==36 && note.start>=0 &&
+           note.start+185<=int(pcm.mid.size()/(rate/1000)) &&
+           (starts.empty() || note.start>starts.back()+165))starts.push_back(note.start);
+    const size_t count=std::min<size_t>(96,starts.size());
+    std::vector<float> roots,sweeps,falls,decays;
+    for(size_t i=0;i<count;++i)
+    {
+        const int t=starts[i*starts.size()/count];
+        const auto a=measure(t+26),b=measure(t+50),c=measure(t+74);
+        // The body can wobble against a second drum in the loop. Use
+        // two overlapping windows for the plateau rather than one peak.
+        const auto early=measure(t+130),late=measure(t+160);
+        if(std::abs(early.hz-late.hz)>.18f*tail)continue;
+        const Peak d{.5f*(early.hz+late.hz),.5f*(early.amplitude+late.amplitude)};
+        if(d.amplitude<1.e-5f || d.amplitude<.30f*b.amplitude ||
+           std::abs(d.hz-tail)>.16f*tail || c.hz<d.hz+6 || b.hz<c.hz+5 || a.hz<b.hz+12)continue;
+        const float fall=.048f/std::log((a.hz-d.hz)/(c.hz-d.hz));
+        if(fall<.014f || fall>.070f)continue;
+        const float drop=(a.hz-d.hz)*std::exp(.026f/fall);
+        if(std::abs(d.hz+drop*std::exp(-.05f/fall)-b.hz)>9.f)continue;
+        roots.push_back(d.hz);
+        sweeps.push_back(drop);
+        falls.push_back(fall);
+        decays.push_back(decibels(b.amplitude/d.amplitude)/.095f);
+    }
+    if(roots.size()<6 || roots.size()<.30f*count)return;
+    const float ratio=std::exp2((tune-50.f)/50.f);
+    sweep::Body layer;
+    layer.root=striking::quantile(roots,.5f)/ratio;
+    layer.drop=striking::quantile(sweeps,.5f)/ratio;
+    layer.fall=striking::quantile(falls,.5f);
+    layer.decay=cap(striking::quantile(decays,.5f),7.f,60.f);
+    layer.hold=.19;
+    layer.release=.10;
+    layer.edge=2900;
+    // Compare a sample-led attack and a more exposed oscillator sweep.
+    for(const float drop:{.96f,1.04f})
+    {
+        auto attack=layer;
+        attack.drop*=drop;
+        for(const float blend:{64.f,84.f,96.f})
+        {
+            attack.click=blend<70?24.:0.;
+            auto values=attack.parameters();
+            values.erase("Log Envelope");
+            values["Kick Synth Mix"]=blend;
+            values["Bassdrum C Tune"]=tune;
+            values["Bassdrum C Level"]=level*(1.f-.0023f*blend);
+            result.push_back(std::move(values));
+        }
+    }
+}
+
+inline std::vector<Parameters> candidates(const Signal& pcm,const Line& kit,const Parameters& dials,
     const std::vector<Segment>& regions,const Spectrum& source,const Spectrum& take)
 {
     if(!kit.drums || kit.family!=pads || kit.waveformFit>0.f || !kit.voicing.empty() ||
@@ -97,6 +175,8 @@ inline std::vector<Parameters> candidates(const Line& kit,const Parameters& dial
         values["Bassdrum C Level"]=dials.at("Bassdrum C Level")*(1.f-.002f*blend);
         result.push_back(std::move(values));
     }
+    attackCandidates(pcm,kit,last,cap(tune+.83f*correction,0.f,100.f),
+                     dials.at("Bassdrum C Level"),result);
     return result;
 }
 } // namespace kickTail
