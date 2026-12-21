@@ -31,7 +31,7 @@ class Studio(unittest.TestCase):
 
     def create(self, name="test.aims", preset=2):
         return self.cli("create", "--out", name, "--ops", "-", ops=[
-            dict(op="track", name="Guitare Ã©tÃ©", instrument="AI Clean Guitar", preset=preset),
+            dict(op="track", name="Guitare été", instrument="AI Clean Guitar", preset=preset),
             dict(op="pattern", track=0, id="A", notes=[[0, 1480, 55, 100]])])
 
     def pcm(self, name):
@@ -82,7 +82,7 @@ class Studio(unittest.TestCase):
         self.assertEqual([s for s in sections if s["track_index"] != 0],
                          [s for s in before["midi_sections"] if s["track_index"] != 0])
         first = next(p for p in after["midi_patterns"] if p["id"] == "import-0-1")
-        self.assertEqual(first["name"], "Bars 1â€“4")
+        self.assertEqual(first["name"], "Bars 1–4")
         self.assertTrue(first["allow_note_tails"])
         self.assertEqual(first["notes"][1]["duration_tick"], 385)
         for name in ("legacy", "aligned"):
@@ -547,7 +547,7 @@ class Studio(unittest.TestCase):
         import math
         import struct
 
-        source = self.cwd / "CafÃ© source.wav"
+        source = self.cwd / "Café source.wav"
         keys = [60, 64, 67, 72, 69, 67, 64, 62]
         with wave.open(str(source), "wb") as audio:
             audio.setparams((1, 2, 44100, 0, "NONE", ""))
@@ -568,7 +568,7 @@ class Studio(unittest.TestCase):
         self.assertEqual((info["left_ms"], info["right_ms"]), (167, 241))
         self.assertEqual((info["chorus"], info["reverb"]), ("Astral Chorus", "Off"))
         self.assertFalse(list(self.cwd.glob("*.aims")))
-        dest = self.cwd / "CafÃ© â€“ Ã©ditable.aims"
+        dest = self.cwd / "Café – éditable.aims"
         self.cli(*opts, "--out", dest)
         original = dest.read_bytes()
         self.cli(*opts, "--out", dest, code=3)
@@ -1522,7 +1522,7 @@ class Studio(unittest.TestCase):
     def test_example(self):
         ops = self.cli("operations")["example"]
         (self.cwd / "input.json").write_text(json.dumps(ops), encoding="utf-8-sig")
-        dest = "DÃ©mo 01.aims"
+        dest = "Démo 01.aims"
         data = self.cli("create", "--ops", "input.json", "--out", dest)
         self.assertEqual((data["notes"], data["sections"]), (6, 2))
         doc = self.cli("inspect", dest, "--raw")["project"]
@@ -1561,7 +1561,7 @@ class Studio(unittest.TestCase):
 
     def test_state_and_preroll(self):
         self.create(preset="Velvet neck")
-        self.assertEqual(self.cli("inspect", "test.aims")["tracks"][0]["name"], "Guitare Ã©tÃ©")
+        self.assertEqual(self.cli("inspect", "test.aims")["tracks"][0]["name"], "Guitare été")
         self.cli("edit", "test.aims", "--ops", "-", "--out", "changed.aims",
                  ops=[dict(op="preset", track=0, preset=9)])
         self.cli("edit", "changed.aims", "--ops", "-", "--out", "recalled.aims",
