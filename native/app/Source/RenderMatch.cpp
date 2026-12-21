@@ -2398,7 +2398,9 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
                 levels.measure(a,part,sample,gain,objective,segments);
                 const auto dynamics=levels.edits(sample,false);
                 auditionEdit(sample,dynamics,.000036);
-                const auto tuned=levels.edits(sample,true);
+                auto tuned=levels.edits(sample,true);
+                // The measured oscillator already includes the kick pitch.
+                if(sample.adjustments.count("Kick Synth Mix"))tuned.erase("Bassdrum C Tune");
                 if(tuned!=dynamics)auditionEdit(sample,tuned,.00023);
                 if(count==1 && !options.requested.custom && options.requested.program<0 &&
                    dry.error>.092 && part.confidence>.55f && !sample.response.recipe)
@@ -2408,15 +2410,22 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
                     auditionEdit(sample,kit,.0016);
                 }
             };
+            const auto originals=variants.size();
             tune(winner,dry.gain[i]);
-            // Give a strongly identified kit an equivalent chance to
-            // match the mix with its own pad gains, pitch and panorama.
-            if(dry.indices[i]!=0 && part.confidence>.67f && programFamily(variants.front().program)==pads)
+            // An unbalanced factory snare can cost a kit the comparison
+            // even when its kick follows the measured pitch drop. Give that
+            // performance and the strongest kit the same pad-level audition.
+            for(size_t j=0;j<originals;++j)
             {
+                if(j==dry.indices[i])continue;
+                const auto& sample=variants[j];
+                const bool identified=j==0 && part.confidence>.67f && programFamily(sample.program)==pads;
+                const bool swept=sample.performance && sample.adjustments.count("Kick Synth Mix");
+                if(!identified && !swept)continue;
                 auto pick=dry.indices;
-                pick[i]=0;
+                pick[i]=j;
                 const auto alternate=balance(objective,trials,pick);
-                tune(variants.front(),alternate.gain[i]);
+                tune(sample,alternate.gain[i]);
             }
             if((options.instrument<0 || options.instrument==pads) && options.requested.program<0 && dry.error>.012)
             {
