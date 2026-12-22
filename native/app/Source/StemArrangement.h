@@ -964,9 +964,8 @@ inline bool rebuild(Estimate& result,const juce::File& input,ImportTiming timing
         });
     if(choirLayer)result.separationNote+=" Restored a pitched choir layer from sustained chords in the mix.";
     writeArrangement(result,combined,settings,requested,scene,levels,choirLayer?mix:target,
-                     choirLayer?selected.original:selection.original,[&](double p){
-        progress(fn,.858+.032*p,"Balancing the reconstructed instruments against the original mix");
-    },effects);
+                     choirLayer?selected.original:selection.original,fn,.858,
+                     "Balancing the reconstructed instruments against the original mix",effects);
     progress(fn,.90,"Building editable tracks");
     return true;
 }

@@ -1,5 +1,5 @@
 #pragma once
-#include "AnalysisThread.h"
+#include "../../analysis/OfflineWorkers.h"
 
 // Used only on the offline analysis worker. The ordinary scalar path also
 // builds on ARM and on x86 machines without OS support for YMM registers.
@@ -115,84 +115,18 @@ private:
 // join at each stage. Progress, reductions and plugin calls remain serial.
 class AnalysisWorkers
 {
-    static constexpr unsigned extra=3;
-    std::array<AnalysisThread,extra> workers;
-    std::array<std::exception_ptr,extra+1> failures{};
-    unsigned active=0;
-    std::atomic<unsigned> epoch{0},remaining{0};
-    std::atomic<int> next{0};
-    int count=0;
-    std::function<void(int)> job;
-
-    void process(unsigned lane)
-    {
-        try
-        {
-            constexpr int block=12;
-            for(;;)
-            {
-                const auto start=next.fetch_add(block,std::memory_order_relaxed);
-                if(start>=count)return;
-                const auto limit=std::min(count,start+block);
-                for(int i=start;i<limit;++i)job(i);
-            }
-        }
-        catch(...)
-        {
-            failures[lane]=std::current_exception();
-            next.store(count);
-        }
-    }
+    mutagen::OfflineWorkers<4,12> workers;
 public:
     explicit AnalysisWorkers(int frames)
-    {
-        if(frames<48)return;
-        const auto n=std::clamp(std::thread::hardware_concurrency()/3,1u,extra+1);
-        for(unsigned k=0;k+1<n;++k)
-        {
-            try
-            {
-                workers[k]=AnalysisThread([this,k]{
-                    unsigned previous=0;
-                    for(;;)
-                    {
-                        epoch.wait(previous);
-                        previous=epoch.load();
-                        if(!job)return;
-                        process(k);
-                        if(remaining.fetch_sub(1)==1)remaining.notify_one();
-                    }
-                });
-                ++active;
-            }
-            catch(const std::system_error&){break;}
-        }
-    }
-    ~AnalysisWorkers()
-    {
-        job={};
-        ++epoch;
-        epoch.notify_all();
-        for(unsigned k=0;k<active;++k)workers[k].join();
-    }
+        : workers(frames<48 ? 1u : std::thread::hardware_concurrency()/3) {}
 
     template<class Function>
     void each(int n,Function fn)
     {
-        if(!active || n<48)
-        {
+        if(n<48)
             for(int i=0;i<n;++i)fn(i);
-            return;
-        }
-        job=fn;
-        count=n;
-        next=0;
-        remaining=active;
-        ++epoch;
-        epoch.notify_all();
-        process(extra);
-        while(const auto pending=remaining.load())remaining.wait(pending);
-        for(auto& error:failures)if(error)std::rethrow_exception(error);
+        else
+            workers.each(n,std::move(fn));
     }
 };
 } // namespace aims::rebuild::performance

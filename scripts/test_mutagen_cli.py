@@ -20,6 +20,7 @@ class Studio(unittest.TestCase):
         p = subprocess.run([EXE, "--json", *map(str, args)], cwd=self.cwd,
                            input=stdin.encode(), capture_output=True, timeout=120)
         self.assertEqual(p.returncode, code, (args, p.stdout[:600], p.stderr[:600]))
+        self.stderr = p.stderr.decode("utf8", errors="replace")
         result = json.loads(p.stdout)
         self.assertEqual(result["schema"], 1)
         self.assertEqual(result["ok"], code == 0)
@@ -347,7 +348,14 @@ class Studio(unittest.TestCase):
             fp.setparams((1, 2, rate, 0, "NONE", ""))
             fp.writeframes(samples.tobytes())
         with patch.dict(os.environ, MUTAGEN_PAD_LIBRARY=str(self.cwd / "empty")):
-            result = self.cli("rebuild", "accent.wav", "--separation", "off", "--out", "accent.aims")
+            result = self.cli("rebuild", "accent.wav", "--separation", "off", "--out", "accent.aims", "--progress")
+            import re
+            stages = self.stderr
+            portions = [float(x) for x in re.findall(r"\d+\.\d+s ([\d.]+)% ", stages)]
+            self.assertEqual(portions, sorted(portions))
+            self.assertIn("70.0% Checking the initial balance  0:00 / 0:09", stages)
+            self.assertIn("Checking snare and hi-hats", stages)
+            self.assertIn("94.0% Finishing mix checks", stages)
             project = self.cli("inspect", "accent.aims", "--raw")["project"]
         check = result["render_feedback"]["kit_transients"]
         self.assertTrue(check["accepted"], check)
@@ -1550,6 +1558,11 @@ class Studio(unittest.TestCase):
                    dict(op="fx", track=0, chain=[{"id": "AI Piano"}])]:
             msg = self.cli("edit", "test.aims", "--ops", "-", "--out", "bad.aims", ops=[change, op], code=4)
             self.assertIn("ops[1]", msg)
+        for point, reason in [([0.5, 0], "tick must be an integer"), ([0, "1"], "value must be a number"),
+                              ([0, 1.01], "value must be a number"), ([0], "Expected [tick,value]")]:
+            op = dict(op="automation", track=0, target="pan", points=[point])
+            msg = self.cli("edit", "test.aims", "--ops", "-", "--out", "bad.aims", ops=[op], code=4)
+            self.assertIn(reason, msg)
         self.cli("create", "--ops", "-", "--out", "bad.aims", ops="[{", code=4)
         self.assertFalse((self.cwd / "bad.aims").exists())
         self.assertEqual((self.cwd / "test.aims").read_bytes(), old)
@@ -1624,6 +1637,28 @@ class Studio(unittest.TestCase):
         self.assertEqual(self.pcm("solo.wav"), self.pcm("stems/000.wav"))
         self.cli("stems", "duo.aims", "--out", "stems", code=3)
         self.assertFalse(list(self.cwd.glob(".mutagen-*")))
+
+    def test_parallel_offline_mix(self):
+        import os
+        from unittest.mock import patch
+        # Several instances of the same synth with independent MIDI, insert
+        # tails, faders and a shared nonlinear master. End off a block boundary.
+        ops = []
+        for i in range(5):
+            ops.extend([
+                dict(op="track", instrument="AI Piano", preset=i % 2),
+                dict(op="pattern", id=str(i), track=i,
+                     notes=[[i*31, 311, 50+i, 88], [482+i, 133, 62+i, 106]]),
+                dict(op="automation", track=i, target="volume", points=[[0, .2], [600+i, .57]]),
+                dict(op="automation", track=i, target="vsti_parameter:Cutoff", points=[[0, 34+i], [490, 94-i]]),
+                dict(op="fx", track=i, chain=[dict(id="AI Delay", values={"FX Mix": 20+i})])])
+        ops.append(dict(op="fx", track="master", chain=[dict(id="AI Compressor", preset="Bus glue")]))
+        self.cli("create", "--ops", "-", "--out", "multi.aims", ops=ops)
+        for workers in (1, 2, 8):
+            with patch.dict(os.environ, MUTAGEN_RENDER_THREADS=str(workers)):
+                self.cli("render", "multi.aims", "--rate", 44100, "--end", 1201, "--out", f"{workers}.wav",
+                         "--check-signal")
+            self.assertEqual(self.pcm("1.wav"), self.pcm(f"{workers}.wav"))
 
     def test_insert_and_overload(self):
         self.create()

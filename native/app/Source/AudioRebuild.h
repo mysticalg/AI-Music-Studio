@@ -533,7 +533,14 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
 {
     // A newly discovered layer can introduce an extra pass while the
     // progress window is open. Preserve cancellation on every callback.
-    if(fn)fn=[callback=fn,furthest=0.](double p,const String& stage)mutable{
+    if(fn)fn=[callback=fn,furthest=0.,mix=needsMixCheck(settings)](double p,const String& stage)mutable{
+        if(mix)
+        {
+            // Leave 24% of the bar for listening to the reconstructed mix.
+            if(p<=mixCheckStart)p=.70*p/mixCheckStart;
+            else if(p<=mixCheckEnd)p=.70+.24*(p-mixCheckStart)/(mixCheckEnd-mixCheckStart);
+            else p=.94+.06*(p-mixCheckEnd)/(1.-mixCheckEnd);
+        }
         furthest=std::max(furthest,limit(p));
         return callback(furthest,stage);
     };
@@ -632,9 +639,8 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             observations.timbre={};
             observations.series={};
             observations.image={};
-            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,&signal,[&](double p){
-                progress(fn,.66+.23*p,"Matching the string section to the original dynamics");
-            });
+            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,&signal,
+                             fn,.66,"Matching the string section to the original dynamics");
             progress(fn,.90,"Building editable string parts");
             return result;
         }
@@ -734,9 +740,8 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             performance::matchSustains(signal,observations,selected,arrangement,[&](double p){
                 progress(fn,.81+.03*p,"Checking held chords and short attacks against the recording");
             });
-            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,&signal,[&](double p){
-                progress(fn,.84+.05*p,"Matching the rendered mix and expression");
-            });
+            writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,&signal,
+                             fn,.84,"Matching the rendered mix and expression");
             if(melody.compared && result.feedback.getDynamicObject())
                 result.feedback.getDynamicObject()->setProperty("sustained_melody",object({
                     {"before",melody.original},{"trial",melody.revised},{"pitch_fit",melody.pitch},

@@ -55,17 +55,24 @@ inline String str(const var& v, String field)
     return v.toString();
 }
 
-inline double number(const var& v, String field, double lo, double hi)
+// Dense automation is validated for every mix check. Only allocate and
+// format diagnostics if a value fails validation.
+inline double number(const var& v, StringRef field, double lo, double hi)
 {
-    require((v.isInt() || v.isInt64() || v.isDouble()) && (double)v >= lo && (double)v <= hi,
-            field + " must be a number in [" + String(lo) + ", " + String(hi) + "]");
-    return (double)v;
+    if (v.isInt() || v.isInt64() || v.isDouble())
+    {
+        const double n = (double)v;
+        if (n >= lo && n <= hi)
+            return n;
+    }
+    throw Failure{4, String(field) + " must be a number in [" + String(lo) + ", " + String(hi) + "]"};
 }
 
-inline int integer(const var& v, String field, int lo = 0, int hi = 100000000)
+inline int integer(const var& v, StringRef field, int lo = 0, int hi = 100000000)
 {
-    double n = number(v, field, lo, hi);
-    require(std::floor(n) == n, field + " must be an integer");
+    const double n = number(v, field, lo, hi);
+    if (std::floor(n) != n)
+        throw Failure{4, String(field) + " must be an integer"};
     return (int)n;
 }
 

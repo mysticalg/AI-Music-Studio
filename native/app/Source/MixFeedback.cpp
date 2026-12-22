@@ -84,6 +84,7 @@ struct ReleaseSession
 // thread. The audio loop is cancellable even during a long project.
 Frames playback(const Operations& ops,int count,const Report& progress,StrokeBands* strokes=nullptr)
 {
+    if(progress)progress(0.);
     std::unique_ptr<NativeVstHostSession,ReleaseSession> renderer;
     juce::MessageManager::callSync([&]
     {
@@ -921,7 +922,7 @@ void correct(Operations& ops,const Correction& delta,double bpm,bool width,bool 
 } // namespace
 
 var matchMix(Operations& ops,const performance::Analysis& target,const performance::Arrangement& parts,
-             const performance::Signal* reference,double bpm,bool width,const Report& report)
+             const performance::Signal* reference,double bpm,bool width,const MixReport& report)
 {
     const int frames=int(target.spectrum.size());
     if(frames<12 || bpm<20 || !std::isfinite(bpm))return {};
@@ -937,7 +938,21 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
             return key==38 || key==39 || key==40 || key==42 || key==43;
         })>=24;
     const double passes=3.+int(snare)+int(kit>=0)+int(detail);
-    Meter first(playback(ops,frames,[&](double f){if(report)report(f/passes);}));
+    // Some candidates are skipped. Show the position within the actual
+    // render instead of promising a fixed number of passes.
+    const auto pass=[&](double index,const char* name) -> Report
+    {
+        if(!report)return {};
+        return [&,index,name](double f)
+        {
+            const auto time=[](int seconds)
+            {
+                return String(seconds/60)+":"+String(seconds%60).paddedLeft('0',2);
+            };
+            report((index+f)/passes,String(name)+"  "+time(int(f*frames/50))+" / "+time(frames/50));
+        };
+    };
+    Meter first(playback(ops,frames,pass(0,"Checking the initial balance")));
     if(first.level.size()!=original.level.size() || !(first.total()>small))return {};
     const auto before=compare(original,first,available);
     var info(new juce::DynamicObject());
@@ -950,7 +965,7 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
     Operations attempt;
     for(const auto& op:ops)attempt.add(op.clone());
     correct(attempt,Correction(original,first,available),bpm,width,parts.adagio);
-    Meter second(playback(attempt,frames,[&](double f){if(report)report((1.+f)/passes);}));
+    Meter second(playback(attempt,frames,pass(1,"Checking level and EQ changes")));
     if(second.level.size()!=original.level.size() || !(second.total()>small))return info;
     const auto after=compare(original,second,available);
     set(info,"trial",after.describe());
@@ -973,7 +988,7 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
         const int count=attack.apply(strikes);
         if(count>0)
         {
-            Meter third(playback(strikes,frames,[&](double f){if(report)report((2.+f)/passes);}));
+            Meter third(playback(strikes,frames,pass(2,"Checking note attacks")));
             if(third.level.size()==original.level.size() && third.total()>small)
             {
                 const auto candidate=compare(original,third,available);
@@ -1007,7 +1022,7 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
         const int count=tuning.apply(changes,parts,original,kept,bpm);
         if(count>0)
         {
-            Meter adjusted(playback(changes,frames,[&](double f){if(report)report((3.+f)/passes);}));
+            Meter adjusted(playback(changes,frames,pass(3,"Checking snare balance")));
             if(adjusted.level.size()==original.level.size() && adjusted.total()>small)
             {
                 const auto candidate=compare(original,adjusted,available);
@@ -1041,9 +1056,8 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
         if(count>=6 && accents.hits.size()>=16)
         {
             StrokeBands played;
-            const Meter adjusted(playback(trial,frames,[&](double f){
-                if(report)report((passes-1.-int(detail)+f)/passes);
-            },detail?&played:nullptr));
+            const Meter adjusted(playback(trial,frames,pass(passes-1.-int(detail),"Checking drum accents"),
+                                          detail?&played:nullptr));
             if(adjusted.level.size()==original.level.size() && adjusted.total()>small)
             {
                 const auto candidate=compare(original,adjusted,available);
@@ -1069,14 +1083,12 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
                     set(info,"accepted",true);
                     if(detail)
                         refineStrokes(ops,kit,parts.lines[kit],bpm,*reference,played,original,adjusted,
-                                      available,candidate,improved,info,[&](double f){
-                            if(report)report((passes-1.+f)/passes);
-                        });
+                                      available,candidate,improved,info,pass(passes-1.,"Checking snare and hi-hats"));
                 }
             }
         }
     }
-    if(report)report(1.);
+    if(report)report(1.,"Finishing mix checks");
     return info;
 }
 } // namespace aims::rebuild

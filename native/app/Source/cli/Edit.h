@@ -73,11 +73,15 @@ inline void notes(MidiPattern& pattern, const var& rows)
 template <class Lane> void readPoints(Lane& lane, const var& values, double lo, double hi)
 {
     lane.clear();
-    for (auto& pair : list(values, "points"))
+    const auto& points = list(values, "points");
+    lane.reserve(size_t(points.size()));
+    for (auto& pair : points)
     {
-        require(pair.isArray() && pair.size() == 2, "Expected [tick,value]");
+        if (!pair.isArray() || pair.size() != 2)
+            throw Failure{4, "Expected [tick,value]"};
         int tick = integer(pair[0], "tick");
-        require(lane.empty() || tick > lane.back().tick, "Point ticks must be strictly increasing");
+        if (!lane.empty() && tick <= lane.back().tick)
+            throw Failure{4, "Point ticks must be strictly increasing"};
         lane.push_back({tick, number(pair[1], "value", lo, hi)});
     }
 }
@@ -286,7 +290,7 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
         readPoints(lane.points, op["points"], lo, hi);
         std::erase_if(t.automationLanes, [&](auto& l) { return l.target.equalsIgnoreCase(lane.target); });
         if (!lane.points.empty())
-            t.automationLanes.push_back(lane);
+            t.automationLanes.push_back(std::move(lane));
         return;
     }
     require(t.trackType == "instrument", "Expected instrument track");

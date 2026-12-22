@@ -19,6 +19,12 @@ inline int sourceIndex(String name)
     if(index<0)throw std::runtime_error("Unknown source. Use auto, solo, drums or a bundled instrument name.");
     return index;
 }
+inline bool automaticInserts(const Settings& settings)
+{
+    return settings.chorus==fingerprint::automatic && settings.space==fingerprint::automatic &&
+        settings.delay==fingerprint::automatic && settings.phaser==fingerprint::automatic &&
+        settings.flanger==fingerprint::automatic && settings.dynamics==fingerprint::automatic;
+}
 inline performance::Selection sourceSelection(const Settings& settings,double bpm)
 {
     performance::Selection s;
@@ -32,9 +38,7 @@ inline performance::Selection sourceSelection(const Settings& settings,double bp
     s.harmony=settings.harmony;
     s.drums=settings.drums;
     s.audition=settings.audition;
-    s.autoInserts=settings.chorus==fingerprint::automatic && settings.space==fingerprint::automatic &&
-        settings.delay==fingerprint::automatic && settings.phaser==fingerprint::automatic &&
-        settings.flanger==fingerprint::automatic && settings.dynamics==fingerprint::automatic;
+    s.autoInserts=automaticInserts(settings);
     return s;
 }
 inline bool preferPulse(const performance::Arrangement& a, const Estimate& result)
@@ -108,10 +112,18 @@ inline void identifyEffects(Settings& settings,const fingerprint::Fingerprint& s
         settings.chorus=fingerprint::off;
 }
 
+inline bool needsMixCheck(const Settings& requested)
+{
+    return requested.audition && requested.source==0 && !requested.tone.custom &&
+           automaticInserts(requested);
+}
+
+constexpr double mixCheckStart=.87, mixCheckEnd=.89;
 inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settings settings,
                              const Settings& requested,const fingerprint::Fingerprint& mixScene,
                              const std::vector<fingerprint::Frame>& mixLevels,const performance::Analysis& analysis,
-                             const performance::Signal* reference,const performance::Report& report,const StemEffects& effects={})
+                             const performance::Signal* reference,const Progress& fn,double start,
+                             const String& label,const StemEffects& effects={})
 {
     using namespace performance;
     using fingerprint::automatic;
@@ -307,10 +319,11 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
         result.instruments.add(entry);
     }
     expect(result.notes>0,"No clear notes or drum hits detected.");
-    const bool verify=settings.audition && sourceSelection(requested,result.bpm).autoInserts &&
-                      a.similarity>0.f && settings.source==0 && !requested.tone.custom;
+    const bool verify=needsMixCheck(requested) && a.similarity>0.f;
     if(settings.audition)
-        performance::master(analysis,a,[&](double p){if(report)report(verify?.42*p:p);});
+        performance::master(analysis,a,[&](double p){
+            progress(fn,start+((verify?mixCheckStart:mixCheckEnd)-start)*p,label);
+        });
     result.similarity=a.similarity;
     for(int i=0;i<result.tracks;++i)
     {
@@ -360,8 +373,8 @@ inline void writeArrangement(Estimate& result,performance::Arrangement& a,Settin
     ops.add(object({{"op","range"},{"start",0},{"end",length}}));
     if(verify)
     {
-        result.feedback=matchMix(ops,analysis,a,reference,result.bpm,settings.masterWidth,[&](double p){
-            if(report)report(.42+.58*p);
+        result.feedback=matchMix(ops,analysis,a,reference,result.bpm,settings.masterWidth,[&](double p,const String& message){
+            progress(fn,mixCheckStart+(mixCheckEnd-mixCheckStart)*p,message);
         });
         if(bool(result.feedback["accepted"]))
             for(auto& op:ops)

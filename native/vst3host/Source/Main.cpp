@@ -12,6 +12,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <juce_gui_extra/juce_gui_extra.h>
 #include "../../analysis/GrooveClock.h"
+#include "../../analysis/OfflineWorkers.h"
 #if JUCE_WINDOWS
 #include <windows.h>
 #include <crtdbg.h>
@@ -7240,7 +7241,8 @@ private:
 
     void processAudioEngineEffectChain(std::vector<AudioEngineTrack::EffectSlot>& fxChain,
                                        bool bypassed,
-                                       juce::AudioBuffer<float>& stereoBuffer)
+                                       juce::AudioBuffer<float>& stereoBuffer,
+                                       juce::MidiBuffer& midi, juce::AudioBuffer<float>& processBuffer)
     {
         if (bypassed || fxChain.empty() || stereoBuffer.getNumSamples() <= 0)
             return;
@@ -7257,8 +7259,8 @@ private:
             if (plugin->getTotalNumInputChannels() == 2 && plugin->getTotalNumOutputChannels() == 2
                 && plugin->getMainBusNumInputChannels() == 2 && plugin->getMainBusNumOutputChannels() == 2)
             {
-                audioEngine.effectMidi.clear();
-                plugin->processBlock(stereoBuffer, audioEngine.effectMidi);
+                midi.clear();
+                plugin->processBlock(stereoBuffer, midi);
                 continue;
             }
 
@@ -7266,26 +7268,20 @@ private:
                 2,
                 juce::jmax(plugin->getTotalNumInputChannels(), plugin->getTotalNumOutputChannels())
             );
-            auto& processBuffer = audioEngine.effectScratch;
             processBuffer.setSize(channelCount, stereoBuffer.getNumSamples(), false, false, true);
             processBuffer.clear();
             copyStereoBufferToPluginInput(*plugin, processBuffer, stereoBuffer);
 
-            auto& midi = audioEngine.effectMidi;
             midi.clear();
             plugin->processBlock(processBuffer, midi);
             extractPluginOutputToStereo(*plugin, processBuffer, stereoBuffer);
         }
     }
 
-    void processAudioEngineEffectChain(AudioEngineTrack& track, juce::AudioBuffer<float>& stereoBuffer)
-    {
-        processAudioEngineEffectChain(track.fxChain, track.fxBypassed, stereoBuffer);
-    }
-
     void processAudioEngineMasterEffectChain(juce::AudioBuffer<float>& stereoBuffer)
     {
-        processAudioEngineEffectChain(audioEngine.masterFxChain, audioEngine.masterFxBypassed, stereoBuffer);
+        processAudioEngineEffectChain(audioEngine.masterFxChain, audioEngine.masterFxBypassed,
+                                      stereoBuffer, audioEngine.effectMidi, audioEngine.effectScratch);
     }
 
     void processAudioEngineSharedFxBus(AudioEngineSharedFxBus& bus, juce::AudioBuffer<float>& stereoBuffer)
@@ -7485,6 +7481,33 @@ private:
         track.blockMidi.ensureSize(32768 + track.notes.size() * 20 + track.controllerEvents.size() * 10);
     }
 
+    void prepareOfflineWorkers()
+    {
+        if (!offlineRender) return;
+        offlineWorkers.reset();
+        const unsigned tracks = static_cast<unsigned>(audioEngine.tracks.size());
+        if (tracks < 2) return;
+        const auto cores = std::thread::hardware_concurrency();
+        const auto setting = juce::SystemStats::getEnvironmentVariable("MUTAGEN_RENDER_THREADS", {}).getIntValue();
+        const unsigned threads = juce::jmin(tracks, setting > 0 ? static_cast<unsigned>(setting) : cores / 2);
+        if (threads < 2) return;
+
+        // Only the bundled processors have been tested with concurrent
+        // instances. Keep sessions with external VSTs on the original path.
+        const auto external = [](const auto& plugin)
+        {
+            return plugin && plugin->getPluginDescription().manufacturerName != "AI Music Studio";
+        };
+        for (auto& track : audioEngine.tracks)
+        {
+            if (external(track.plugin)) return;
+            for (auto& slot : track.fxChain)
+                if (external(slot.plugin)) return;
+        }
+        offlineTracks.reserve(tracks);
+        offlineWorkers = std::make_unique<TrackWorkers>(threads);
+    }
+
     void prepareEngineScratch()
     {
         const int frames = juce::jmax(1, currentBlockSize);
@@ -7540,6 +7563,7 @@ private:
         audioEngine.effectScratch.setSize(maxChannels, frames, false, false, true);
         audioEngine.effectChannels = maxChannels;
         audioEngine.effectMidi.ensureSize(4096);
+        prepareOfflineWorkers();
     }
 
     void prepareAudioEngineForPlayback()
@@ -8809,6 +8833,89 @@ private:
 
             velocityPreview.beginBlock();
             const bool analysing = analyser.begin(chunkSamples,juce::roundToInt(sampleRate));
+            const auto processStrip = [this](int index)
+            {
+                auto& track = audioEngine.tracks[static_cast<size_t>(index)];
+                if (track.kind == AudioEngineTrackKind::instrument)
+                {
+                    auto* plugin = track.plugin.get();
+                    const auto pluginProcessStartMicros = runtimeProfiler().isEnabled() ? profileNowMicroseconds() : 0;
+                    plugin->processBlock(track.processBuffer, track.blockMidi);
+                    if (pluginProcessStartMicros > 0)
+                        runtimeProfiler().addSample(HostProfileSection::processAudioEnginePluginBlock,
+                                                    profileNowMicroseconds() - pluginProcessStartMicros);
+                    extractPluginOutputToStereo(*plugin, track.processBuffer, track.stereoBuffer);
+                }
+                const auto fxStartMicros = runtimeProfiler().isEnabled() ? profileNowMicroseconds() : 0;
+                // The instrument output has been copied to stereoBuffer.
+                // Reuse its private scratch for inserts, never a shared bus.
+                processAudioEngineEffectChain(track.fxChain, track.fxBypassed, track.stereoBuffer,
+                    offlineWorkers ? track.blockMidi : audioEngine.effectMidi,
+                    offlineWorkers ? track.processBuffer : audioEngine.effectScratch);
+                if (fxStartMicros > 0)
+                    runtimeProfiler().addSample(HostProfileSection::processAudioEngineFxChain,
+                                                profileNowMicroseconds() - fxStartMicros);
+            };
+
+            // Fader automation uses a shared tick cache. Sum into buses and
+            // the master in project order to retain the exact floating-point mix.
+            const auto mixStrip = [&](int monitorIndex)
+            {
+                auto& track = audioEngine.tracks[static_cast<size_t>(monitorIndex)];
+                const auto mixStartMicros = runtimeProfiler().isEnabled() ? profileNowMicroseconds() : 0;
+                applyAudioEngineTrackMixAutomation(audioEngine, track, track.stereoBuffer, chunkStartFrame, sampleRate);
+                if (mixStartMicros > 0)
+                    runtimeProfiler().addSample(HostProfileSection::processAudioEngineMixAutomation,
+                                                profileNowMicroseconds() - mixStartMicros);
+                const float target = track.audible ? 1.0f : 0.0f;
+                if (track.audibleGain != target)
+                {
+                    const int ramp = juce::jmin(32, chunkSamples);
+                    track.stereoBuffer.applyGainRamp(0, ramp, track.audibleGain, target);
+                    if (!track.audible && chunkSamples > ramp)
+                        track.stereoBuffer.clear(ramp, chunkSamples - ramp);
+                    track.audibleGain = target;
+                }
+                track.peakLevel = peakLevelForBuffer(track.stereoBuffer);
+                if (analysing) analyser.addTrack(monitorIndex,track.stereoBuffer);
+                if (track.kind == AudioEngineTrackKind::instrument && track.livePreviewTailActive)
+                {
+                    if (track.livePreviewActiveNotes <= 0)
+                    {
+                        if (track.peakLevel <= 1.0e-4f)
+                            ++track.livePreviewTailSilentBlocks;
+                        else
+                            track.livePreviewTailSilentBlocks = 0;
+
+                        if (track.livePreviewTailSilentBlocks >= 6 && track.livePreviewMessages.isEmpty())
+                        {
+                            track.livePreviewTailActive = false;
+                            track.livePreviewTailSilentBlocks = 0;
+                        }
+                    }
+                    else
+                    {
+                        track.livePreviewTailSilentBlocks = 0;
+                    }
+                }
+                tailPeakLevel = juce::jmax(tailPeakLevel, track.peakLevel);
+                const auto sharedFxBusIndex = track.busIndex;
+                if (juce::isPositiveAndBelow(sharedFxBusIndex, static_cast<int>(sharedFxBusBuffers.size())))
+                {
+                    sharedFxBusBuffers[static_cast<size_t>(sharedFxBusIndex)].addFrom(0, 0, track.stereoBuffer, 0, 0, chunkSamples);
+                    sharedFxBusBuffers[static_cast<size_t>(sharedFxBusIndex)].addFrom(1, 0, track.stereoBuffer, 1, 0, chunkSamples);
+                }
+                else if (track.busIndex != -2 && &track != key)
+                {
+                    buffer.addFrom(0, sampleOffset, track.stereoBuffer, 0, 0, chunkSamples);
+                    buffer.addFrom(1, sampleOffset, track.stereoBuffer, 1, 0, chunkSamples);
+                }
+            };
+
+            // The calling thread owns MIDI chase, parameter changes and
+            // the transport. Only independent DSP within this block can run
+            // together. Finish every track before advancing the clock.
+            if (offlineWorkers) offlineTracks.clear();
             int monitorIndex = -1;
             for (auto& track : audioEngine.tracks)
             {
@@ -8895,72 +9002,26 @@ private:
 
                     if (transportRunning)
                         applyAudioEngineTrackParameterAutomation(track, musicalTick);
-                    const auto pluginProcessStartMicros = runtimeProfiler().isEnabled() ? profileNowMicroseconds() : 0;
-                    plugin->processBlock(track.processBuffer, midi);
-                    if (pluginProcessStartMicros > 0)
-                        runtimeProfiler().addSample(HostProfileSection::processAudioEnginePluginBlock,
-                                                    profileNowMicroseconds() - pluginProcessStartMicros);
-                    extractPluginOutputToStereo(*plugin, track.processBuffer, track.stereoBuffer);
                 }
+                else if (transportRunning)
+                    renderAudioEngineTrackClips(track, chunkStartFrame, chunkSamples);
+
+                if (offlineWorkers)
+                    offlineTracks.push_back(monitorIndex);
                 else
                 {
-                    if (transportRunning)
-                        renderAudioEngineTrackClips(track, chunkStartFrame, chunkSamples);
+                    processStrip(monitorIndex);
+                    mixStrip(monitorIndex);
                 }
-
-                const auto fxStartMicros = runtimeProfiler().isEnabled() ? profileNowMicroseconds() : 0;
-                processAudioEngineEffectChain(track, track.stereoBuffer);
-                if (fxStartMicros > 0)
-                    runtimeProfiler().addSample(HostProfileSection::processAudioEngineFxChain,
-                                                profileNowMicroseconds() - fxStartMicros);
-                const auto mixStartMicros = runtimeProfiler().isEnabled() ? profileNowMicroseconds() : 0;
-                applyAudioEngineTrackMixAutomation(audioEngine, track, track.stereoBuffer, chunkStartFrame, sampleRate);
-                if (mixStartMicros > 0)
-                    runtimeProfiler().addSample(HostProfileSection::processAudioEngineMixAutomation,
-                                                profileNowMicroseconds() - mixStartMicros);
-                const float target = track.audible ? 1.0f : 0.0f;
-                if (track.audibleGain != target)
+            }
+            if (offlineWorkers)
+            {
+                offlineWorkers->each(static_cast<int>(offlineTracks.size()), [&](int task)
                 {
-                    const int ramp = juce::jmin(32, chunkSamples);
-                    track.stereoBuffer.applyGainRamp(0, ramp, track.audibleGain, target);
-                    if (!track.audible && chunkSamples > ramp)
-                        track.stereoBuffer.clear(ramp, chunkSamples - ramp);
-                    track.audibleGain = target;
-                }
-                track.peakLevel = peakLevelForBuffer(track.stereoBuffer);
-                if (analysing) analyser.addTrack(monitorIndex,track.stereoBuffer);
-                if (track.kind == AudioEngineTrackKind::instrument && track.livePreviewTailActive)
-                {
-                    if (track.livePreviewActiveNotes <= 0)
-                    {
-                        if (track.peakLevel <= 1.0e-4f)
-                            ++track.livePreviewTailSilentBlocks;
-                        else
-                            track.livePreviewTailSilentBlocks = 0;
-
-                        if (track.livePreviewTailSilentBlocks >= 6 && track.livePreviewMessages.isEmpty())
-                        {
-                            track.livePreviewTailActive = false;
-                            track.livePreviewTailSilentBlocks = 0;
-                        }
-                    }
-                    else
-                    {
-                        track.livePreviewTailSilentBlocks = 0;
-                    }
-                }
-                tailPeakLevel = juce::jmax(tailPeakLevel, track.peakLevel);
-                const auto sharedFxBusIndex = track.busIndex;
-                if (juce::isPositiveAndBelow(sharedFxBusIndex, static_cast<int>(sharedFxBusBuffers.size())))
-                {
-                    sharedFxBusBuffers[static_cast<size_t>(sharedFxBusIndex)].addFrom(0, 0, track.stereoBuffer, 0, 0, chunkSamples);
-                    sharedFxBusBuffers[static_cast<size_t>(sharedFxBusIndex)].addFrom(1, 0, track.stereoBuffer, 1, 0, chunkSamples);
-                }
-                else if (track.busIndex != -2 && &track != key)
-                {
-                    buffer.addFrom(0, sampleOffset, track.stereoBuffer, 0, 0, chunkSamples);
-                    buffer.addFrom(1, sampleOffset, track.stereoBuffer, 1, 0, chunkSamples);
-                }
+                    const juce::ScopedNoDenormals noDenormals;
+                    processStrip(offlineTracks[static_cast<size_t>(task)]);
+                });
+                for (const int index : offlineTracks) mixStrip(index);
             }
 
             for (const auto busIndex : sharedFxBusProcessOrder)
@@ -9805,6 +9866,9 @@ private:
     // Serializes builders and format changes only. The audio callback never takes it.
     juce::CriticalSection graphBuilderLock;
     AudioEngineState audioEngine;
+    using TrackWorkers = mutagen::OfflineWorkers<8>;
+    std::unique_ptr<TrackWorkers> offlineWorkers;
+    std::vector<int> offlineTracks;
     std::vector<QueuedAudioEngineTrackParameterUpdate> pendingAudioEngineTrackParameterUpdates, retiredParameterUpdates, processingParameterUpdates;
 
     juce::Label pathLabel;

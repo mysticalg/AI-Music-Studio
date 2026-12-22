@@ -266,7 +266,7 @@ Peak, peak dBFS, RMS dBFS and over-full-scale sample counts come from float audi
 `--json` emits one UTF-8 JSON document on stdout. Check the process result, `schema` and `ok`. Allow additional fields within schema 1. Without the flag help is plain text, results are indented JSON and errors go to stderr.
 
 ```json
-{"schema":1,"ok":true,"data":{"version":"0.4.17","project_version":13}}
+{"schema":1,"ok":true,"data":{"version":"0.4.18","project_version":13}}
 ```
 
 ```json
@@ -311,3 +311,9 @@ python scripts/test_mutagen_cli.py "$bin\mutagen-cli.exe"
 On Windows and Linux keep the executable next to its matching `vsti` directory. On macOS keep the complete app bundle together. Add that directory's parent to PATH for persistent command access. The tests use Python's standard library, temporary files and the repository demos. The optional [Codex skill](skills/mutagen-cli/SKILL.md) can be copied into a Codex skills directory.
 
 Discovery follows the release roster in the pinned CMake sources. The CLI resolves named Studio bundles locally, including matching desktop paths under a `vsti` folder. It writes portable `@bundled/` rack references. External plugins, external-only plugin state, playback and live editing are outside this interface.
+
+## Offline rendering
+
+During a full automatic import, `rebuild --progress` shows the position in the song for each mix check. Each new check starts at the beginning of the song.
+
+Independent tracks with bundled instruments and inserts can render concurrently. The host keeps MIDI, insert order, sends and the master mix in playback order. Offline rendering defaults to half the logical processors, up to eight threads including the calling thread. Set `MUTAGEN_RENDER_THREADS=1` in the calling environment to compare a serial render. It also limits simultaneous instrument auditions, which use up to six threads for short comparisons and four for full passes with effects. Live playback keeps its regular audio thread.

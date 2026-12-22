@@ -16,7 +16,9 @@ Download an **.aims** file beside any song on the [demo player](https://mystical
 
 The installers are unsigned. The Mac app has an ad hoc signature and has not been notarized. Each package includes the instruments, effects and songs. [Installation instructions](GUIDE.md#install-mutagen)
 
-## Mutagen 0.4.17 · Audio To VST/Midi
+## Audio To VST/Midi
+
+The 0.4.18 source build can render independent tracks and their inserts in parallel during offline mix checks. The import window shows each check and its position in the song. The downloads above are for 0.4.17.
 
 In 0.4.17, **Auto** checks whether a bright overtone belongs to a held note before creating an extra melody. It can recover a bass line under a kick, separate a resonant filter sweep from a chord stab and refine snare and hi-hat attacks against the rendered mix. When a kick has a measurable pitch drop, Auto balances the factory pads before comparing kits. The resulting notes, envelopes and effects stay editable.
 
@@ -181,13 +183,13 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build_native_app.ps1 -Configu
 Portable ZIP:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.17
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_release.ps1 -ReleaseVersion v0.4.18
 ```
 
 Installer:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.17
+powershell -ExecutionPolicy Bypass -File .\scripts\build_windows_installer.ps1 -ReleaseVersion v0.4.18
 ```
 
 The Windows build includes 26 instruments, 213 programs, 46 recorded voices, 14 effects, ten editable songs, 12 embedded kit configurations and the 59-sample Studio Kit. The packaging output is a `Mutagen.exe` portable bundle plus a Windows installer.

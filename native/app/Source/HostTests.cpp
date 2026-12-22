@@ -1,5 +1,7 @@
 #include "NativeVstHostSession.h"
 #include "../../analysis/Monitor.h"
+#include "../../analysis/OfflineWorkers.h"
+#include <chrono>
 #include "../../vst3host/Source/InsertSnapshot.h"
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <iostream>
@@ -17,6 +19,40 @@ void check(bool ok,const String& message)
     if(!ok)throw std::runtime_error(message.toStdString());
 }
 void require(Result result) {check(result.wasOk(),result.getErrorMessage());}
+
+void checkOfflineWorkers()
+{
+    const auto owner=std::this_thread::get_id();
+    mutagen::OfflineWorkers<2> pool(2);
+    std::atomic<int> entered{0};
+    bool caught=false;
+    try
+    {
+        pool.each(2,[&](int){
+            ++entered;
+            const auto until=std::chrono::steady_clock::now()+std::chrono::seconds(3);
+            while(entered<2 && std::chrono::steady_clock::now()<until)
+                std::this_thread::yield();
+            if(std::this_thread::get_id()!=owner)throw std::runtime_error("worker failure");
+        });
+    }
+    catch(const std::runtime_error& e){caught=String(e.what())=="worker failure";}
+    check(caught && entered==2,"Failed to run concurrently and propagate the worker error");
+    for(int n=0;n<512;++n)
+    {
+        std::array<std::atomic<int>,23> hits{};
+        const int tasks=n%24;
+        pool.each(tasks,[&](int i){++hits.at(size_t(i));});
+        for(int i=0;i<23;++i)
+            check(hits[size_t(i)]==(i<tasks?1:0),"Missed or repeated offline job");
+    }
+    mutagen::OfflineWorkers<4,12> serial(1);
+    int next=0;
+    serial.each(32,[&](int i){
+        check(std::this_thread::get_id()==owner && i==next++,"Serial fallback changed order");
+    });
+    check(next==32,"Serial fallback missed work");
+}
 
 var inspect(const File& plugin)
 {
@@ -417,6 +453,7 @@ int main(int argc,char** argv)
         }
         if (argc>=2 && juce::String(argv[1])=="--edits")
         {
+            checkOfflineWorkers();
             checkEditing(argc==3 ? juce::File::getCurrentWorkingDirectory().getChildFile(juce::String::fromUTF8(argv[2])) : juce::File{});
             return 0;
         }

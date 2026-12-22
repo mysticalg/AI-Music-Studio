@@ -22,6 +22,9 @@
 #include "cli/Plugins.h"
 
 #include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <stdexcept>
 #include <cmath>
 #include <cstring>
 #include <future>
@@ -532,36 +535,62 @@ struct Comparisons
         takes.push_back({line,program,edits,effects});
     }
     std::vector<Trial> listen(const std::vector<Segment>& segments,const Report& report={},
-                              const MeasurePreview& measurePreview={}) const
+                              const MeasurePreview& measurePreview={},int wetStride=0) const
     {
         struct Slot
         {
             std::unique_ptr<Preview> preview;
+            std::atomic<double> fraction{0};
             // Release the worker before its DSP, including on cancellation.
             std::future<Trial> result;
         };
-        std::array<Slot,3> slots;
-        const auto concurrency=std::clamp<size_t>(std::thread::hardware_concurrency()/3,1,slots.size());
+        const auto caller=std::this_thread::get_id();
+        std::atomic<bool> cancelled{false};
+        std::array<Slot,6> slots;
+        const auto setting=juce::SystemStats::getEnvironmentVariable("MUTAGEN_RENDER_THREADS",{}).getIntValue();
+        const auto limit=setting>0?unsigned(setting):std::thread::hardware_concurrency()/3;
+        const auto concurrency=std::clamp<size_t>(limit,1,wetStride?4:slots.size());
         std::vector<Trial> output(takes.size());
-        for(size_t i=0;i<takes.size();++i)
+        // Long passes publish only a fraction. Poll on the submitting thread
+        // so the import can be cancelled without calling the UI on a worker.
+        auto finish=[&](size_t index)
         {
-            auto& slot=slots[i%concurrency];
-            if(i>=concurrency)
+            auto& slot=slots[index%concurrency];
+            if(wetStride && report)
+                while(slot.result.wait_for(std::chrono::milliseconds(80))==std::future_status::timeout)
+                    report((index+slot.fraction.load())/takes.size());
+            output[index]=slot.result.get();
+            slot.preview.reset();
+        };
+        try
+        {
+            for(size_t i=0;i<takes.size();++i)
             {
-                output[i-concurrency]=slot.result.get();
-                slot.preview.reset();
+                auto& slot=slots[i%concurrency];
+                if(i>=concurrency)finish(i-concurrency);
+                if(report && (!wetStride || i==0))report(double(i)/takes.size());
+                auto& t=takes[i];
+                slot.fraction=0;
+                slot.preview=std::make_unique<Preview>(t.part,t.program,segments,t.edits,t.effects);
+                auto listen=[&,i]{
+                    if(!wetStride)return playPreview(*slot.preview,t.part,segments,false,1,{},{},measurePreview);
+                    return playPreview(*slot.preview,t.part,segments,true,wetStride,[&](double p){
+                        if(cancelled.load())throw std::runtime_error("Audition cancelled");
+                        if(std::this_thread::get_id()==caller && report)
+                            report((i+p)/takes.size());
+                        else slot.fraction=p;
+                    });
+                };
+                const bool serial=concurrency==1 || takes.size()==1;
+                slot.result=std::async(serial?std::launch::deferred:std::launch::async|std::launch::deferred,listen);
             }
-            if(report)report(double(i)/takes.size());
-            auto& t=takes[i];
-            slot.preview=std::make_unique<Preview>(t.part,t.program,segments,t.edits,t.effects);
-            auto listen=[&slot,&t,&segments,&measurePreview]{
-                return playPreview(*slot.preview,t.part,segments,false,1,{},{},measurePreview);
-            };
-            const bool serial=concurrency==1 || takes.size()==1;
-            slot.result=std::async(serial?std::launch::deferred:std::launch::async|std::launch::deferred,listen);
+            for(size_t i=takes.size()-std::min(takes.size(),concurrency);i<takes.size();++i)finish(i);
         }
-        for(size_t i=takes.size()-std::min(takes.size(),concurrency);i<takes.size();++i)
-            output[i]=slots[i%concurrency].result.get();
+        catch (...)
+        {
+            cancelled=true;
+            throw;
+        }
         return output;
     }
 };
@@ -3555,21 +3584,33 @@ void master(const Analysis& a,Arrangement& song,const Report& report)
     const std::vector<Segment> regions{{0,int(a.spectrum.size())}};
     const int stride=std::max(1,int(a.spectrum.size()+4499)/4500);
     const Objective target(a,regions,stride);
+    // Each part needs its own continuous insert state. Audition independent
+    // parts together, then evaluate and apply corrections in song order.
+    Comparisons batch;
+    size_t passes=count;
+    for(const auto& part:song.lines)
+    {
+        batch.add(part,part.program,part.parameters,&part.inserts);
+        if(!part.bowTarget.empty())++passes;
+    }
+    auto measured=batch.listen(regions,[&](double f){
+        if(report)report(f*count/passes);
+    },{},stride);
+    size_t completed=count;
     Trials wet(count);
     for(size_t i=0;i<count;++i)
     {
         auto& part=song.lines[i];
-        const double pass=part.bowTarget.empty()?1.:.5;
-        auto p=audition(part,part.program,regions,part.parameters,true,stride,[&](double fraction){
-            if(report)report((double(i)+pass*fraction)/double(count));
-        });
+        auto& p=measured[i];
+        if(report)report(double(completed)/passes);
+        const bool bowed=!part.bowTarget.empty();
         if(!p.bowResponse.empty())
         {
             auto revised=part;
             if(bow::adjust(revised,p.bowResponse))
             {
                 auto take=audition(revised,revised.program,regions,revised.parameters,true,stride,[&](double f){
-                    if(report)report((double(i)+.5+.5*f)/double(count));
+                    if(report)report((completed+f)/passes);
                 });
                 if(take.wetPower.size()==p.wetPower.size() &&
                    bow::loss(part.bowTarget,take.bowResponse)<.998*bow::loss(part.bowTarget,p.bowResponse))
@@ -3582,6 +3623,7 @@ void master(const Analysis& a,Arrangement& song,const Report& report)
             part.bowTarget={};
             p.bowResponse={};
         }
+        if(bowed)++completed;
         target.evaluate(p);
         if(p.power<1.e-11 || p.wetPower.size()!=a.spectrum.size())return;
         wet[i].push_back(std::move(p));

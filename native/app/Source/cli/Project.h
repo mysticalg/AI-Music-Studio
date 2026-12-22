@@ -91,10 +91,11 @@ inline ProjectFileData load(const File& file)
                             automationTargetIsVstParameter(target),
                         "Unknown automation target: " + target);
                 auto [lo, hi] = automationTargetBounds({}, target);
+                const Identifier tickKey("tick"), valueKey("value");
                 for (auto& point : list(lane["points"], "lane.points"))
                 {
-                    integer(point["tick"], "tick");
-                    number(point["value"], target, lo, hi);
+                    integer(point[tickKey], "tick");
+                    number(point[valueKey], target, lo, hi);
                 }
             }
     }
