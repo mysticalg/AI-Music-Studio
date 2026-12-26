@@ -115,10 +115,19 @@ private:
 // join at each stage. Progress, reductions and plugin calls remain serial.
 class AnalysisWorkers
 {
-    mutagen::OfflineWorkers<4,12> workers;
 public:
+    static constexpr int maxGroups=8;
     explicit AnalysisWorkers(int frames)
         : workers(frames<48 ? 1u : std::thread::hardware_concurrency()/3) {}
+
+    // Keep short frame runs together. Each independent spectral range
+    // can reuse its own mutable FFT scratch space across successive blocks.
+    template<class Function>
+    void ranges(int n,Function fn)
+    {
+        const int groups=std::clamp(n/48,1,maxGroups);
+        workers.each(groups,[&](int i){fn(i,n*i/groups,n*(i+1)/groups);});
+    }
 
     template<class Function>
     void each(int n,Function fn)
@@ -126,7 +135,11 @@ public:
         if(n<48)
             for(int i=0;i<n;++i)fn(i);
         else
-            workers.each(n,std::move(fn));
+            workers.each((n+11)/12,[&](int group){
+                for(int i=group*12;i<std::min(n,group*12+12);++i)fn(i);
+            });
     }
+private:
+    mutagen::OfflineWorkers<maxGroups> workers;
 };
 } // namespace aims::rebuild::performance

@@ -175,6 +175,51 @@ inline std::vector<Plan> listenFor(const Selection& rules,const Arrangement& son
     return result;
 }
 
+// A picked figure can share nearly every key with the piano. Require a
+// repeating attack response in the recording, then probe the missing
+// pitches independently. Do not infer a player from a clock alone.
+inline std::vector<Plan> picking(const Selection& rules,const Arrangement& song)
+{
+    std::vector<Plan> plans;
+    if(!rules.survey || !rules.original || !rules.harmony || rules.solo || rules.drumsOnly ||
+       rules.instrument>=0 || rules.requested.program>=0 || rules.requested.custom || song.lines.size()<3 ||
+       rules.original->mid.size()<4*rate || rules.original->side.empty())return plans;
+    for(const auto& patch:rules.survey->phrases)
+    {
+        if(programFamily(patch.match.program)!=guitar || patch.match.recipe ||
+           patch.match.support<.41f || patch.evidence<.54f || patch.notes.size()<9)continue;
+        Plan item(patch,song.tempo>0?song.tempo:rules.bpm);
+        if(item.count<9 || item.clock.regularity<.72 || item.pitches.empty())continue;
+        if(!plans.empty() && plans.front().importance>=item.importance)continue;
+        // Skip the full stereo search for an already identified part.
+        const auto primary=leaders(patch.notes);
+        if(std::any_of(song.lines.begin(),song.lines.end(),[&](const auto& line){
+            if(line.program!=patch.match.program || line.responseSupport<.7f)return false;
+            return std::count_if(primary.begin(),primary.end(),[&](const auto* h){
+                return played(line,(h->sample+8)/16,h->key);
+            })>.8*primary.size();
+        }))continue;
+        // The quieter notes of a broken chord often only survive in
+        // another player's transcription. This supplies a search range,
+        // never the notes or timing of the new part.
+        Histogram pitchCounts{};
+        for(const auto& line:song.lines)if(!line.drums)
+            for(const auto& n:line.notes)
+                if(n.key>=40 && n.key<=88)pitchCounts[size_t(n.key)]+=1;
+        for(auto pitch:item.pitches)pitchCounts[size_t(pitch)]=0;
+        while(item.pitches.size()<32)
+        {
+            auto next=std::max_element(pitchCounts.begin(),pitchCounts.end());
+            if(!*next)break;
+            item.pitches.push_back(int(next-pitchCounts.begin()));
+            *next=0;
+        }
+        plans.clear();
+        plans.push_back(std::move(item));
+    }
+    return plans;
+}
+
 struct Cue
 {
     int key=0;
@@ -219,7 +264,8 @@ inline float direction(const Signal& input,const std::vector<Attack>& hits,
 inline void reinforce(std::vector<Attack>& hits,const Plan& plan,const Signal& pcm,const Line& probes,
                       const std::vector<float>& sound,float position,const Report& report)
 {
-    if(std::abs(position)<.16f || plan.clock.regularity<.64 || plan.patch->match.support<.45f)return;
+    const float minimum=probes.family==guitar?.10f:.16f;
+    if(std::abs(position)<minimum || plan.clock.regularity<.64 || plan.patch->match.support<.45f)return;
     Signal lateral(0,rate,false);
     lateral.mid=pcm.side;
     if(position<0)for(auto& x:lateral.mid)x=-x;
@@ -322,9 +368,41 @@ struct Phrase
         measured=true;
         if(tight)
         {
+            if(programFamily(plan.patch->match.program)==guitar)
+            {
+                selectPicked();
+                return;
+            }
             interval=harmony();
             select();
             cycle=period();
+        }
+    }
+
+    // In a broken chord a passing note can occur only once. Prefer
+    // the local attack, with a small bonus for independent repeats.
+    // Do not generate chord partners or fill rests from a repeated bar.
+    void selectPicked()
+    {
+        float strength[2]{};
+        for(size_t i=0;i<frames.size();++i)
+        {
+            auto& cell=frames[i];
+            cell.best={};
+            for(const auto& c:cell.notes)
+            {
+                if(c.hit->support<.08f || c.hit->phase<.22f || c.hit->agreement<.085f)continue;
+                const float score=c.level*(.65f+.35f*clip(3.f*winner[size_t(c.key)]));
+                if(score>cell.best.score)cell.best={c.key,c.hit,c.level,score};
+            }
+            strength[i%2]+=cell.best.score*cell.best.score;
+        }
+        // With overwhelming evidence for every other subdivision,
+        // require a clear attack to count an intervening echo as a pick.
+        for(size_t i=0;i<frames.size();++i)
+        {
+            auto& cue=frames[i].best;
+            if(cue.hit && cue.hit->support<.28f && strength[i%2]*19<strength[1-i%2])cue={};
         }
     }
 

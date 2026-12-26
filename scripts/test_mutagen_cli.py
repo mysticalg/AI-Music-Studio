@@ -881,6 +881,75 @@ class Studio(unittest.TestCase):
         self.assertFalse(doc["sample_clips"] or doc["sample_assets"])
         self.cli("render", dest, "--out", "beat.wav", "--check-signal")
 
+    @staticmethod
+    def phrase_notes():
+        return [[88, 406, 62, 97], [564, 192, 65, 76], [803, 221, 69, 91], [1040, 718, 72, 107],
+                [1850, 383, 69, 83], [2302, 203, 67, 98], [2547, 640, 65, 71], [3351, 398, 64, 109],
+                [3884, 327, 60, 89], [4352, 225, 64, 73], [4593, 699, 67, 102], [5325, 204, 67, 74],
+                [5594, 187, 65, 96], [5832, 389, 64, 88], [6357, 920, 62, 108]]
+
+    def test_solo_guitar_position(self):
+        # The direct signal is left of centre. Raising master width alone
+        # increases the diffuse sound without restoring that placement.
+        self.cli("create", "--ops", "-", "--bpm", 118, "--out", "guitar.aims", ops=[
+            dict(op="track", instrument="AI Clean Guitar", preset=2),
+            dict(op="mix", track=0, volume=.65, pan=-.1),
+            dict(op="pattern", id="solo", track=0, length=7680, notes=self.phrase_notes()),
+            dict(op="range", start=0, end=7680), dict(op="master", volume=.86, ceiling_db=-1)])
+        self.cli("render", "guitar.aims", "--out", "solo.wav", "--check-signal")
+        result = self.cli("rebuild", "solo.wav", "--separation", "off", "--out", "import.aims")
+        project = self.cli("inspect", "import.aims", "--raw")["project"]
+        self.assertEqual(len(project["tracks"]), 1)
+        self.assertAlmostEqual(project["tracks"][0]["pan"], -.1, delta=.03)
+        self.assertLess(project["stereo_width"], 1.5)
+        feedback = result["render_feedback"]
+        self.assertTrue(feedback["accepted"])
+        self.assertLess(feedback["trial"]["width_error_db"], 1.0)
+
+    def test_picked_guitar_under_piano_and_strings(self):
+        # These players share many pitches. Import only their summed WAV.
+        chords = [(50, 57, 62, 65), (46, 53, 62, 65), (48, 55, 60, 64), (45, 52, 61, 64)]
+        held = [[1920*i+70, 1630, k, 90-4*j] for i, chord in enumerate(chords)
+                for j, k in enumerate(chord)]
+        keys = [[1920*i+j*480+48+(j%2)*17, 172 if j == 1 else 359, k+(12 if j == 2 else 0),
+                 [94, 71, 105, 84][j]] for i, chord in enumerate(chords) for j in range(4) for k in chord[1:]]
+        bass = [[j*480+32, 320+(j%3)*40, k, 98-13*(j%2)] for j, k in enumerate(
+            [38, 38, 45, 41, 34, 34, 41, 38, 36, 36, 43, 40, 33, 33, 40, 37])]
+        picked = [[2+1920*i+j*240, 137, k+12, 78+(j%3)*11] for i, chord in enumerate(chords)
+                  for j, k in enumerate(chord+chord[::-1])]
+        lead = self.phrase_notes()
+        beat = [[t, 94, 36, 110 if i%2 == 0 else 96] for i, t in enumerate(
+            [0, 732, 1440, 1920, 2640, 2890, 3840, 4572, 5280, 5760, 6480, 6720, 7090])]
+        beat += [[480*j+7, 100, 38, 105-j%4*4] for j in range(1, 16, 2)]
+        beat += [[240*j+16*(j%2), 68, 41 if j%8 == 7 else 40, 73 if j%2 == 0 else 95] for j in range(32)]
+        parts = [("AI Saxophone", 3, lead, .65, .14), ("AI Piano", 1, keys, .52, -.16),
+                 ("AI Bass Guitar", 0, bass, .78, 0), ("AI Strings", 1, held, .42, .22),
+                 ("AI Drum Machine", 0, beat, .65, 0), ("AI Clean Guitar", 1, picked, .36, -.29)]
+        ops = []
+        for i, (name, preset, notes, volume, pan) in enumerate(parts):
+            ops.extend([dict(op="track", instrument=name, preset=preset),
+                        dict(op="mix", track=i, volume=volume, pan=pan),
+                        dict(op="pattern", id=f"a{i}", track=i, start=0, length=7680, notes=sorted(notes))])
+        ops.extend([dict(op="range", start=0, end=7680), dict(op="master", volume=.86, ceiling_db=-1)])
+        self.cli("create", "--ops", "-", "--bpm", 104, "--out", "band.aims", ops=ops)
+        self.cli("render", "band.aims", "--out", "mix.wav", "--check-signal")
+        self.cli("rebuild", "mix.wav", "--separation", "off", "--out", "result.aims")
+        self.cli("validate", "result.aims")
+        project = self.cli("inspect", "result.aims", "--raw")["project"]
+        self.assertFalse(project["sample_assets"] or project["sample_clips"])
+        tracks = project["tracks"]
+        self.assertTrue(any(t["instrument"] == "AI Piano" for t in tracks))
+        guitars = [t for t in tracks if t["instrument"] == "AI Clean Guitar"]
+        self.assertEqual(len(guitars), 1)
+        self.assertLess(guitars[0]["pan"], -.08)
+        actual = guitars[0]["notes"]
+        matches = sum(any(n["pitch"] == key and abs(n["start_tick"]*104/project["bpm"]-start) < 40
+                          for n in actual) for start, _, key, _ in picked)
+        self.assertGreaterEqual(matches, 28)
+        self.assertLessEqual(len(actual)-matches, 3)
+        self.cli("render", "result.aims", "--track", tracks.index(guitars[0]), "--out", "picked.wav",
+                 "--check-signal")
+
     def test_panned_keys(self):
         import math
         import struct

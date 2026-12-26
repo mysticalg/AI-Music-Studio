@@ -71,6 +71,42 @@ struct StrokeBands
     }
 };
 
+// For a solo part, separate a consistent signed pan from uncorrelated
+// stereo detail. A width meter alone would boost the room sound to
+// compensate for a misplaced instrument.
+struct StereoImage
+{
+    double mid=0,cross=0,side=0;
+    void add(const performance::Signal& s,size_t begin,size_t count)
+    {
+        if(s.mid.size()!=s.side.size())return;
+        const auto stop=std::min(s.mid.size(),begin+count);
+        for(size_t i=begin;i<stop;++i)
+        {
+            const double m=s.mid[i],d=s.side[i];
+            mid+=m*m;
+            cross+=m*d;
+            side+=d*d;
+        }
+    }
+    double position()const{return cross/(mid+small);}
+    double diffuse()const{return std::sqrt(std::max(0.,side/(mid+small)-squared(position())));}
+    void place(Operations& ops,const StereoImage& played,double width)const
+    {
+        if(mid<=small || played.mid<=small || width<.5 || std::abs(position())<.02 ||
+           squared(cross)<.90*mid*side)return;
+        const double spread=played.diffuse()>.002 ? std::clamp(width*diffuse()/played.diffuse(),.75,1.25):1.;
+        const double shift=position()/spread-played.position()/width;
+        if(std::abs(shift)>.30 || std::abs(shift)<.01)return;
+        for(auto& op:ops)
+        {
+            if(op["op"].toString()=="master")set(op,"stereo_width",spread);
+            if(op["op"].toString()=="mix")
+                set(op,"pan",std::clamp(double(op["pan"])-1.27323954*std::atan(shift),-.95,.95));
+        }
+    }
+};
+
 struct ReleaseSession
 {
     void operator()(NativeVstHostSession* session)const
@@ -82,7 +118,8 @@ struct ReleaseSession
 // The import worker never touches the running sequencer, audio device
 // or any live processor. VST creation and teardown stay on the message
 // thread. The audio loop is cancellable even during a long project.
-Frames playback(const Operations& ops,int count,const Report& progress,StrokeBands* strokes=nullptr)
+Frames playback(const Operations& ops,int count,const Report& progress,StrokeBands* strokes=nullptr,
+                StereoImage* image=nullptr)
 {
     if(progress)progress(0.);
     std::unique_ptr<NativeVstHostSession,ReleaseSession> renderer;
@@ -135,6 +172,7 @@ Frames playback(const Operations& ops,int count,const Report& progress,StrokeBan
         performance::Signal buffer((length*performance::hop-.25)/performance::rate,sampleRate,true);
         buffer.append(audio.getReadPointer(0)+padding,audio.getReadPointer(1)+padding,
                       0,length*performance::hop);
+        if(image)image->add(buffer,overlap*performance::hop,frames*performance::hop);
         if(strokes)strokes->append(buffer,overlap,frames);
         const auto measured=performance::measure(buffer);
         result.insert(result.end(),measured.begin()+overlap,measured.begin()+overlap+frames);
@@ -952,7 +990,10 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
             report((index+f)/passes,String(name)+"  "+time(int(f*frames/50))+" / "+time(frames/50));
         };
     };
-    Meter first(playback(ops,frames,pass(0,"Checking the initial balance")));
+    const bool solo=width && reference && !reference->side.empty() && parts.lines.size()==1 &&
+                    !parts.lines.front().drums;
+    StereoImage image;
+    Meter first(playback(ops,frames,pass(0,"Checking the initial balance"),nullptr,solo?&image:nullptr));
     if(first.level.size()!=original.level.size() || !(first.total()>small))return {};
     const auto before=compare(original,first,available);
     var info(new juce::DynamicObject());
@@ -965,6 +1006,12 @@ var matchMix(Operations& ops,const performance::Analysis& target,const performan
     Operations attempt;
     for(const auto& op:ops)attempt.add(op.clone());
     correct(attempt,Correction(original,first,available),bpm,width,parts.adagio);
+    if(solo && before.width>2.)
+    {
+        StereoImage source;
+        source.add(*reference,0,reference->mid.size());
+        source.place(attempt,image,parts.width);
+    }
     Meter second(playback(attempt,frames,pass(1,"Checking level and EQ changes")));
     if(second.level.size()!=original.level.size() || !(second.total()>small))return info;
     const auto after=compare(original,second,available);

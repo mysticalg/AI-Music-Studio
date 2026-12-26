@@ -2136,21 +2136,28 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
         presets::Links links;
         if(auto patch=presets::plausible(part,selection,match,links))
         {
+            const auto& suggested=patch->match;
+            const auto* recipe=suggested.recipe;
+            Comparisons recovered;
+            std::vector<std::pair<std::shared_ptr<Line>,bool>> proposals;
             for(bool prune:{false,true})
+                if(auto proposal=presets::recover(a,part,*patch,links,prune))
+                {
+                    recovered.add(*proposal,suggested.program,recipe?recipe->settings:proposal->voicing,
+                                  recipe?&recipe->effects:nullptr);
+                    proposals.emplace_back(std::move(proposal),prune);
+                }
+            auto results=recovered.listen(segments);
+            for(size_t k=0;k<results.size();++k)
             {
-                auto proposal=presets::recover(a,part,*patch,links,prune);
-                if(!proposal)continue;
-                const auto& suggested=patch->match;
-                const auto* recipe=suggested.recipe;
-                auto candidate=audition(*proposal,suggested.program,segments,
-                                        recipe?recipe->settings:proposal->voicing,false,1,{},recipe);
+                auto& candidate=results[k];
                 ++part.previews;
                 objective.evaluate(candidate);
                 if(candidate.power<1.e-11 || (recipe && candidate.adjustments.size()!=recipe->settings.size()))
                     continue;
-                candidate.performance=std::move(proposal);
+                candidate.performance=std::move(proposals[k].first);
                 candidate.response=suggested;
-                candidate.preference=(prune?.002:.00015)/count;
+                candidate.preference=(proposals[k].second?.002:.00015)/count;
                 choices.push_back(std::move(candidate));
             }
         }
@@ -2371,22 +2378,47 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
             for(const auto& [name,value]:winner.adjustments)edits.try_emplace(name,value);
         if (options.requested.custom || !part.voicing.empty())
             for (const auto& [name,value]:winner.adjustments) edits[name]=value;
+        // Gate, tuning and pad-level edits derived from the same dry
+        // comparison are independent. Wait only when the next decision
+        // needs their measured levels, and insert results in scoring order.
+        Comparisons editsToPlay;
+        struct EditSource
+        {
+            presets::ResponseMatch response;
+            std::shared_ptr<const Line> performance;
+            std::string profile;
+            double preference;
+        };
+        std::vector<EditSource> sources;
         auto auditionEdit=[&](const Trial& source,const Parameters& values,double penalty)
         {
             if(values.empty() || !part.presetInserts.empty())return;
             auto changes=values;
             if(part.drums && source.performance)
                 changes.insert(source.adjustments.begin(),source.adjustments.end());
-            auto proposal=audition(source.performance?*source.performance:part,source.program,
-                                   segments,changes,false,1,{},source.response.recipe);
-            proposal.response=source.response;
-            proposal.performance=source.performance;
-            proposal.profile=source.profile;
-            ++part.previews;
-            objective.evaluate(proposal);
-            if(proposal.power<1.e-11)return;
-            proposal.preference=source.preference+penalty/count;
-            variants.push_back(std::move(proposal));
+            auto recipe=source.response.recipe;
+            editsToPlay.add(source.performance?*source.performance:part,source.program,changes,
+                            recipe?&recipe->effects:nullptr);
+            sources.push_back({source.response,source.performance,source.profile,source.preference+penalty/count});
+        };
+        auto measureEdits=[&]
+        {
+            if(sources.empty())return;
+            auto takes=editsToPlay.listen(segments);
+            for(size_t j=0;j<takes.size();++j)
+            {
+                ++part.previews;
+                auto& proposal=takes[j];
+                objective.evaluate(proposal);
+                if(proposal.power<1.e-11)continue;
+                proposal.response=sources[j].response;
+                proposal.performance=std::move(sources[j].performance);
+                proposal.profile=std::move(sources[j].profile);
+                proposal.preference=sources[j].preference;
+                variants.push_back(std::move(proposal));
+            }
+            editsToPlay.takes.clear();
+            sources.clear();
         };
         if(!part.drums && !winner.response.recipe && part.voicing.empty() && !options.requested.custom &&
            winner.controls.count("Match Blend") && dry.error>.003)
@@ -2483,9 +2515,16 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
                         personalKit[control+" Tune"]=50.f+pick.pitch*(100.f/24.f);
                     }
                     if(personalKit.empty())break;
+                    if(rank>0)
+                    {
+                        auditionEdit(source,personalKit,.0017);
+                        continue;
+                    }
+                    measureEdits();
                     const auto n=variants.size();
                     auditionEdit(source,personalKit,.0017);
-                    if(variants.size()==n || rank>0)continue;
+                    measureEdits();
+                    if(variants.size()==n)continue;
                     auto pick=dry.indices;
                     pick[i]=n;
                     const auto alt=balance(objective,trials,pick);
@@ -2498,6 +2537,7 @@ void refine(const Signal& pcm,const Analysis& a,const Selection& options,Arrange
                 }
             }
         }
+        measureEdits();
     }
     if(exposed)
     {
@@ -2862,14 +2902,18 @@ inline bool followsSeveralPlayers(const Line& proposal,const Arrangement& song,
 // throughout the original. Re-audition contested assignments with the
 // other instruments present and re-fit every level before deciding.
 void recheck(const Analysis& a,const Selection& options,Arrangement& song,const Report& report,
-             const Arrangement* phrases)
+             const Arrangement* phrases,bool direct)
 {
     const auto count=song.lines.size();
     if(!options.survey || !count || a.spectrum.empty() || !options.audition)return;
+    auto plans=repetition::picking(options,song);
+    if(direct && plans.empty())return;
+    if(!direct)
+        for(auto& plan:repetition::listenFor(options,song))plans.push_back(std::move(plan));
     using Candidate=std::shared_ptr<Line>;
     std::vector<std::vector<Candidate>> alternatives(count);
     size_t total=0;
-    for(size_t j=0;j<count;++j)
+    if(!direct)for(size_t j=0;j<count;++j)
     {
         const auto& part=song.lines[j];
         if(part.drums || !part.bends.empty() || part.responseSupport>.78f || !part.voicing.empty())continue;
@@ -2902,7 +2946,6 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
             ++total;
         }
     }
-    const auto plans=repetition::listenFor(options,song);
     std::vector<repetition::Part> supporting;
     for(size_t i=0;i<plans.size();++i)
     {
@@ -2917,9 +2960,12 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
         auto hits=presets::follow(*options.original,*plan.patch,probes.notes,wave,
             [&](double p){signalProgress(.12+.57*p);});
         const auto axis=repetition::direction(*options.original,hits,probes,wave);
+        const bool picking=probes.family==guitar;
+        if(picking && std::abs(axis)<.10f)continue;
         repetition::reinforce(hits,plan,*options.original,probes,wave,axis,
             [&](double p){signalProgress(.69+.31*p);});
         repetition::Phrase phrase(plan,hits);
+        if(picking && (phrase.clock.regularity<.72 || phrase.energy<3.6f || phrase.events<10))continue;
         auto line=repetition::transcribe(plan,phrase,int(a.spectrum.size())*20);
         if(!line)continue;
         line->pan=cap(-1.27324f*std::atan(axis),-.90f,.90f);
@@ -2932,6 +2978,25 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
             const auto& part=song.lines[j];
             if(part.drums || part.stem=="vocals" || part.fingerprint.custom)continue;
             const float shared=repetition::common(*line,part);
+            if(picking)
+            {
+                // Do not replace a block chord with its arpeggio, even
+                // when many notes attack in unison across the two parts.
+                if(part.family==guitar && std::max(shared,repetition::common(part,*line))>.28f)
+                {
+                    // Do not double a confirmed or expressive performance.
+                    if(!part.voicing.empty() || !part.bends.empty() ||
+                       (shared>.75f && part.program==line->program && part.responseSupport>.7f))
+                    {
+                        covered=true;
+                        break;
+                    }
+                    place=j;
+                    line->stem=part.stem;
+                    break;
+                }
+                continue;
+            }
             auto sameVoice=[&](const Line& q){return q.program==line->program && q.variant==line->variant;};
             if(sameVoice(part) && part.stem=="bass" && shared>.20f)
             {
@@ -2970,7 +3035,7 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
             }
         if(place==alternatives.size())alternatives.emplace_back();
         alternatives[place].push_back(line);
-        supporting.emplace_back(place,line,std::move(hits));
+        if(!picking)supporting.emplace_back(place,line,std::move(hits));
         ++total;
         auto gate=std::make_shared<Line>(*line);
         bool changed=false;
@@ -3062,7 +3127,7 @@ void recheck(const Analysis& a,const Selection& options,Arrangement& song,const 
             ++total;
         }
     }
-    for(size_t i=0;i<count;++i)
+    if(!direct)for(size_t i=0;i<count;++i)
     {
         auto& voice=song.lines[i];
         if(voice.family!=guitar || voice.drums)continue;

@@ -181,6 +181,15 @@ public:
     {
         for (int j = 0; j < width; ++j)
             taper[size_t(j)] = float((1. - std::cos(2 * pi * j / (width - 1))) * 2 / width);
+        // A given FFT bin always contributes to the same two response
+        // bands. Compute their indices once, preserving accumulation order.
+        for(int j=1;j<=n/2;++j)
+        {
+            const auto hz=float(j*rate)/float(n);
+            const auto octave=std::log2(hz/31.25f);
+            mapping[size_t(j)]={std::clamp(int(std::floor(2*octave)),0,bands-1),
+                                std::clamp(int(std::floor(12*octave)),0,95)};
+        }
         for (int j = 0; j < bins * 3; ++j)
         {
             const double midi = 12 + (j - 1) / 3.;
@@ -216,12 +225,8 @@ public:
             magnitude[size_t(j)] = std::sqrt(m + .55f * s);
             if (response && j > 0)
             {
-                const auto hz = float(j * rate) / float(n);
-                // Two bands per octave from 31.25 Hz to 8 kHz.
-                const auto octave = std::log2(hz / 31.25f);
-                const int band = std::clamp(int(std::floor(2 * octave)), 0, bands - 1);
+                const auto [band,pitchBin]=mapping[size_t(j)];
                 response->energy[size_t(band)] += m + s;
-                const int pitchBin = std::clamp(int(std::floor(12 * octave)), 0, 95);
                 response->pitches[size_t(pitchBin)] += m + s;
                 response->rms += m;
                 response->side += s;
@@ -391,6 +396,7 @@ private:
     std::vector<float> taper;
     std::array<std::array<Bin, 5>, bins * 3> locations{};
     Vec<windowSize * 2> mid{}, side{};
+    std::array<std::pair<int,int>,windowSize/2+1> mapping{};
     Vec<windowSize / 2 + 1> magnitude{};
 };
 
@@ -1131,8 +1137,8 @@ SpatialParts hearPositions(const Signal& pcm,const std::vector<float>& positions
         out[i].pan=positions[i];
         out[i].frames.resize(size_t(count));
     }
-    auto wide=std::make_unique<Window>(12,3584);
-    auto shortView=std::make_unique<Window>(11,1536);
+    struct Spectra {Window wide{12,3584},brief{11,1536};};
+    std::array<std::unique_ptr<Spectra>,AnalysisWorkers::maxGroups> windows;
     AnalysisWorkers workers(count);
     constexpr int block=368,halo=4+1+2+4+7+1+12;
     for(int start=0;start<count;start+=block)
@@ -1140,14 +1146,18 @@ SpatialParts hearPositions(const Signal& pcm,const std::vector<float>& positions
         const auto begin=std::max(0,start-halo),finish=std::min(start+block,count);
         const auto end=std::min(finish+halo,count);
         std::vector<seats::Scene> field(size_t(end-begin));
-        for(int t=begin;t<end;++t)
-        {
-            auto& scene=field[size_t(t-begin)];
-            wide->scan(pcm,t,nullptr,0,nullptr);
-            wide->bearings(scene[0]);
-            shortView->scan(pcm,t,nullptr,1,nullptr);
-            shortView->bearings(scene[1]);
-        }
+        workers.ranges(end-begin,[&](int index,int first,int last){
+            auto& pair=windows[size_t(index)];
+            if(!pair)pair=std::make_unique<Spectra>();
+            for(int j=first;j<last;++j)
+            {
+                auto& scene=field[size_t(j)];
+                pair->wide.scan(pcm,begin+j,nullptr,0,nullptr);
+                pair->wide.bearings(scene[0]);
+                pair->brief.scan(pcm,begin+j,nullptr,1,nullptr);
+                pair->brief.bearings(scene[1]);
+            }
+        });
         for(size_t i=0;i<out.size();++i)
         {
             if(report)report((start+(finish-start)*double(i)/out.size())/count);
@@ -1540,9 +1550,8 @@ SourceMap identifySources(const Signal& pcm,const Report& report,bool focus)
     const int count=(int(pcm.mid.size())+hop-1)/hop;
     SourceMap result;
     result.frames.resize(size_t(count));
-    auto wide=std::make_unique<Window>(12,3584);
-    auto middle=std::make_unique<Window>(11,1536);
-    auto brief=std::make_unique<Window>(9,448);
+    struct Spectra {Window wide{12,3584},middle{11,1536},brief{9,448};};
+    std::array<std::unique_ptr<Spectra>,AnalysisWorkers::maxGroups> windows;
     // 32 neighbours on each side, four for level normalization and
     // 25 for the phrase window. Use one additional hop for phase.
     constexpr int block=320;
@@ -1554,16 +1563,20 @@ SourceMap identifySources(const Signal& pcm,const Report& report,bool focus)
         const auto n=size_t(end-begin);
         std::vector<Frame> input(n);
         std::vector<PhaseImage> spatial(n);
+        workers.ranges(int(n),[&](int index,int first,int last){
+            auto& bank=windows[size_t(index)];
+            if(!bank)bank=std::make_unique<Spectra>();
+            for(int j=first;j<last;++j)
+            {
+                auto& frame=input[size_t(j)];
+                auto* scene=&spatial[size_t(j)];
+                bank->wide.scan(pcm,begin+j,&frame,0,nullptr,scene);
+                bank->middle.scan(pcm,begin+j,&frame,1,nullptr,scene);
+                bank->brief.scan(pcm,begin+j,&frame,2,nullptr);
+            }
+        });
         float peak=0;
-        for(int t=begin;t<end;++t)
-        {
-            auto& frame=input[size_t(t-begin)];
-            auto* scene=&spatial[size_t(t-begin)];
-            wide->scan(pcm,t,&frame,0,nullptr,scene);
-            middle->scan(pcm,t,&frame,1,nullptr,scene);
-            brief->scan(pcm,t,&frame,2,nullptr);
-            peak=std::max(peak,frame.peak);
-        }
+        for(const auto& frame:input)peak=std::max(peak,frame.peak);
         std::vector<SourceField> x(n),buffer(n);
         workers.each(end-begin,[&](int i)
         {

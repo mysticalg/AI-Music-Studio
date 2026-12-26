@@ -259,5 +259,5 @@ bool matchSustains(const Signal&,const Analysis&,const Selection&,Arrangement&,c
 namespace adagio { bool arrange(const Signal&,const Selection&,Arrangement&,const Report&); }
 void master(const Analysis&, Arrangement&, const Report&);
 void refineAmbience(const Signal&,const Analysis&,const Selection&,Arrangement&,bool room,bool chorus,const Report&);
-void recheck(const Analysis&,const Selection&,Arrangement&,const Report&,const Arrangement* phrases=nullptr);
+void recheck(const Analysis&,const Selection&,Arrangement&,const Report&,const Arrangement* phrases=nullptr,bool direct=false);
 } // namespace aims::rebuild::performance

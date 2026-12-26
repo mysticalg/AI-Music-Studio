@@ -6,6 +6,10 @@ The result contains MIDI, instruments, automation, mixer settings and effects. L
 
 ## Checking the performance
 
+- If a picked guitar shares notes with a piano, solo both tracks. In a stereo mix, Auto can check repeated pick attacks against the original recording and compare a separate guitar part with the whole band. Check the note ends as well as the attacks. Quiet notes can still be masked by the chords.
+
+- For a single instrument off centre, check its pan before increasing stereo width. With automatic mix checks enabled, Mutagen compares the position of the direct sound and the spread of the room sound separately.
+
 - When a held note gets brighter, listen for a jump to a much higher pitch. Auto can try the same passage with one sustained note and changing harmonics. It checks the pitch and sound through the instruments before keeping that reading. If the original has a separate high part, solo both lines to check the result.
 
 - For an exposed wind or bowed string instrument, listen to how the player approaches each pitch. When the harmonics agree, Mutagen writes small changes in tuning and vibrato to **Pitch Offset** and turns down the preset's own pitch modulation. Edit that lane to adjust the performance. Chords and wide slides use the existing pitch analysis.

@@ -740,8 +740,11 @@ inline Estimate analyse(const juce::File &in, Settings settings = {}, Progress f
             performance::matchSustains(signal,observations,selected,arrangement,[&](double p){
                 progress(fn,.81+.03*p,"Checking held chords and short attacks against the recording");
             });
+            performance::recheck(observations,selected,arrangement,[&](double p){
+                progress(fn,.84+.01*p,"Checking picked notes against the original mix");
+            },nullptr,true);
             writeArrangement(result,arrangement,settings,requested,scene,framesFX,observations,&signal,
-                             fn,.84,"Matching the rendered mix and expression");
+                             fn,.85,"Matching the rendered mix and expression");
             if(melody.compared && result.feedback.getDynamicObject())
                 result.feedback.getDynamicObject()->setProperty("sustained_melody",object({
                     {"before",melody.original},{"trial",melody.revised},{"pitch_fit",melody.pitch},
