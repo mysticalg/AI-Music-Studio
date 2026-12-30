@@ -106,10 +106,12 @@ inline void EffectVisualiser::paintDelay(Graphics& g,Rect r)
     title="Stereo delay";
     const bool astral=v("DELAYTAPS")>.5f;
     caption=astral?"Astral   /   Ghost taps + saturated feedback":"Drag time and feedback   /   Wheel adjusts filter";
+    const float cross=v("DELAYCROSS");
+    if(cross>0.f)caption="Crossfeed "+String(roundToInt(100.f*cross))+"%   /   Alternating stereo returns";
     const bool sync=synced(),staggered=v("DELAYPATTERN")>.5f;
     const auto duration=[&](bool right) {
         return (sync?beatSeconds(right?"DELAYDIVRIGHT":"TIMEDIV"):v(right?"DELAYTIMERIGHT":"DELAYTIME"))
-                +v(right?"DELAYFINERIGHT":"DELAYFINELEFT")*.001f;
+                +(v(right?"DELAYFINERIGHT":"DELAYFINELEFT")+(sync?v("DELAYSYNCOFFSET"):0.f))*.001f;
     };
     const float periodR=duration(true);
     // Preserve the non-linear musical division grid in Sync. In Free mode
@@ -147,7 +149,9 @@ inline void EffectVisualiser::paintDelay(Graphics& g,Rect r)
         float height=1;
         for(int j=0;j<48;++j)
         {
-            const auto t=first+step*j, norm=mapTime(t);
+            const float other=staggered?periodR:duration(channel==0);
+            const float elapsed=step*j+cross*(other-step)*((j+1)/2);
+            const auto t=first+elapsed, norm=mapTime(t);
             if(norm>1.005f || height<.01f) break;
             const float x=lane.getX()+norm*lane.getWidth();
         const float energy=previous(jmin(memory-1,roundToInt(t*60.f))).pre;
@@ -162,14 +166,15 @@ inline void EffectVisualiser::paintDelay(Graphics& g,Rect r)
             if (astral)
                 for (float ratio : {1.f/3.f,channel?5.f/6.f:4.f/3.f})
                 {
-                    const auto ghost=mapTime(first*ratio+step*j);
+                    const auto ghost=mapTime(first*ratio+elapsed);
                     if (ghost<0 || ghost>1) continue;
                     const float gx=lane.getX()+ghost*lane.getWidth();
                     const float gy=bottom-lane.getHeight()*h*(ratio<.5f?.27f:.16f);
                     line(g,gx,gy,gx,bottom,c.withAlpha(.6f),1.2f);
                     dot(g,{gx,gy},c.withAlpha(.8f),1.6f);
                 }
-            height*=value(feedback);
+            const float opposite=value(find(channel?"DELAYFEEDBACK":"DELAYFEEDBACKRIGHT"));
+            height*=j%2==0?jmap(cross,value(feedback),opposite):value(feedback);
         }
         xy(lane,time,feedback,channel?"R":"L",c,find(channel?"DELAYCUTOFFRIGHT":"DELAYCUTOFFLEFT"),sync?reverse:linear);
         // Moving dots represent recent dry transients travelling to each tap.

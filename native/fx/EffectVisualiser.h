@@ -104,7 +104,7 @@ class EffectVisualiser final : public Component
             return val>=1000?String(val/1000,2)+" kHz":String(val,val<100?2:0)+" Hz";
         if (id.contains("GAIN") || id.startsWith("PARAMEQATTACK") || id.endsWith("THRESHOLD")) return String(val,1)+" dB";
         if (id.startsWith("DELAYTIME") || id=="ROOMRT60") return String(val*1000,0)+" ms";
-        if (id.startsWith("DELAYFINE") || id=="COMPATTACK" || id=="COMPRELEASE" ||
+        if (id.startsWith("DELAYFINE") || id=="DELAYSYNCOFFSET" || id=="COMPATTACK" || id=="COMPRELEASE" ||
             id=="GATEHOLD" || id=="GATERELEASE" || id=="GATEPRE") return String(val,2)+" ms";
         if (id=="RATIO") return String(val,1)+":1";
         if (id=="BITDEPTH") return String(val,0)+" bit";

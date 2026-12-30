@@ -8,6 +8,7 @@ namespace
 {
 extern "C"
 {
+    int aims_vst_host_audio_engine_master_latency(void* handle);
     struct AimsVstHostTransportSnapshot
     {
         double sampleRate;
@@ -362,9 +363,11 @@ juce::Array<juce::var> buildFxChainPayload(const aims::ProjectState& project,
         auto* fxObject = new juce::DynamicObject();
         fxObject->setProperty("name", entry->name.isNotEmpty() ? entry->name : reference);
         fxObject->setProperty("plugin_path", entry->path);
-        fxObject->setProperty("state_path", "");
         const auto parameters = aims::insertSettings::read(settings, fxChain, fxIndex);
-        fxObject->setProperty("parameters", parameters.isObject() ? parameters : juce::var(new juce::DynamicObject()));
+        auto controls = parameters.isObject() ? parameters.clone() : juce::var(new juce::DynamicObject());
+        fxObject->setProperty("state_path", controls.getProperty("__state_path", ""));
+        controls.getDynamicObject()->removeProperty("__state_path");
+        fxObject->setProperty("parameters", controls);
         fxObject->setProperty("bypassed", fxSlotBypassed(fxSlotBypassedStates, fxIndex));
         payload.add(juce::var(fxObject));
     }
@@ -382,7 +385,7 @@ juce::Array<juce::var> buildNotePayload(const aims::TrackState& track)
         noteObject->setProperty("end_tick", juce::jmax(note.startTick + 1, note.startTick + note.durationTick));
         noteObject->setProperty("pitch", juce::jlimit(0, 127, note.pitch));
         noteObject->setProperty("velocity", juce::jlimit(1, 127, note.velocity));
-        noteObject->setProperty("channel", juce::jlimit(1, 16, track.midiChannel + 1));
+        noteObject->setProperty("channel", juce::jlimit(1, 16, (note.channel >= 0 ? note.channel : track.midiChannel) + 1));
         notes.add(juce::var(noteObject));
     }
     return notes;
@@ -410,7 +413,7 @@ juce::Array<juce::var> buildClipPayload(const aims::ProjectState& project, int t
 
     for (const auto& clip : project.sampleClips)
     {
-        if (clip.trackIndex != trackIndex)
+        if (clip.trackIndex != trackIndex || clip.muted)
             continue;
         if (clip.path.isEmpty())
             continue;
@@ -809,6 +812,11 @@ void NativeVstHostSession::setTiming(const PerformanceMap& timing)
     if (handle) aims_vst_host_timing(handle, &timing);
 }
 
+int NativeVstHostSession::masterLatencySamples() const
+{
+    return handle ? aims_vst_host_audio_engine_master_latency(handle) : 0;
+}
+
 juce::Result NativeVstHostSession::updateAudioEngineTransport(const ProjectState& project)
 {
     if (handle == nullptr)
@@ -885,7 +893,7 @@ juce::Result NativeVstHostSession::setAudioEngineTrackNotes(int trackIndex, cons
         entry.endTick = juce::jmax(note.startTick + 1, note.startTick + note.durationTick);
         entry.pitch = juce::jlimit(0, 127, note.pitch);
         entry.velocity = juce::jlimit(1, 127, note.velocity);
-        entry.channel = juce::jlimit(1, 16, track.midiChannel + 1);
+        entry.channel = juce::jlimit(1, 16, (note.channel >= 0 ? note.channel : track.midiChannel) + 1);
         noteEntries.add(entry);
     }
 

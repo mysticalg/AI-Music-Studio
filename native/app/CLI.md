@@ -58,6 +58,22 @@ mutagen-cli --json render glass.aims --out glass.wav
 mutagen-cli --json stems glass.aims --out glass-stems
 ```
 
+## Import a Cubase project
+
+Choose **File → Import Cubase Project...** and select a `.cpr` file. Mutagen opens the supported tracks as a new, unsaved arrangement. If your current project has unsaved edits, choose **Save current**, **Discard and replace**, or **Cancel**. Review the track-by-track import notes in the Activity Log, then use **Save As** to create a `.aims` copy.
+
+The offline CLI can inspect the conversion before writing a new project:
+
+```powershell
+mutagen-cli --json import-cpr "song.cpr" --dry-run
+mutagen-cli --json import-cpr "song.cpr" --out "song-imported.aims"
+mutagen-cli --json validate "song-imported.aims"
+```
+
+The CPR and its linked media remain untouched. The `.aims` project references imported audio at its current paths and preserves supported part/clip mutes, MIDI channels, shared instrument instances and plug-in automation. Exact locally recovered states take priority over sampled presets and factory sound-category matches. Original legacy engines still require their installed DLLs and sound libraries; a saved VST2 state cannot become an exact preset in a different synthesizer. The import report identifies unavailable engines and uncertain matches.
+
+Supported stereo DoubleDelay inserts are translated to AI Delay before channel EQ. Conversion retains both note divisions, independent feedback and the original dry/wet gain law. Unsupported pan, timing or insert-order configurations are reported instead of silently substituted. Other effects and Cubase channel EQ still need an available recovered state or manual review. AI Delay interpolates fractional sample times; the original DoubleDelay used integer sample delays, so their renders need not cancel sample for sample.
+
 ## Audio To VST/Midi
 
 Choose **File → Audio To VST/Midi...** and select a local recording. Pick the parts, leave the tempo blank for automatic detection or enter a BPM, and choose the effect settings. **Open in sequencer** replaces the current arrangement with a new, unsaved project. If the current project has unsaved edits, choose **Save current**, **Discard and replace** or **Cancel**. Analysis and validation finish before the session changes. Use **Save** when you want a new .aims file. The desktop importer works in memory using the same built-in instruments and effects as the CLI.

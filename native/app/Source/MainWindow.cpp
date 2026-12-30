@@ -5,6 +5,8 @@
 #include "StudioHardware.h"
 #include "AudioExport.h"
 #include "AudioRebuild.h"
+#include "CprFileIO.h"
+#include "CprPresetCapture.h"
 #include "ImportedClips.h"
 #include "RebuildSession.h"
 #include "UiStyle.h"
@@ -9212,6 +9214,7 @@ constexpr int kDefaultWindowHeight = 920;
 const char* kProjectFileWildcard = "*.aims;*.json";
 const char* kJsonProjectWildcard = "*.json";
 const char* kMidiFileWildcard = "*.mid;*.midi";
+const char* kCubaseProjectWildcard = "*.cpr";
 const char* kAudioExportFileWildcard = "*.wav;*.mp3";
 
 void paintTrackLevelBar(juce::Graphics& g,
@@ -17543,6 +17546,135 @@ void StudioShellComponent::promptImportMidi()
                                    });
 }
 
+void StudioShellComponent::promptImportCubaseProject()
+{
+    if (cubaseImportInProgress)
+    {
+        statusLabel.setText("A Cubase project is already being imported.", juce::dontSendNotification);
+        return;
+    }
+    activeFileChooser = std::make_unique<juce::FileChooser>("Import Cubase project",
+                                                            juce::File(),
+                                                            kCubaseProjectWildcard);
+    activeFileChooser->launchAsync(juce::FileBrowserComponent::openMode
+                                       | juce::FileBrowserComponent::canSelectFiles,
+                                   [safe = juce::Component::SafePointer<StudioShellComponent>(this)]
+                                       (const juce::FileChooser& chooser)
+                                   {
+                                       const auto source = chooser.getResult();
+                                       if (!safe)
+                                           return;
+                                       safe->activeFileChooser.reset();
+                                       if (source == juce::File())
+                                           return;
+
+                                       safe->cubaseImportInProgress = true;
+                                       safe->statusLabel.setText("Reading Cubase project and locating linked audio: "
+                                           + source.getFileName(), juce::dontSendNotification);
+                                       auto imported = std::make_shared<ProjectFileData>(makeDefaultProjectFile());
+                                       imported->project.tracks.clear();
+                                       auto warnings = std::make_shared<juce::StringArray>();
+                                       const auto readProject = [safe, source, imported, warnings]()
+                                       {
+                                           juce::String error;
+                                           try
+                                           {
+                                               const auto result = importCprFileToProject(source, imported->project,
+                                                                                           *warnings);
+                                               if (result.failed())
+                                                   error = result.getErrorMessage();
+                                           }
+                                           catch (const std::exception& exception)
+                                           {
+                                               error = juce::String::fromUTF8(exception.what());
+                                           }
+                                           juce::MessageManager::callAsync([safe, source, imported, warnings, error]()
+                                           {
+                                               if (!safe)
+                                                   return;
+                                               safe->cubaseImportInProgress = false;
+                                               if (error.isNotEmpty())
+                                               {
+                                                   juce::AlertWindow::showMessageBoxAsync(
+                                                       juce::AlertWindow::WarningIcon,
+                                                       "Import Cubase Project Failed", error);
+                                                   safe->statusLabel.setText("Cubase import failed.",
+                                                                               juce::dontSendNotification);
+                                                   return;
+                                               }
+                                               safe->statusLabel.setText("Selecting bundled VST3 presets...",
+                                                                           juce::dontSendNotification);
+                                               const auto presetResult = applyImportedCubasePresets(imported->project,
+                                                                                                      *warnings);
+                                               if (presetResult.failed())
+                                               {
+                                                   juce::AlertWindow::showMessageBoxAsync(
+                                                       juce::AlertWindow::WarningIcon,
+                                                       "Import Cubase Project Failed",
+                                                       presetResult.getErrorMessage());
+                                                   return;
+                                               }
+                                               const auto name = source.getFileNameWithoutExtension()
+                                                   + " - Cubase import";
+                                               const auto report = "Source: " + source.getFullPathName()
+                                                   + "\nTracks: " + juce::String((int) imported->project.tracks.size())
+                                                   + "\nMIDI notes: " + juce::String(imported->project.getTotalNoteCount())
+                                                   + "\nAudio clips: " + juce::String((int) imported->project.sampleClips.size())
+                                                   + (warnings->isEmpty() ? juce::String()
+                                                       : "\n\nImport notes:\n" + warnings->joinIntoString("\n"));
+                                               safe->syncInsertEditors();
+                                               safe->syncOpenRackEditorSessions(false);
+                                               const auto replace = [safe, imported, name, report,
+                                                                     warningCount = warnings->size()]()
+                                               {
+                                                   if (!safe)
+                                                       return;
+                                                   safe->activateProject(std::move(*imported), juce::File(), name);
+                                                   safe->appendActivityLog("Cubase import", report);
+                                                   safe->statusLabel.setText("Imported Cubase project. "
+                                                       + juce::String(warningCount)
+                                                       + " import notes; see Activity Log. Save as a .aims project when ready.",
+                                                       juce::dontSendNotification);
+                                               };
+                                               if (!safe->dirty)
+                                               {
+                                                   replace();
+                                                   return;
+                                               }
+                                               juce::AlertWindow::showYesNoCancelBox(
+                                                   juce::MessageBoxIconType::QuestionIcon,
+                                                   "Replace current project?",
+                                                   "The current project has unsaved edits. Save or discard them "
+                                                       "before opening the imported Cubase project. Cancel keeps "
+                                                       "the current project open.",
+                                                   "Save current", "Discard and replace", "Cancel", nullptr,
+                                                   juce::ModalCallbackFunction::create([safe, replace](int answer)
+                                                   {
+                                                       if (!safe)
+                                                           return;
+                                                       if (answer == 2)
+                                                           replace();
+                                                       else if (answer == 1)
+                                                       {
+                                                           if (safe->currentProjectFile == juce::File())
+                                                               safe->saveProjectAsThen(replace);
+                                                           else if (safe->saveProjectTo(safe->currentProjectFile))
+                                                               replace();
+                                                       }
+                                                   }));
+                                           });
+                                       };
+                                       if (!juce::Thread::launch(readProject))
+                                       {
+                                           safe->cubaseImportInProgress = false;
+                                           juce::AlertWindow::showMessageBoxAsync(
+                                               juce::AlertWindow::WarningIcon,
+                                               "Import Cubase Project Failed",
+                                               "Could not start the CPR reader thread.");
+                                       }
+                                   });
+}
+
 void StudioShellComponent::promptExportJson()
 {
     syncInsertEditors();
@@ -22317,6 +22449,7 @@ juce::PopupMenu MainWindow::getMenuForIndex(int topLevelMenuIndex, const juce::S
             menu.addSeparator();
             menu.addItem(menuFileImportJson, "Import JSON Project...");
             menu.addItem(menuFileImportMidi, "Import MIDI...");
+            menu.addItem(menuFileImportCubase, "Import Cubase Project...");
             menu.addItem(menuFileRebuildAudio, juce::String(audioToVstMidiTitle) + "...");
             menu.addItem(menuFileImportSample, "Import Sample...");
             menu.addSeparator();
@@ -22471,6 +22604,7 @@ void MainWindow::menuItemSelected(int menuItemID, int topLevelMenuIndex)
         case menuFileAddSampleTrack: shell->addSampleTrack(); break;
         case menuFileImportJson: shell->promptImportJson(); break;
         case menuFileImportMidi: shell->promptImportMidi(); break;
+        case menuFileImportCubase: shell->promptImportCubaseProject(); break;
         case menuFileRebuildAudio: shell->promptRebuildAudio(); break;
         case menuFileImportSample: shell->promptImportSample(); break;
         case menuFileExportJson: shell->promptExportJson(); break;

@@ -1294,6 +1294,16 @@ public:
         timingWrite = timingMiddle.exchange(timingWrite | 4, std::memory_order_acq_rel) & 3;
     }
 
+    int audioEngineMasterLatencySamplesDirect() const
+    {
+        if (audioEngine.masterFxBypassed) return 0;
+        int samples = 0;
+        for (const auto& slot : audioEngine.masterFxChain)
+            if (!slot.bypassed && slot.plugin != nullptr)
+                samples += juce::jlimit(0, 1920000, slot.plugin->getLatencySamples());
+        return juce::jlimit(0, 1920000, samples);
+    }
+
     juce::Result setAudioEngineStateDirect(const juce::String& tracksJson,
                                            double bpm,
                                            int ticksPerBeat,
@@ -10535,6 +10545,8 @@ namespace
                 : juce::Result::fail("Host component unavailable");
         }
 
+        int masterLatencySamples() const
+        { return component ? component->audioEngineMasterLatencySamplesDirect() : 0; }
         void setTiming(const PerformanceMap& m) { if(component) component->setTiming(m); }
         juce::Result updateAudioEngineTransport(double bpm,
                                                 int ticksPerBeat,
@@ -11552,6 +11564,12 @@ AIMS_VST_HOST_API int aims_vst_host_set_audio_engine_state_json(void* handle,
 AIMS_VST_HOST_API void aims_vst_host_timing(void* handle, const PerformanceMap* map)
 {
     if (handle && map) static_cast<LibraryHostInstance*>(handle)->setTiming(*map);
+}
+
+AIMS_VST_HOST_API int aims_vst_host_audio_engine_master_latency(void* handle)
+{
+    try { return handle ? static_cast<LibraryHostInstance*>(handle)->masterLatencySamples() : 0; }
+    catch (...) { return 0; }
 }
 
 AIMS_VST_HOST_API int aims_vst_host_set_audio_engine_transport(void* handle,

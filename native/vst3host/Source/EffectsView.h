@@ -55,7 +55,7 @@ class EffectsView final : public juce::Component, private juce::Timer
                 const auto key=p.getName(64);
                 if(key.contains("Gain") || key=="Threshold" || key.startsWith("Param EQ Attack"))unit="dB";
                 if(key.contains("Freq") || key.contains("Cutoff") || key.endsWith(" Rate"))unit="Hz";
-                if(key=="Comp Attack" || key=="Comp Release" || key=="Gate Hold" || key=="Gate Release" || key=="Pre Delay")unit="ms";
+                if(key=="Delay Sync Offset" || key=="Comp Attack" || key=="Comp Release" || key=="Gate Hold" || key=="Gate Release" || key=="Pre Delay")unit="ms";
                 if(key=="Room Decay")unit="s";
                 if(key=="Low Cut")unit="Hz";
                 if(key=="Delay Time" || key=="Delay Right Time")unit="s";
@@ -232,6 +232,8 @@ class EffectsView final : public juce::Component, private juce::Timer
                 add("Timing Mode","Clock");
                 if(find("Delay Pattern"))add("Delay Pattern","Pattern");
                 if(find("Delay Taps"))add("Delay Taps","Taps");
+                if(find("Delay Crossfeed"))add("Delay Crossfeed","Crossfeed");
+                if(find("Delay Sync Offset"))add("Delay Sync Offset","Sync offset");
                 add("Timing Division","Left sync");add("Delay Time","Left time");
                 if(find("Delay Left Fine"))add("Delay Left Fine","Fine L");
                 add("Delay Feedback","Feedback L");

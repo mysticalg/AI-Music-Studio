@@ -259,6 +259,42 @@ void test(int rate, String screen)
         }
     };
     play(rate*11/100,rate/4,false,0);
+    auto& cross = param(*fx,"Delay Crossfeed");
+    check(cross.getValue()==0.f && cross.getParameterIndex()==param(*fx,"Delay Taps").getParameterIndex()+1,
+          "Crossfeed must be appended and off by default");
+    set("Delay Crossfeed",1);
+    MemoryBlock alternating;
+    fx->getStateInformation(alternating);
+    set("Delay Crossfeed",0);
+    fx->setStateInformation(alternating.getData(),int(alternating.getSize()));
+    check(cross.getValue()==1.f,"Crossfeed recall");
+    // The return from R enters L after 110 ms and travels back in
+    // 250 ms. No extra host block may be added to either traversal.
+    for(int start=0;start<2;++start)
+    {
+        fx->reset();
+        MidiBuffer midi;
+        AudioBuffer<float> x(2,rate);
+        x.clear();
+        x.setSample(start,0,.5f);
+        fx->processBlock(x,midi);
+        int channel=1-start;
+        int when=channel ? rate/4 : rate*11/100;
+        float level=.5f;
+        for(int i=0;i<rate;++i)
+        {
+            for(int c=0;c<2;++c)
+                check(std::abs(x.getSample(c,i)-(c==channel && i==when?level:0.f))<.006f,
+                      "Crossfeed impulse, feedback or timing");
+            if(i==when)
+            {
+                level*=channel?.25f:.5f;
+                channel=1-channel;
+                when+=channel ? rate/4 : rate*11/100;
+            }
+        }
+    }
+    set("Delay Crossfeed",0);
     set("Delay Pattern",1);
     play(rate*11/100,rate/4,true,0);
     play(rate*11/100,rate/4,true,1);
@@ -318,6 +354,8 @@ void test(int rate, String screen)
     };
     measured(0,.1121,.2467);
     measured(1,.2467,.2467);
+    set("Delay Sync Offset",8.2f);
+    measured(0,.1121,.2467); // Free mode ignores the sync offset.
     MemoryBlock snapshot;
     fx->getStateInformation(snapshot);
     auto xml=AudioProcessor::getXmlFromBinary(snapshot.getData(),(int)snapshot.getSize());
@@ -326,10 +364,15 @@ void test(int rate, String screen)
     xml->removeChildElement(xml->getChildByAttribute("id","DELAYFINELEFT"),true);
     xml->removeChildElement(xml->getChildByAttribute("id","DELAYFINERIGHT"),true);
     xml->removeChildElement(xml->getChildByAttribute("id","DELAYTAPS"),true);
+    xml->removeChildElement(xml->getChildByAttribute("id","DELAYCROSS"),true);
+    xml->removeChildElement(xml->getChildByAttribute("id","DELAYSYNCOFFSET"),true);
+    set("Delay Crossfeed",1);
     set("Delay Taps",1);
     MemoryBlock old;
     AudioProcessor::copyXmlToBinary(*xml,old);
     fx->setStateInformation(old.getData(),(int)old.getSize());
+    check(cross.getValue()==0.f,"Legacy sessions restore independent channels");
+    check(param(*fx,"Delay Sync Offset").getValue()==.5f,"Old states must clear sync trims");
     check(taps.getValue()==0.f,"Legacy sessions restore Classic");
     check(pattern.getValue()==0.f,"Old states must restore Dual");
     check(param(*fx,"Delay Left Fine").getValue()==.5f && param(*fx,"Delay Right Fine").getValue()==.5f,"Old states must clear fine offsets");
@@ -338,9 +381,14 @@ void test(int rate, String screen)
     check(pattern.getValue()==1.f,"Recall");
     measured(0,.1121,.2467);
     measured(1,.2467,.2467);
+    set("Timing Mode",1);
+    set("Timing Division",14);
+    set("Delay Right Division",11);
+    measured(0,.1353,.2549);
+    measured(1,.2549,.2549);
+    set("Delay Sync Offset",0);
     set("Delay Left Fine",0);
     set("Delay Right Fine",0);
-    set("Timing Mode",1);
     set("Timing Division",11);
     set("Delay Right Division",8);
     play(rate/4,rate/2,true,0);
@@ -377,6 +425,96 @@ void test(int rate, String screen)
     fx->releaseResources();
     std::cout << rate << " Hz passed" << std::endl;
 }
+
+// Cubase's additive dry + 0.4*echo conversion is mix=2/7, output=1.4.
+// Verify the actual rendered coefficients, not just the parameter display.
+void checkConvertedDoubleDelay()
+{
+    struct Head final : AudioPlayHead
+    {
+        PositionInfo position;
+        Optional<PositionInfo> getPosition() const override { return position; }
+    };
+    for (const int rate : {44100,48000})
+        for (const double bpm : {140.,100.})
+        {
+            Head head;
+            head.position.setBpm(bpm);
+            head.position.setIsPlaying(true);
+            std::unique_ptr<AudioProcessor> fx(createStudioEffect(100,"AI Delay"));
+            fx->setPlayHead(&head);
+            fx->setRateAndBufferSizeDetails(rate,337);
+            fx->prepareToPlay(rate,337);
+            const auto set = [&](String key,float value)
+            {
+                auto& p=param(*fx,key);
+                p.setValueNotifyingHost(p.convertTo0to1(value));
+            };
+            set("Input Gain",0);
+            set("Output Gain",20.f*std::log10(1.4f));
+            set("FX Mix",2.f/7.f);
+            set("Timing Mode",1);
+            set("Timing Division",8); // Quarter note, left.
+            set("Delay Right Division",11); // Eighth note, right.
+            set("Delay Pattern",0);
+            set("Delay Taps",0);
+            set("Delay Crossfeed",0);
+            set("Delay Feedback",.5f);
+            set("Delay Right Feedback",.5f);
+            set("Delay Left Filter",0);
+            set("Delay Right Filter",0);
+            set("Delay Left Fine",0);
+            set("Delay Right Fine",0);
+            set("Delay Sync Offset",0);
+            MemoryBlock saved;
+            fx->getStateInformation(saved);
+            set("FX Mix",.1f);
+            set("Output Gain",-1.f);
+            fx->setStateInformation(saved.getData(),(int)saved.getSize());
+            for (const int inputChannel : {0,1})
+            {
+                fx->reset();
+                const double period=60./bpm*(inputChannel==0?1.:.5);
+                const int frames=(int)std::ceil(rate*60./bpm*3.5);
+                AudioBuffer<float> rendered(2,frames);
+                rendered.clear();
+                for(int at=0;at<frames;at+=337)
+                {
+                    const int count=jmin(337,frames-at);
+                    AudioBuffer<float> block(2,count);
+                    block.clear();
+                    if(at==0)block.setSample(inputChannel,0,1.f);
+                    head.position.setTimeInSamples(at);
+                    head.position.setTimeInSeconds((double)at/rate);
+                    head.position.setPpqPosition(at*bpm/(60.*rate));
+                    MidiBuffer midi;
+                    fx->processBlock(block,midi);
+                    for(int ch=0;ch<2;++ch)rendered.copyFrom(ch,at,block,ch,0,count);
+                }
+                check(std::abs(rendered.getSample(inputChannel,0)-1.f)<2.e-6f,
+                      "Converted DoubleDelay dry gain must remain exactly unity");
+                check(rendered.getMagnitude(1-inputChannel,0,frames)<1.e-8f,
+                      "Converted DoubleDelay must keep independent stereo channels");
+                for(int repeat=1;repeat<=3;++repeat)
+                {
+                    const double target=period*rate*repeat;
+                    double sum=0.,centroid=0.;
+                    for(int frame=roundToInt(target)-8;frame<=roundToInt(target)+8;++frame)
+                    {
+                        const double value=rendered.getSample(inputChannel,frame);
+                        sum+=value;centroid+=frame*value;
+                    }
+                    const double expected=.4*std::pow(.5,repeat-1);
+                    check(std::abs(sum-expected)<2.e-6,
+                          "Converted DoubleDelay wet/dry ratio or feedback gain changed");
+                    check(std::abs(centroid/sum-target)<1.,
+                          "Converted DoubleDelay quarter/eighth timing changed by a sample");
+                }
+            }
+            fx->releaseResources();
+        }
+    std::cout<<"PASS - exact additive DoubleDelay dry/wet gains, stereo feedback and sync at 44.1/48 kHz and 100/140 BPM"<<std::endl;
+}
 }
 
 int main(int argc, char** argv)
@@ -387,6 +525,7 @@ int main(int argc, char** argv)
         checkProfiles();
         checkDynamicsTiming();
         bandIsolation();
+        checkConvertedDoubleDelay();
         test(44100,argc>1 ? juce::String(argv[1]) : juce::String{});
         test(48000,{});
         test(96000,{});

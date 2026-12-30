@@ -11,6 +11,7 @@ inline void checkNotes(const var& data)
         integer(note["velocity"], "velocity", 1, 127);
         integer(note["start_tick"], "start_tick");
         integer(note["duration_tick"], "duration_tick", 1);
+        if (note.hasProperty("channel")) integer(note["channel"], "channel", -1, 15);
     }
 }
 
@@ -212,6 +213,19 @@ inline void validate(const ProjectState& p, Library& lib)
                         "Expected bundled instrument " + id, 5);
                 require(t.vstiStateBase64.isEmpty() || validSnapshot(t.vstiStateBase64), "Invalid embedded VST3 state");
                 require(t.vstiStatePath.isEmpty() || t.vstiStateBase64.isNotEmpty(), "Use embedded instrument state");
+                if (id == "AI Sampler" && t.vstiStateBase64.isNotEmpty())
+                {
+                    MemoryOutputStream decoded;
+                    if (Base64::convertFromBase64(decoded, t.vstiStateBase64))
+                    {
+                        const MemoryBlock state(decoded.getData(), decoded.getDataSize());
+                        if (const auto component = aims::samplerComponentXml(state))
+                        {
+                            const auto map = component->getStringAttribute("CUSTOM_SFZ_PATH");
+                            require(map.isEmpty() || File(map).existsAsFile(), "Missing SFZ map: " + map, 3);
+                        }
+                    }
+                }
                 lib.parameters(id, t.vstiParameters);
                 for (auto& lane : t.automationLanes)
                     if (automationTargetIsVstParameter(lane.target))
@@ -252,7 +266,8 @@ inline var summary(const ProjectState& p, StringArray warnings = {})
                         {"solo", t.solo},
                         {"fx", t.vstFxChain},
                         {"lanes", (int)t.automationLanes.size()},
-                        {"embedded", t.vstiStateBase64.isNotEmpty()}}));
+                        {"embedded", t.vstiStateBase64.isNotEmpty()},
+                        {"sample_map", t.recoveredSampleMapPath}}));
     if (!p.getTotalNoteCount() && p.sampleClips.empty())
         warnings.add("No MIDI notes or sample clips");
     for (auto& s : p.midiSections)

@@ -208,6 +208,7 @@ private:
     void handlePianoRollRowHeightChanged();
     void promptImportJson();
     void promptImportMidi();
+    void promptImportCubaseProject();
     void promptRebuildAudio();
     void promptExportJson();
     void promptExportMidi();
@@ -605,6 +606,7 @@ private:
     float savedZoom = 0, savedLaneHeight = 0;
     void toggleFitSong();
     std::unique_ptr<juce::FileChooser> activeFileChooser;
+    bool cubaseImportInProgress = false;
     AIClient aiClient;
     AceStepClient aceStepClient;
     NativeVstHostSession nativeVstHost;
@@ -793,6 +795,7 @@ private:
         menuSettingsAi,
         menuGraphicsDirect2D,
         menuGraphicsSoftware,
+        menuFileImportCubase = 2098,
         menuFileRebuildAudio = 2099,
         menuWindowsPanels = 2100,
         menuWindowsTransport,

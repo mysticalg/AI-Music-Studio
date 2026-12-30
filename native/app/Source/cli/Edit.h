@@ -32,6 +32,7 @@ Use "track":"master" for master FX. Optional slot values override a factory pres
 {"op":"fx","track":"master","chain":[{"id":"AI Compressor","preset":"Bus glue"}]}
 {"op":"instrument","track":0,"instrument":"AI Piano","preset":"Felt Upright"}
 {"op":"preset","track":0,"preset":2}
+{"op":"sample-map","track":0,"sfz":"C:/My sounds/Choir.sfz"}
 {"op":"recall","track":0,"from":"source.aims","source_track":1}
 {"op":"sound","track":0,"from":"one-track-patch.aims"}
 Sound imports a single voice and inserts, retaining your notes and mix.
@@ -98,19 +99,29 @@ inline void fx(ProjectState& p, Library& lib, const var& op, TrackState* t)
     settings = obj();
     for (auto& slot : list(op["chain"], "chain"))
     {
-        keys(slot, "id values bypass preset");
+        keys(slot, "id values bypass preset state");
         auto id = str(slot["id"], "id");
         addRack(p, lib, id, false);
         chain.add(id);
         bypass.push_back(flag(slot.getProperty("bypass", false), "bypass"));
         auto params = slot.hasProperty("preset") ? lib.effectPreset(id,slot["preset"]) : obj();
+        if (slot.hasProperty("state"))
+        {
+            const auto snapshot = path(str(slot["state"], "state"));
+            MemoryBlock bytes;
+            require(snapshot.existsAsFile() && snapshot.getSize() <= 32 * 1024 * 1024
+                    && snapshot.loadFileAsData(bytes)
+                    && validSnapshot(Base64::toBase64(bytes.getData(), bytes.getSize())),
+                    "Select a valid saved VST3 effect state", 5);
+            put(params, "__state_path", snapshot.getFullPathName());
+        }
         if (slot.hasProperty("values"))
         {
             lib.parameters(id, fields(slot["values"], "values"));
             for (const auto& entry : fields(slot["values"], "values"))
                 put(params, entry.name, entry.value);
         }
-        if (slot.hasProperty("values") || slot.hasProperty("preset") || chain.indexOf(id)!=chain.size()-1)
+        if (slot.hasProperty("values") || slot.hasProperty("preset") || slot.hasProperty("state") || chain.indexOf(id)!=chain.size()-1)
             put(settings, insertSettings::key(chain,chain.size()-1), params);
     }
 }
@@ -241,7 +252,7 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
     if (action == "fx" && op["track"].toString() == "master")
         return fx(p, lib, op, nullptr);
     require(
-        StringArray{"mix", "fx", "pattern", "place", "instrument", "sound", "preset", "params", "recall", "automation"}
+        StringArray{"mix", "fx", "pattern", "place", "instrument", "sound", "preset", "params", "recall", "automation", "sample-map"}
             .contains(action),
         "Unknown op '" + action + "'. See operations.");
     int index = integer(op["track"], "track", 0, (int)p.tracks.size() - 1);
@@ -272,6 +283,27 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
     }
     if (action == "fx")
         return fx(p, lib, op, &t);
+    if (action == "sample-map")
+    {
+        keys(op, "track sfz");
+        const auto map = path(str(op["sfz"], "sfz"));
+        const auto snapshot = lib.sampleMap(map);
+        addRack(p, lib, "AI Sampler", true);
+        std::erase_if(t.automationLanes, [](auto& lane) { return automationTargetIsVstParameter(lane.target); });
+        sanitiseArrangementAutomationLaneVisibility(t);
+        t.trackType = "instrument";
+        t.instrumentMode = "VSTI Rack";
+        t.rackVst = "AI Sampler";
+        t.instrument = map.getFileNameWithoutExtension();
+        t.recoveredSampleMapPath = map.getFullPathName();
+        t.synthProfile = "vst_instrument";
+        t.vstiStateBase64 = snapshot;
+        t.vstiStatePath.clear();
+        t.vstiParameters.clear();
+        t.vstiInputBusRoutes.clear();
+        t.vstiOutputBusRoutes.clear();
+        return;
+    }
     if (action == "automation")
     {
         keys(op, "track target points enabled");
@@ -365,6 +397,7 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
         t.instrument = t.rackVst = voice.rackVst;
         t.vstiStatePath.clear();
         t.vstiStateBase64 = voice.vstiStateBase64;
+        t.recoveredSampleMapPath = voice.recoveredSampleMapPath;
         t.vstiParameters = voice.vstiParameters;
         t.midiProgram = voice.midiProgram;
         t.synthProfile = voice.synthProfile;
@@ -376,6 +409,7 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
     {
         keys(op, "track preset");
         t.vstiStateBase64 = lib.preset(id, op["preset"]);
+        t.recoveredSampleMapPath.clear();
         t.vstiStatePath.clear();
         // Guitar programmes change the original 20 knobs. Keep explicit
         // playing-style overrides just as the instrument's preset menu does.
@@ -397,6 +431,7 @@ inline void apply(ProjectState& p, Library& lib, const var& op)
         require(instrumentId(source, original) == id, "Recall requires the same instrument");
         require(validSnapshot(original.vstiStateBase64), "Source has no valid embedded state");
         t.vstiStateBase64 = original.vstiStateBase64;
+        t.recoveredSampleMapPath = original.recoveredSampleMapPath;
         t.vstiStatePath.clear();
         t.vstiParameters = original.vstiParameters;
     }

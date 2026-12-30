@@ -322,6 +322,7 @@ juce::var serialiseMidiNote(const MidiNote& note)
     setObjectProperty(value, "pitch", note.pitch);
     setObjectProperty(value, "velocity", note.velocity);
     setObjectProperty(value, "selected", note.selected);
+    if (note.channel >= 0) setObjectProperty(value, "channel", note.channel);
     return value;
 }
 
@@ -421,6 +422,10 @@ juce::var serialiseTrack(const TrackState& track)
     setObjectProperty(value, "midi_program", track.midiProgram);
     setObjectProperty(value, "midi_channel", track.midiChannel);
     setObjectProperty(value, "synth_profile", track.synthProfile);
+    if (track.cubaseSourceNoteMap.isNotEmpty())
+        setObjectProperty(value, "cubase_source_note_map", track.cubaseSourceNoteMap);
+    if (track.recoveredSampleMapPath.isNotEmpty())
+        setObjectProperty(value, "recovered_sample_map_path", track.recoveredSampleMapPath);
     setObjectProperty(value, "rendered_audio_path", track.renderedAudioPath);
     setObjectProperty(value, "mute", track.mute);
     setObjectProperty(value, "solo", track.solo);
@@ -484,6 +489,7 @@ juce::var serialiseSampleAsset(const SampleAsset& asset)
 juce::var serialiseSampleClip(const SampleClip& clip)
 {
     auto value = makeObjectVar();
+    setObjectProperty(value, "muted", clip.muted);
     setObjectProperty(value, "path", clip.path);
     setObjectProperty(value, "track_index", clip.trackIndex);
     setObjectProperty(value, "start_sec", clip.startSec);
@@ -498,6 +504,7 @@ juce::var serialiseSampleClip(const SampleClip& clip)
 juce::var serialiseMidiSection(const MidiSection& section, int barTicks = kTicksPerBar)
 {
     auto value = makeObjectVar();
+    setObjectProperty(value, "muted", section.muted);
     setObjectProperty(value, "track_index", section.trackIndex);
     setObjectProperty(value, "start_tick", section.startTick);
     setObjectProperty(value, "length_ticks", section.lengthTicks);
@@ -691,6 +698,7 @@ void sanitiseMidiNoteList(std::vector<MidiNote>& notes)
         note.durationTick = juce::jmax(1, note.durationTick);
         note.pitch = juce::jlimit(0, 127, note.pitch);
         note.velocity = juce::jlimit(1, 127, note.velocity);
+        note.channel = juce::jlimit(-1, 15, note.channel);
     }
 
     std::sort(notes.begin(),
@@ -2000,7 +2008,7 @@ std::vector<MidiControllerEvent> collectTrackControllerEvents(const ProjectState
     const auto channel = juce::jlimit(1, 16, project.tracks[static_cast<size_t>(trackIndex)].midiChannel + 1);
     for (const auto& section : project.midiSections)
     {
-        if (section.trackIndex != trackIndex)
+        if (section.trackIndex != trackIndex || section.muted)
             continue;
 
         const auto* pattern = findMidiPattern(project, section.patternId);
@@ -2059,7 +2067,7 @@ static void rebuildTrackNotes(ProjectState& project, const juce::Array<int>* aff
 
     for (auto& section : project.midiSections)
     {
-        if (!included(section.trackIndex)) continue;
+        if (!included(section.trackIndex) || section.muted) continue;
         section.trackIndex = juce::jmax(0, section.trackIndex);
         section.startTick = juce::jmax(0, section.startTick);
         section.lengthTicks = juce::jmax(kMinSequenceSnapTicks, section.lengthTicks);
@@ -2389,6 +2397,8 @@ juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, Pr
             track.midiProgram = getIntProperty(trackVar, "midi_program", 0, 0, 127);
             track.midiChannel = getIntProperty(trackVar, "midi_channel", trackIndex % 16, 0, 15);
             track.synthProfile = getStringProperty(trackVar, "synth_profile", track.synthProfile);
+            track.cubaseSourceNoteMap = getStringProperty(trackVar, "cubase_source_note_map");
+            track.recoveredSampleMapPath = getStringProperty(trackVar, "recovered_sample_map_path");
             track.renderedAudioPath = getStringProperty(trackVar, "rendered_audio_path");
             track.mute = getBoolProperty(trackVar, "mute", false);
             track.solo = getBoolProperty(trackVar, "solo", false);
@@ -2414,6 +2424,7 @@ juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, Pr
                     note.pitch = getIntProperty(noteVar, "pitch", 60, 0, 127);
                     note.velocity = getIntProperty(noteVar, "velocity", 100, 1, 127);
                     note.selected = getBoolProperty(noteVar, "selected", false);
+                    note.channel = getIntProperty(noteVar, "channel", -1, -1, 15);
                     track.notes.push_back(note);
                 }
             }
@@ -2517,6 +2528,7 @@ juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, Pr
         {
             SampleClip clip;
             clip.path = getStringProperty(item, "path");
+            clip.muted = getBoolProperty(item, "muted", false);
             clip.trackIndex = getIntProperty(item, "track_index", 0, 0);
             clip.startSec = getDoubleProperty(item, "start_sec", 0.0, 0.0);
             clip.durationSec = getDoubleProperty(item, "duration_sec", 0.0, 0.0);
@@ -2564,6 +2576,7 @@ juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, Pr
                     note.pitch = getIntProperty(noteVar, "pitch", 60, 0, 127);
                     note.velocity = getIntProperty(noteVar, "velocity", 100, 1, 127);
                     note.selected = getBoolProperty(noteVar, "selected", false);
+                    note.channel = getIntProperty(noteVar, "channel", -1, -1, 15);
                     pattern.notes.push_back(note);
                 }
             }
@@ -2604,6 +2617,7 @@ juce::Result loadProjectData(const juce::File& file, const juce::var& parsed, Pr
             section.durationSec = getDoubleProperty(item, "duration_sec", 0.0, 0.0);
             section.name = getStringProperty(item, "name", section.name);
             section.patternId = getStringProperty(item, "pattern_id");
+            section.muted = getBoolProperty(item, "muted", false);
             loaded.project.midiSections.push_back(std::move(section));
         }
     }

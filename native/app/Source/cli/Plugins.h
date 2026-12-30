@@ -1,5 +1,6 @@
 #pragma once
 #include "Common.h"
+#include "../SamplerPresetState.h"
 
 namespace cli
 {
@@ -94,6 +95,16 @@ class Library
         for (auto& item : values)
         {
             auto name = item.name.toString();
+            if (name == "__state_path")
+            {
+                const auto snapshot = File(item.value.toString());
+                MemoryBlock bytes;
+                require(snapshot.existsAsFile() && snapshot.getSize() <= 32 * 1024 * 1024
+                        && snapshot.loadFileAsData(bytes)
+                        && validSnapshot(Base64::toBase64(bytes.getData(), bytes.getSize())),
+                        "Missing or invalid VST3 effect state: " + snapshot.getFullPathName(), 5);
+                continue;
+            }
             if (existingTrack.isEmpty())
                 control(id, name);
             else
@@ -162,6 +173,19 @@ class Library
         instance->releaseResources();
         auto encoded = Base64::toBase64(state.getData(), state.getSize());
         require(validSnapshot(encoded), "Invalid VST3 snapshot for " + id, 5);
+        return encoded;
+    }
+
+    String sampleMap(const File& map)
+    {
+        auto instance = open("AI Sampler");
+        const auto loaded = aims::applySamplerMapState (*instance, map);
+        require(loaded.wasOk(), loaded.getErrorMessage(), 5);
+        MemoryBlock state;
+        instance->getStateInformation(state);
+        instance->releaseResources();
+        auto encoded = Base64::toBase64(state.getData(), state.getSize());
+        require(validSnapshot(encoded), "Invalid sampler VST3 snapshot", 5);
         return encoded;
     }
 

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(AIMusicStudioNative VERSION 0.4.18)
+project(AIMusicStudioNative VERSION 0.4.22)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -149,6 +149,12 @@ target_sources(AIMusicStudioNative
         Source/PlaybackScroll.h
         Source/MidiFileIO.cpp
         Source/MidiFileIO.h
+        Source/CprFileIO.cpp
+        Source/CprFileIO.h
+        Source/CprPresetCapture.cpp
+        Source/CprPresetCapture.h
+        Source/CprRecoveredPresets.cpp
+        Source/CprRecoveredPresets.h
         Source/MixerComponent.cpp
         Source/MixerComponent.h
         Source/SpectrumPanel.cpp
@@ -179,6 +185,7 @@ target_link_libraries(AIMusicStudioNative
         AIMusicStudioNativeHostLib
         MutagenAssets
         MutagenStemWorker
+        juce::juce_cryptography
         juce::juce_dsp
         juce::juce_audio_basics
         juce::juce_audio_formats
@@ -210,6 +217,9 @@ foreach(source ../../plugins/AdvancedVSTi ../fx)
         list(APPEND cli_plugins "${CMAKE_MATCH_1}")
     endforeach()
 endforeach()
+if(WIN32)
+    list(APPEND cli_plugins "AI Legacy FX" "AI Legacy Instrument")
+endif()
 list(JOIN cli_plugins "|" cli_roster)
 target_compile_definitions(AIMusicStudioNative PRIVATE MUTAGEN_CLI_ROSTER="${cli_roster}")
 
@@ -230,6 +240,9 @@ if(MUTAGEN_BUILD_CLI)
         Source/ProjectModel.cpp
         Source/NativeVstHostSession.cpp
         Source/SampleFileIO.cpp
+        Source/CprFileIO.cpp
+        Source/CprPresetCapture.cpp
+        Source/CprRecoveredPresets.cpp
         Source/AudioExport.cpp)
     target_compile_definitions(MutagenCLI PRIVATE
         MUTAGEN_CLI_ROSTER="${cli_roster}"
@@ -238,6 +251,7 @@ if(MUTAGEN_BUILD_CLI)
     target_link_libraries(MutagenCLI PRIVATE
         AIMusicStudioNativeHostLib
         MutagenStemWorker
+        juce::juce_cryptography
         juce::juce_dsp
         juce::juce_audio_formats
         juce::juce_audio_processors

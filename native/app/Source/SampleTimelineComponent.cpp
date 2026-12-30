@@ -115,7 +115,7 @@ void SampleTimelineComponent::paint(juce::Graphics& g)
             continue;
 
         auto rect = clipRect(clip, state).reduced(1.5f, 6.0f);
-        const auto fill = clipIndex == selectedClipIndex ? kClipSelected : kClip;
+        const auto fill = clip.muted ? juce::Colours::grey : (clipIndex == selectedClipIndex ? kClipSelected : kClip);
         g.setColour(fill.withAlpha(0.86f));
         g.fillRoundedRectangle(rect, 5.0f);
         g.setColour(fill.darker(0.5f));
@@ -141,7 +141,7 @@ void SampleTimelineComponent::paint(juce::Graphics& g)
 
         g.setColour(juce::Colour::fromRGB(18, 26, 31));
         g.setFont(ui::font());
-        g.drawText(juce::File(clip.path).getFileName(),
+        g.drawText((clip.muted ? "[Muted] " : "") + juce::File(clip.path).getFileName(),
                    rect.toNearestInt().reduced(8, 4),
                    juce::Justification::topLeft,
                    true);

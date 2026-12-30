@@ -54,6 +54,7 @@ struct MidiNote
     int pitch = 60;
     int velocity = 100;
     bool selected = false;
+    int channel = -1; // -1 follows the track; imported performances may retain per-note channels.
 };
 
 struct AutomationPoint
@@ -124,6 +125,10 @@ struct TrackState
     int midiProgram = 0;
     int midiChannel = 0;
     juce::String synthProfile = "synth";
+    // Original pitch to bundled-drum pitch translation used for CPR imports.
+    // Empty for regular projects and tracks whose MIDI notes were unchanged.
+    juce::String cubaseSourceNoteMap;
+    juce::String recoveredSampleMapPath;
     juce::String renderedAudioPath;
     bool mute = false;
     bool solo = false;
@@ -178,6 +183,7 @@ struct SampleClip
     double sourceFileDurationSec = 0.0;
     int sampleRate = 44100;
     std::vector<float> waveformPreview;
+    bool muted = false;
 };
 
 struct MidiSection
@@ -189,6 +195,7 @@ struct MidiSection
     double durationSec = 0.0;
     juce::String name = "MIDI Part";
     juce::String patternId;
+    bool muted = false;
 };
 
 struct TrackFolder

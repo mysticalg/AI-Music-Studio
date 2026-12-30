@@ -945,7 +945,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
             continue;
 
         const auto baseColour = trackDisplayColour(state.tracks[static_cast<size_t>(clip.trackIndex)], clip.trackIndex);
-        auto fill = baseColour.withAlpha(0.66f);
+        auto fill = clip.muted ? juce::Colours::grey.withAlpha(0.46f) : baseColour.withAlpha(0.66f);
         if (previewActive && clipIndex == draggedSampleClipIndex)
             fill = fill.brighter(0.12f);
 
@@ -988,7 +988,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
 
         g.setColour(trackTextColour(baseColour));
         g.setFont(ui::font());
-        g.drawText(sampleClipDisplayName(clip),
+        g.drawText((clip.muted ? "[Muted] " : "") + sampleClipDisplayName(clip),
                    rect.toNearestInt().reduced(6, 0),
                    juce::Justification::centredLeft,
                    true);
@@ -1041,7 +1041,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
             continue;
         const auto radius = rect.getWidth() < 42.0f ? 2.0f : 5.0f;
         const auto baseColour = trackDisplayColour(state.tracks[static_cast<size_t>(section.trackIndex)], section.trackIndex);
-        auto fill = baseColour.withAlpha(0.86f);
+        auto fill = section.muted ? juce::Colours::grey.withAlpha(0.46f) : baseColour.withAlpha(0.86f);
         if (previewActive && sectionIndex == draggedSectionIndex)
             fill = fill.brighter(0.18f);
         g.setColour(fill);
@@ -1058,6 +1058,7 @@ void ArrangementOverviewComponent::paint(juce::Graphics& g)
         if (showName)
         {
             auto title = pattern && pattern->name.isNotEmpty() ? pattern->name : section.name.trim();
+            if (section.muted) title = "[Muted] " + title;
             auto label = rect.toNearestInt().reduced(5, 0);
             if (labelHeight > 0) label.setHeight(16);
             g.setColour(trackTextColour(baseColour));

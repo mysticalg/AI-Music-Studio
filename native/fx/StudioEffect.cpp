@@ -139,7 +139,8 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
     };
     Echo echoes[2];
     Choice *delayPattern = nullptr, *delayTaps = nullptr;
-    SmoothedValue<float> repeatDistance, stagger;
+    Float *delayCross = nullptr, *syncOffset = nullptr;
+    SmoothedValue<float> repeatDistance, stagger, crossfeed;
     float repeatLow = 0;
     double sampleRateHz = 48000;
     float envelope = 0, lpf[2]{}, dc[2]{}, held[2]{};
@@ -163,6 +164,12 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
     template<typename T> T* add(T* p) { addParameter(p); return p; }
     Float* knob(const String& id, const String& caption, float lo, float hi, float value)
     {
+        // Converted additive delay mixes need their exact linear coefficients.
+        // The convenience float constructor otherwise snaps to 0.01 units.
+        if (effect == delay && (id == "FXMIX" || id == "OUTPUTGAIN"))
+            return add(new Float(ParameterID(id,1), caption, NormalisableRange<float>(lo,hi,0.f), value,
+                AudioParameterFloatAttributes().withStringFromValueFunction(
+                    [](float v,int){return String(v,2);})));
         return add(new Float(ParameterID(id,1), caption, lo, hi, value));
     }
     Choice* menu(const String& id, const String& caption, const StringArray& options, int selected)
@@ -299,6 +306,11 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
                     0.f, AudioParameterFloatAttributes().withLabel("ms")));
             // Append a separate layout. Dual and Staggered keep their numeric values.
             delayTaps = menu("DELAYTAPS","Delay Taps",{"Classic","Astral"},0);
+            delayCross = knob("DELAYCROSS","Delay Crossfeed",0.f,1.f,0.f);
+            // Keep an intentional push or lag while changing tempo. Append
+            // after existing controls so old automation retains its indices.
+            syncOffset = add(new Float(ParameterID("DELAYSYNCOFFSET",1),"Delay Sync Offset",
+                NormalisableRange<float>(-20.f,20.f,.01f),0.f,AudioParameterFloatAttributes().withLabel("ms")));
         }
         if (effect == compressor)
             circuit = menu("DYNMODEL","Dynamics Model",{"Classic","FET","Optical","Vari-Mu","RMS VCA",
@@ -417,72 +429,93 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
     {
         return 1.f - std::exp(-MathConstants<float>::twoPi * frequency / (float)sampleRateHz);
     }
+    float tapTrim(const Echo& e,double bpm) const
+    {
+        return e.fine->get()+(bpm>0. ? syncOffset->get() : 0.f);
+    }
     float echoDistance(const Echo& e, double bpm) const
     {
         double duration = bpm > 0 ? seconds(e.division,bpm) : e.time->get();
-        if (e.fine->get()!=0.f) duration += .001 * e.fine->get();
+        duration += .001 * tapTrim(e,bpm);
         return jlimit(1.f,float(e.ring.size()-2),float(duration*sampleRateHz));
     }
-    void echo(float* channel, Echo& e, double bpm, int n, bool left, int offset,
-              const mutagen::grid::Clock* map)
+    void echo(float* l,float* r,double bpm,int n,int offset,const mutagen::grid::Clock* map)
     {
-        const int size = (int)e.ring.size();
-        const auto repeatGrid = left && delayPattern->getIndex()==1 ? beats[echoes[1].division->getIndex()] : 0.;
-        RhythmicTap mainTap(map,beats[e.division->getIndex()],e.fine->get(),repeatGrid);
-        RhythmicTap repeatTap(map,beats[echoes[1].division->getIndex()],echoes[1].fine->get());
-        const auto base=beats[e.division->getIndex()];
-        const double lateRatio=left?4./3.:5./6.;
-        RhythmicTap earlyTap(map,base/3.,e.fine->get()/3.f);
-        RhythmicTap lateTap(map,base*lateRatio,float(e.fine->get()*lateRatio));
-        const float target = echoDistance(e,bpm);
-        const float mode = delayTaps->getIndex() ? 1.f : 0.f;
-        if (initialise) e.astral.setCurrentAndTargetValue(mode);
-        else e.astral.setTargetValue(mode);
-        if (initialise) e.distance.setCurrentAndTargetValue(target);
-        else e.distance.setTargetValue(target);
-        const float feedback = e.feedback->get(), coef = lowPass(e.cutoff->get());
-        const int filter = e.filter->getIndex();
-        auto read = [&](float delayInFrames)
+        // Read both returns before writing either history. This also works
+        // when a synced delay is shorter than a single host block.
+        auto tap = [&](Echo& e,bool left)
         {
-            const float d=jlimit(1.f,float(size-2),delayInFrames);
-            const int whole = int(d);
-            int p = e.pos - whole;
-            if (p < 0) p += size;
-            return jmap(d - whole,e.ring[p],e.ring[p == 0 ? size-1 : p-1]);
-        };
-        auto filtered = [&](float delayed, float& low)
-        {
-            low += coef * (delayed - low);
-            return filter == 1 ? low : filter == 2 ? delayed-low : delayed;
-        };
-        for (int i=0; i<n; ++i)
-        {
-            const float distance = e.distance.getNextValue();
-            const float y = filtered(map ? mainTap.sample(offset+i,read) : read(distance), e.low);
-            auto loop = y;
-            if (left)
+            const int size = (int)e.ring.size();
+            const auto repeatGrid = left && delayPattern->getIndex()==1 ? beats[echoes[1].division->getIndex()] : 0.;
+            RhythmicTap mainTap(map,beats[e.division->getIndex()],tapTrim(e,bpm),repeatGrid);
+            RhythmicTap repeatTap(map,beats[echoes[1].division->getIndex()],tapTrim(echoes[1],bpm));
+            const auto base=beats[e.division->getIndex()];
+            const double lateRatio=left?4./3.:5./6.;
+            RhythmicTap earlyTap(map,base/3.,tapTrim(e,bpm)/3.f);
+            RhythmicTap lateTap(map,base*lateRatio,float(tapTrim(e,bpm)*lateRatio));
+            const float target = echoDistance(e,bpm);
+            const float mode = delayTaps->getIndex() ? 1.f : 0.f;
+            if (initialise) e.astral.setCurrentAndTargetValue(mode);
+            else e.astral.setTargetValue(mode);
+            if (initialise) e.distance.setCurrentAndTargetValue(target);
+            else e.distance.setTargetValue(target);
+            const float feedback = e.feedback->get(), coef = lowPass(e.cutoff->get());
+            const int filter = e.filter->getIndex();
+            return [this,&e,size,map,offset,left,mainTap,repeatTap,earlyTap,lateTap,
+                    lateRatio,filter,coef,feedback](float& channel,int i) mutable
             {
-                // Staggered keeps the first tap at L, then repeats it every R.
-                // Read the left history at R for feedback, without mixing channels.
-                const auto repeat = filtered(map ? repeatTap.sample(offset+i,read) : read(repeatDistance.getNextValue()), repeatLow);
-                loop += stagger.getNextValue() * (repeat-y);
-            }
-            float wetSample = y;
-            const auto amount = e.astral.getNextValue();
-            if (amount > 0.f)
-            {
-                // With dotted eighth / dotted quarter timing the quieter taps
-                // fall on sixteenths 1 and 4 (L), 2 and 5 (R), around 3 and 6.
-                const auto early = filtered(map ? earlyTap.sample(offset+i,read) : read(distance/3.f), e.early);
-                const auto late = filtered(map ? lateTap.sample(offset+i,read) : read(float(distance*lateRatio)), e.late);
-                wetSample += amount * (.21f*early + .12f*late - .23f*y);
-                // Saturate only the return. Unity small-signal slope preserves
-                // the feedback decay, while loud recirculating peaks round off.
-                loop += amount * (std::tanh(2.4f*loop)/2.4f - loop);
-            }
-            e.ring[e.pos] = channel[i] + loop*feedback;
-            channel[i] = wetSample;
-            if (++e.pos == size) e.pos = 0;
+                auto read = [&](float delayInFrames)
+                {
+                    const float d=jlimit(1.f,float(size-2),delayInFrames);
+                    const int whole = int(d);
+                    int p = e.pos - whole;
+                    if (p < 0) p += size;
+                    return jmap(d - whole,e.ring[p],e.ring[p == 0 ? size-1 : p-1]);
+                };
+                auto filtered = [&](float delayed, float& low)
+                {
+                    low += coef * (delayed - low);
+                    return filter == 1 ? low : filter == 2 ? delayed-low : delayed;
+                };
+                const float distance = e.distance.getNextValue();
+                const float y = filtered(map ? mainTap.sample(offset+i,read) : read(distance), e.low);
+                auto loop = y;
+                if (left)
+                {
+                    // Staggered keeps the first tap at L, then repeats it every R.
+                    // Read the left history at R for feedback before routing.
+                    const auto repeat = filtered(map ? repeatTap.sample(offset+i,read) : read(repeatDistance.getNextValue()), repeatLow);
+                    loop += stagger.getNextValue() * (repeat-y);
+                }
+                float wetSample = y;
+                const auto amount = e.astral.getNextValue();
+                if (amount > 0.f)
+                {
+                    // With dotted eighth / dotted quarter timing the quieter taps
+                    // fall on sixteenths 1 and 4 (L), 2 and 5 (R), around 3 and 6.
+                    const auto early = filtered(map ? earlyTap.sample(offset+i,read) : read(distance/3.f), e.early);
+                    const auto late = filtered(map ? lateTap.sample(offset+i,read) : read(float(distance*lateRatio)), e.late);
+                    wetSample += amount * (.21f*early + .12f*late - .23f*y);
+                    // Saturate only the return. Unity small-signal slope preserves
+                    // the feedback decay, while loud recirculating peaks round off.
+                    loop += amount * (std::tanh(2.4f*loop)/2.4f - loop);
+                }
+                const float send=channel+loop*feedback;
+                channel=wetSample;
+                return send;
+            };
+        };
+        auto left=tap(echoes[0],true),right=tap(echoes[1],false);
+        for(int i=0;i<n;++i)
+        {
+            const float a=left(l[i],i),b=right(r[i],i);
+            const float cross=crossfeed.getNextValue();
+            // At full crossfeed each echo travels to the opposite speaker.
+            // A convex sum keeps the feedback loop bounded at every setting.
+            const auto pos=echoes[0].pos;
+            echoes[0].ring[pos]=(1.f-cross)*a+cross*b;
+            echoes[1].ring[pos]=(1.f-cross)*b+cross*a;
+            echoes[0].pos=echoes[1].pos=pos+1==int(echoes[0].ring.size())?0:pos+1;
         }
     }
     void modulate(double period, int n)
@@ -728,8 +761,8 @@ class Insert final : public AudioProcessor, private VST3ClientExtensions
                 case delay:
                     set(repeatDistance, echoDistance(echoes[1],bpm));
                     set(stagger, delayPattern->getIndex() == 1 ? 1.f : 0.f);
-                    echo(l,echoes[0],bpm,count,true,pos,curved);
-                    echo(r,echoes[1],bpm,count,false,pos,curved);
+                    set(crossfeed,delayCross->get());
+                    echo(l,r,bpm,count,pos,curved);
                     break;
                 case room:
                 {
@@ -872,6 +905,7 @@ public:
         {
             repeatDistance.reset(sampleRateHz,.025);
             stagger.reset(sampleRateHz,.01);
+            crossfeed.reset(sampleRateHz,.012);
             for (auto& e : echoes)
             {
                 // 2/1 at 20 BPM is 24 seconds. Allocate it once, never in processBlock.
@@ -946,8 +980,8 @@ public:
         // even if this instance was previously used with an active cut.
         bool sawCircuit = false;
         std::array<bool,7> sawAttack {};
-        bool sawLow = false, sawHigh = false, sawPattern = false, sawTaps = false, sawLeft = false, sawRight = false;
-        bool sawClock = false, sawDivision = false;
+        bool sawLow = false, sawHigh = false, sawPattern = false, sawTaps = false, sawCross = false, sawLeft = false, sawRight = false;
+        bool sawClock = false, sawDivision = false, sawSyncOffset = false;
         for (auto* child : root->getChildWithTagNameIterator("PARAM"))
         {
             const auto id = child->getStringAttribute("id");
@@ -968,6 +1002,8 @@ public:
                     if (p == division) sawDivision = true;
                     if (p == delayPattern) sawPattern = true;
                     if (p == delayTaps) sawTaps = true;
+                    if (p == delayCross) sawCross = true;
+                    if (p == syncOffset) sawSyncOffset = true;
                     if (p == echoes[0].fine) sawLeft = true;
                     if (p == echoes[1].fine) sawRight = true;
                     p->setValueNotifyingHost(jlimit(0.f,1.f,p->convertTo0to1(value)));
@@ -981,6 +1017,8 @@ public:
         if (eqLowCut)
             for (size_t j=0; j<onset.size(); ++j)
                 if (!sawAttack[j]) onset[j]->setValueNotifyingHost(.5f);
+        if (delayCross && !sawCross) delayCross->setValueNotifyingHost(0.f);
+        if (syncOffset && !sawSyncOffset) syncOffset->setValueNotifyingHost(.5f);
         if (delayTaps && !sawTaps) delayTaps->setValueNotifyingHost(0.f);
         if (delayPattern && !sawPattern) delayPattern->setValueNotifyingHost(0.f);
         if (delayPattern && !sawLeft) echoes[0].fine->setValueNotifyingHost(.5f);

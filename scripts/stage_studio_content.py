@@ -1,24 +1,42 @@
 """Stage ten songs and the original kit without merging in a private library."""
 from pathlib import Path
 import os
+import platform
 import shutil
 import subprocess
 import sys
 
 
-def check_windows_plugins(repo: Path, bundles: Path) -> None:
-    """Require one module and manifest per product before any recursive copy."""
-    from build_bundled_vsti import check_bundle_tree
+def check_plugin_roster(repo: Path, bundles: Path, system: str | None = None) -> set[str]:
+    """Keep the Windows bridge products out of the native macOS/Linux roster."""
+    from build_bundled_vsti import expected_plugin_count, legacy_bridge_products
     from build_instrument_group import group_targets
 
-    check_bundle_tree(bundles)
+    system = system or platform.system()
     cmake = repo / "plugins/AdvancedVSTi/CMakeLists.txt"
     products = [name for group in range(1, 6) for _, name in group_targets(cmake, group)]
+    products.extend(name for _, name in legacy_bridge_products(system))
+    expected = {name + ".vst3" for name in products}
+    actual = {bundle.name for bundle in bundles.glob("*.vst3") if bundle.is_dir()}
+    if len(expected) != expected_plugin_count(system) or actual != expected:
+        raise ValueError(f"Expected the {system} roster of {expected_plugin_count(system)} plug-ins: "
+                         f"{len(expected - actual)} missing, {len(actual - expected)} unexpected")
+    return set(products)
+
+
+def check_windows_plugins(repo: Path, bundles: Path) -> None:
+    """Require exact clean modules, manifests and bridge runtime/notices."""
+    from build_bundled_vsti import check_bundle_tree, LEGACY_BRIDGE_PRODUCTS, LEGACY_BRIDGE_RESOURCES
+
+    check_bundle_tree(bundles)
+    products = check_plugin_roster(repo, bundles, "Windows")
     expected = {f"{name}.vst3/Contents/{entry}" for name in products
                 for entry in ("Resources/moduleinfo.json", f"x86_64-win/{name}.vst3")}
+    expected.update(f"{name}.vst3/Contents/Resources/{resource}"
+                    for _, name in LEGACY_BRIDGE_PRODUCTS for resource in LEGACY_BRIDGE_RESOURCES)
     actual = {file.relative_to(bundles).as_posix() for file in bundles.rglob("*") if file.is_file()}
     if actual != expected:
-        raise ValueError(f"Expected only 40 clean x64 plug-ins: {len(expected - actual)} missing files, "
+        raise ValueError(f"Expected only 42 clean x64 plug-ins and their bridge runtimes: {len(expected - actual)} missing files, "
                          f"{len(actual - expected)} unexpected files")
 
 
@@ -77,8 +95,7 @@ def stage_studio_content(repo: Path, stage: Path, cli: Path, *, mac_app: bool = 
     if len(songs) != 10 or len(sounds) != 59:
         raise ValueError("Incomplete Studio demo content")
     vsti = stage / "Contents/PlugIns" if mac_app else stage / "vsti"
-    if len(list(vsti.glob("*.vst3"))) != 40:
-        raise ValueError("The studio requires 26 instruments and 14 effects")
+    check_plugin_roster(repo, vsti)
     if sys.platform == "win32":
         stage_runtime(repo, stage)
     resources = vsti / "AI VEC1 Drum Pads.vst3" / "Contents" / "Resources"

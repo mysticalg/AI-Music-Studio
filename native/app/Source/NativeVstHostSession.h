@@ -71,6 +71,7 @@ public:
                                       double sampleRate,
                                       int bufferSize);
     juce::Result setAudioEngineState(const ProjectState& project, bool preserveTransport = false);
+    int masterLatencySamples() const;
     void setTiming(const PerformanceMap&);
     juce::Result updateAudioEngineTransport(const ProjectState& project);
     juce::Result setAudioEngineTrackParameters(int trackIndex, const TrackState& track);

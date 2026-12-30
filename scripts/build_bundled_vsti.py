@@ -10,6 +10,19 @@ import subprocess
 from pathlib import Path
 
 
+LEGACY_BRIDGE_PRODUCTS = (("MutagenLegacyFX", "AI Legacy FX"),
+                          ("MutagenLegacyInstrument", "AI Legacy Instrument"))
+LEGACY_BRIDGE_RESOURCES = ("legacy_bridge_x86.exe", "COPYING", "LegacyBridge-README.md")
+
+
+def legacy_bridge_products(system: str | None = None) -> tuple[tuple[str, str], ...]:
+    return LEGACY_BRIDGE_PRODUCTS if (system or platform.system()) == "Windows" else ()
+
+
+def expected_plugin_count(system: str | None = None) -> int:
+    return 40 + len(legacy_bridge_products(system))
+
+
 def run(command: list[str], cwd: Path) -> None:
     subprocess.run(command, cwd=cwd, check=True)
 
@@ -101,12 +114,44 @@ def build_set(source: Path, build: Path, repo: Path, juce: Path, count: int) -> 
     return bundles
 
 
+def build_legacy_bridges(repo: Path, juce: Path, generator: str) -> list[Path]:
+    """Build the two Windows x64 proxies with a separately compiled x86 helper."""
+    if platform.system() != "Windows":
+        return []
+    if not generator.startswith("Visual Studio "):
+        raise ValueError("The legacy bridge needs a Visual Studio generator with x86 and x64 C++ tools")
+    source = repo / "plugins/LegacyBridge"
+    helper_build = repo / "build/legacy-helper-x86"
+    proxy_build = repo / "build/legacy-proxies-x64"
+    run(["cmake", "-S", str(source / "host"), "-B", str(helper_build),
+         "-G", generator, "-A", "Win32"], repo)
+    run(["cmake", "--build", str(helper_build), "--config", "Release", "--parallel", "3",
+         "--target", "legacy_bridge_x86"], repo)
+    helper = helper_build / "Release/legacy_bridge_x86.exe"
+    if not helper.is_file():
+        raise FileNotFoundError(helper)
+    run(["cmake", "-S", str(source), "-B", str(proxy_build), "-G", generator, "-A", "x64",
+         f"-DJUCE_DIR={juce}", f"-DMUTAGEN_LEGACY_HELPER={helper}"], repo)
+    run(["cmake", "--build", str(proxy_build), "--config", "Release", "--parallel", "3",
+         "--target", "LegacyBridgeBundles"], repo)
+    bundles = []
+    for target, name in LEGACY_BRIDGE_PRODUCTS:
+        bundle = proxy_build / f"{target}_artefacts/Release/VST3/{name}.vst3"
+        for resource in LEGACY_BRIDGE_RESOURCES:
+            if not (bundle / "Contents/Resources" / resource).is_file():
+                raise FileNotFoundError(bundle / "Contents/Resources" / resource)
+        bundles.append(bundle)
+    return bundles
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Build the Studio instrument and insert plug-ins and copy VST3 bundles into an output folder.")
     parser.add_argument("--repo-root", type=Path, default=Path(__file__).resolve().parents[1])
     parser.add_argument("--juce-dir", type=Path)
     parser.add_argument("--build-dir", type=Path)
     parser.add_argument("--output-dir", type=Path)
+    parser.add_argument("--windows-generator", default=os.environ.get("CMAKE_GENERATOR", "Visual Studio 17 2022"),
+                        help="Visual Studio generator for the Win32 helper and x64 proxies (Windows only)")
     args = parser.parse_args()
 
     repo_root = args.repo_root.resolve()
@@ -120,6 +165,9 @@ def main() -> int:
 
     plugin_bundles = build_set(plugin_root, build_dir, repo_root, juce_dir, 25)
     plugin_bundles += build_set(repo_root / "native/fx", repo_root / "build/fx", repo_root, juce_dir, 15)
+    plugin_bundles += build_legacy_bridges(repo_root, juce_dir, args.windows_generator)
+    if len(plugin_bundles) != expected_plugin_count():
+        raise ValueError("Review the platform release plug-in roster")
     for bundle in plugin_bundles:
         check_bundle_tree(bundle)
     if output_dir.exists():

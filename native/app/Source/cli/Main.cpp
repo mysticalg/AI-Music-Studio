@@ -1,4 +1,6 @@
 #include "../AudioRebuild.h"
+#include "../CprFileIO.h"
+#include "../CprPresetCapture.h"
 #include "Output.h"
 namespace cli
 {
@@ -13,6 +15,8 @@ constexpr auto helpText = R"(mutagen-cli [--json] COMMAND    Offline Mutagen stu
     Lists accept --search TEXT --offset N --limit N (default 100)
   inspect FILE.aims [--track N | --pattern ID | --raw]
   validate FILE.aims             Check structure, references, snapshots and plugins
+  import-cpr FILE.cpr --out NEW.aims [--dry-run]
+    Import Cubase tracks, MIDI and linked audio; match legacy instruments to bundled VST3s.
   rebuild AUDIO_FILE --out NEW.aims [--bpm N] [--no-drums] [--no-harmony]
     Audio To VST/Midi estimates MIDI parts and VST instruments from a recording.
     [--source auto|solo|drums|"AI Piano"]  Auto separates parts. Any bundled instrument name locks the source.
@@ -107,6 +111,46 @@ var execute(Args& args)
         return page(offset,limitRows,items);
     }
     Library library;
+    if (cmd == "import-cpr")
+    {
+        const bool dry = args.take("--dry-run");
+        const auto out = args.option("--out");
+        require(dry == out.isEmpty(), "Specify --dry-run or --out NEW.aims", 2);
+        const auto source = path(args.finish(true));
+        require(source.existsAsFile() && source.hasFileExtension(".cpr"),
+                "Choose a readable .cpr project", 3);
+
+        auto doc = makeDefaultProjectFile();
+        auto& project = doc.project;
+        project.tracks.clear();
+        StringArray warnings;
+        check(importCprFileToProject(source, project, warnings), 4);
+        for (const auto& track : project.tracks)
+        {
+            if (track.trackType.equalsIgnoreCase("instrument") && track.rackVst.isNotEmpty())
+                addRack(project, library, track.rackVst, true);
+        }
+        check(applyImportedCubasePresets(project, warnings), 5);
+        project.recalculateTimeFields();
+        validate(project, library);
+        auto result = summary(project, warnings);
+        put(result, "source", source.getFullPathName());
+        put(result, "dry_run", dry);
+        if (!dry)
+        {
+            Destination dest(out, ".aims");
+            for (auto& entry : project.vstRack)
+                entry.path = "@bundled/" + File(entry.path).getFileName();
+            check(saveProjectFile(dest.stage, doc), 3);
+            auto saved = load(dest.stage);
+            validate(saved.project, library);
+            require(project.getTotalNoteCount() == saved.project.getTotalNoteCount(),
+                    "Note count changed on reload", 3);
+            dest.commit();
+            put(result, "out", dest.finalFile.getFullPathName());
+        }
+        return result;
+    }
     if (cmd == "rebuild" || cmd=="learn-tone")
     {
         aims::rebuild::Settings options;

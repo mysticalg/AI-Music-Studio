@@ -15,6 +15,11 @@ namespace
 {
 constexpr int sampleRate = 48000;
 constexpr int blockSize = 128;
+#if JUCE_WINDOWS
+constexpr int expectedPlugins = 42, expectedInstruments = 27, expectedEffects = 15;
+#else
+constexpr int expectedPlugins = 40, expectedInstruments = 26, expectedEffects = 14;
+#endif
 
 bool probeNote(juce::AudioPluginInstance& instrument, int note, int blocks = 220)
 {
@@ -233,6 +238,28 @@ bool checkPlugin(juce::AudioPluginFormatManager& formats, const juce::File& file
     plugin->prepareToPlay(sampleRate, blockSize);
 
     const auto name = file.getFileNameWithoutExtension();
+    if (name == "AI Legacy FX" || name == "AI Legacy Instrument")
+    {
+        const bool instrument = name == "AI Legacy Instrument";
+        if (instrument) ++instruments; else ++effects;
+        const auto helper = file.getChildFile("Contents/Resources/legacy_bridge_x86.exe");
+        juce::MemoryBlock state;
+        plugin->getStateInformation(state);
+        bool valid = helper.existsAsFile() && state.getSize() > 8
+            && descriptions[0]->isInstrument == instrument && plugin->getTotalNumOutputChannels() == 2;
+        juce::AudioBuffer<float> probe(2, blockSize);
+        juce::MidiBuffer midi;
+        for (int frame = 0; frame < blockSize; ++frame)
+        { probe.setSample(0, frame, .2f); probe.setSample(1, frame, -.1f); }
+        if (instrument) { probe.clear(); midi.addEvent(juce::MidiMessage::noteOn(1, 60, .8f), 0); }
+        plugin->processBlock(probe, midi);
+        for (int frame = 0; frame < blockSize; ++frame)
+            valid = valid && std::abs(probe.getSample(0, frame) - (instrument ? 0.f : .2f)) < 1.e-6f
+                && std::abs(probe.getSample(1, frame) - (instrument ? 0.f : -.1f)) < 1.e-6f;
+        plugin->releaseResources();
+        std::cout << name << " bridge metadata/state/unconfigured signal=" << (valid ? "ok" : "failed") << std::endl;
+        return valid;
+    }
     if (!descriptions[0]->isInstrument)
     {
         ++effects;
@@ -580,7 +607,7 @@ int verifyBundledContent()
 {
     const auto plugins = bundledInstrumentsDirectory().findChildFiles(juce::File::findDirectories, false, "*.vst3");
     const auto demos = bundledDemosDirectory().findChildFiles(juce::File::findFiles, false, "*.aims");
-    if (plugins.size() != 40 || demos.size() != 10)
+    if (plugins.size() != expectedPlugins || demos.size() != 10)
         return 2;
 
     juce::AudioPluginFormatManager formats;
@@ -599,6 +626,7 @@ int verifyBundledContent()
     for (const auto& demo : demos)
         if (!checkSong(demo))
             ok = false;
-    return ok && instruments == 26 && effects == 14 && programs == 213 && recordings == 46 ? 0 : 3;
+    return ok && instruments == expectedInstruments && effects == expectedEffects
+        && programs == 213 && recordings == 46 ? 0 : 3;
 }
 } // namespace aims

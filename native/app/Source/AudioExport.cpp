@@ -182,7 +182,7 @@ std::vector<ClipPlacement> collectTrackClipPlacements(const ProjectState& projec
 
     for (const auto& clip : project.sampleClips)
     {
-        if (clip.trackIndex != trackIndex)
+        if (clip.trackIndex != trackIndex || clip.muted)
             continue;
         if (clip.path.trim().isEmpty())
             continue;
@@ -433,7 +433,7 @@ juce::Array<juce::var> buildChunkEventPayload(const ProjectState& project,
             event.sampleOffset = 0;
             event.priority = 2;
             event.type = "note_on";
-            event.channel = juce::jlimit(1, 16, track.midiChannel + 1);
+            event.channel = juce::jlimit(1, 16, (note.channel >= 0 ? note.channel : track.midiChannel) + 1);
             event.note = juce::jlimit(0, 127, note.pitch);
             event.velocity = juce::jlimit(0.0, 1.0, static_cast<double>(juce::jlimit(1, 127, note.velocity)) / 127.0);
             events.push_back(event);
@@ -444,7 +444,7 @@ juce::Array<juce::var> buildChunkEventPayload(const ProjectState& project,
             event.sampleOffset = static_cast<int>(noteStartFrame - absoluteStartFrame);
             event.priority = 2;
             event.type = "note_on";
-            event.channel = juce::jlimit(1, 16, track.midiChannel + 1);
+            event.channel = juce::jlimit(1, 16, (note.channel >= 0 ? note.channel : track.midiChannel) + 1);
             event.note = juce::jlimit(0, 127, note.pitch);
             event.velocity = juce::jlimit(0.0, 1.0, static_cast<double>(juce::jlimit(1, 127, note.velocity)) / 127.0);
             events.push_back(event);
@@ -456,7 +456,7 @@ juce::Array<juce::var> buildChunkEventPayload(const ProjectState& project,
             event.sampleOffset = static_cast<int>(noteOffFrame - absoluteStartFrame);
             event.priority = 1;
             event.type = "note_off";
-            event.channel = juce::jlimit(1, 16, track.midiChannel + 1);
+            event.channel = juce::jlimit(1, 16, (note.channel >= 0 ? note.channel : track.midiChannel) + 1);
             event.note = juce::jlimit(0, 127, note.pitch);
             event.velocity = 0.0;
             events.push_back(event);
@@ -898,16 +898,19 @@ juce::Result exportProjectRangeToAudioFile(const juce::File& file,
         if (result.wasOk()) result = renderer.setAudioEngineState(offline);
         if (result.wasOk()) result = renderer.startAudioEngine(0);
         if (result.failed()) return result;
+        const int64_t masterLatency = renderer.masterLatencySamples();
+        const auto captureStart = exportStartFrame + masterLatency;
+        const auto captureEnd = captureStart + totalFrames;
         juce::AudioBuffer<float> scratch(2, block);
-        for (int64_t pos = 0; pos < exportStartFrame + totalFrames; pos += block)
+        for (int64_t pos = 0; pos < captureEnd; pos += block)
         {
-            const auto frames = static_cast<int>(juce::jmin<int64_t>(block, exportStartFrame + totalFrames - pos));
+            const auto frames = static_cast<int>(juce::jmin<int64_t>(block, captureEnd - pos));
             result = renderer.renderBridgeBlock(scratch.getWritePointer(0), scratch.getWritePointer(1), frames);
             if (result.failed()) return result;
-            const auto skip = static_cast<int>(juce::jlimit<int64_t>(0, frames, exportStartFrame - pos));
+            const auto skip = static_cast<int>(juce::jlimit<int64_t>(0, frames, captureStart - pos));
             if (skip < frames)
                 for (int channel = 0; channel < 2; ++channel)
-                    finalMix.copyFrom(channel, static_cast<int>(pos + skip - exportStartFrame),
+                    finalMix.copyFrom(channel, static_cast<int>(pos + skip - captureStart),
                                       scratch, channel, skip, frames - skip);
         }
         for (int i = 0; i < static_cast<int>(project.tracks.size()); ++i)
